@@ -313,10 +313,13 @@ async function buscarAlunasAniversario() {
       } catch (_) { /* alerta é opcional */ }
       return [];
     }
-    // Exclui SOMENTE quem tem contrato começando com "Circuito" (cliente só de
-    // Circuito Slim, não é aluna de plano). Contrato vazio/desconhecido é MANTIDO
-    // — nunca removemos por falta de dado (a segmentação do DOM já é a lista certa).
-    const ehCircuito = (a) => /^circuito/i.test((contratoPorId.get(a.id) || '').trim());
+    // Exclui quem é SÓ de Circuito (TAG-03, auto-tag-alunas.soCircuito): usa a leitura
+    // das alunas ativas (contratos pela API) e, sem ela, o nome do contrato com
+    // "Circuito". Contrato vazio/desconhecido é MANTIDO — nunca removemos por falta de
+    // dado (a segmentação do DOM já é a lista certa). VIP fica.
+    const { soCircuito, lerAtivasHistorico } = require('./auto-tag-alunas');
+    const hAtivas = lerAtivasHistorico();
+    const ehCircuito = (a) => soCircuito(a.id, (contratoPorId.get(a.id) || '').trim(), hAtivas);
     const alunasFinal = alunas.filter(a => !ehCircuito(a));
     const excluidas = alunas.length - alunasFinal.length;
     if (excluidas) {

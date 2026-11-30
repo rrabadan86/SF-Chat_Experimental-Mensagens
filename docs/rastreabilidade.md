@@ -26,16 +26,16 @@ o teste que a garante e a cobertura.
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
 | SoFIA | 13 | 0 | 10 | 3 | 0 |
 | EVO e aula experimental | 12 | 4 | 1 | 7 | 0 |
-| Indicadores e tags | 10 | 9 | 0 | 1 | 0 |
+| Indicadores e tags | 11 | 10 | 0 | 1 | 0 |
 | Dados e segredos | 7 | 4 | 1 | 0 | 2 |
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 11 | 2 | 5 | 1 | 3 |
 | Testes | 10 | 5 | 0 | 0 | 5 |
-| **Total** | 116 | 48 | 29 | 25 | 14 |
+| **Total** | 117 | 49 | 29 | 25 | 14 |
 
-Regras de código (sem as de processo): **77 de 102** com teste (48 inteiras, 29 em parte); **25** sem teste.
+Regras de código (sem as de processo): **78 de 103** com teste (49 inteiras, 29 em parte); **25** sem teste.
 
-Testes: 189 no total, 149 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 191 no total, 151 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -151,6 +151,7 @@ Testes: 189 no total, 149 ligados a uma regra. Os outros 40 conferem funções q
 | TAG-01 | Entrar numa etapa tira a anterior | `contatos.js` | `contatos-mensagens.test.js` › TAG-01 tags do funil | ✅ |
 | PAG-01 | Sábado por aula (R$ 35 para quem deu cada aula) a partir do mês escolhido | `pagamento/calculo.js`, `pagamento/config.js`, `pagamento/painel.js` | `pagamento-sabado.test.js` › PAG-01 sábado por aula: R$ 35<br>`pagamento-sabado.test.js` › PAG-01 sábado por aula: antes<br>`pagamento-sabado.test.js` › PAG-01 sábado por aula: mês inválido | ✅ |
 | TAG-02 | Presença semanal: "Fez aula" / "sem presença" | `comparecimento.js` | — | ❌ |
+| TAG-03 | Tag "0. Aluna" tira quem é só de Circuito (VIP fica); conferência tag × relatório | `auto-tag-alunas.js`, `planilha-aniversarios.js`, `conferencia-tag-aluna.js`, `painel-indicadores.js`, `agendamento_evo/run_ativas_foto.py` | `tag-aluna.test.js` › TAG-03 tag 0. Aluna<br>`tag-aluna.test.js` › TAG-03 conferência | ✅ |
 
 ## Dados e segredos (`dados-e-segredos.md`)
 
