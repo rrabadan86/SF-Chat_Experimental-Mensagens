@@ -191,7 +191,7 @@ function paginaMensagens(aviso, erro) {
     const badgeH = j.editado ? '<span class="badge-ed">alterado</span>' : '';
     return `<div class="card" style="position:relative">${switchEnvio([j.chave])}<div class="chead"><h2 style="font-size:.98rem">${esc(j.titulo)} ${badgeH}</h2></div>
       <div class="hsec" style="border:0;margin:8px 0 0;padding:0">${blocoHorario(j, '')}</div>${j.chave === 'resumoSemana' ? '<p class="quando" style="margin:8px 0 0">Grupos, o que vai na mensagem, prévia e envio de teste: <a href="/ativas/resumo?t=semana">Indicadores → Alunas ativas → Resumos no WhatsApp</a>.</p>' : ''}</div>`;
-  }).join('\n');
+  }).join('\n') + cardPresentes();
 
   const corpo = `<div class="wrap" data-sempre-fechado>
     ${subnavMensagens('config')}
@@ -1214,6 +1214,15 @@ function blocoRenovDias() {
 // Jobs sem texto editável, na seção "Outros envios" da aba Mensagens.
 // (os agendados manhã/tarde ficam na aba "Agendar envios", pois são dela.)
 const OUTROS_JOBS = ['resumoDia', 'resumoSemana', 'planilhaAniv'];
+
+// 🎁 Presentes por tempo de casa (grupo da Equipe, segunda 06:45): sem texto editável e
+// com horário fixo — só o liga/desliga (vale na hora, sem reiniciar). Nem toda loja dá
+// presente (decisão do dono, 30/11/2026: só o Bueno usa). JOBS_OFF=presentes esconde.
+function cardPresentes() {
+  if (!config.jobAtivo('presentes')) return '';
+  return `<div class="card" style="position:relative" id="card-presentes">${switchEnvio(['presentesPend'])}<div class="chead"><h2 style="font-size:.98rem">🎁 Presentes por tempo de casa (equipe)</h2></div>
+    <p class="quando" style="margin:8px 0 0">Toda <b>segunda às 06:45</b>, no grupo da Equipe: alunas que completaram tempo de casa e ainda não ganharam o presente. Desligue se esta loja não dá presente por tempo de casa.</p></div>`;
+}
 
 // Switch Ativado/Desligado (deslizante) para o canto superior direito do card.
 // chaves = jobs que este envio controla (1 ou mais). Padrão ligado.
