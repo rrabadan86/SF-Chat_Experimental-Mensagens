@@ -1366,10 +1366,11 @@ const server = http.createServer(protegido((req, res) => {
       return lerCorpo(req, 1e4, () => { try { return resp({ ok: true, ...at.verificar() }); } catch (e) { return resp({ ok: false, erro: 'não consegui consultar o GitHub: ' + String((e && (e.stderr || e.message)) || e).split('\n')[0] }, 500); } });
     }
     if (req.method === 'POST' && url === '/sistema/atualizar') {
-      return lerCorpo(req, 1e4, () => {
+      return lerCorpo(req, 1e4, (corpo) => {
         try {
-          const st = at.iniciar(sess.usuario);
-          try { auditoria.registrar(sess.usuario, 'sistema.atualizar', '', ''); } catch (_) {}
+          let soPainel = false; try { soPainel = JSON.parse(corpo || '{}').painel === true; } catch (_) {}
+          const st = at.iniciar(sess.usuario, { soPainel });
+          try { auditoria.registrar(sess.usuario, 'sistema.atualizar', soPainel ? 'só o painel' : 'tudo', ''); } catch (_) {}
           return resp({ ok: true, ...st });
         } catch (e) { return resp({ ok: false, erro: e.message }, 409); }
       });

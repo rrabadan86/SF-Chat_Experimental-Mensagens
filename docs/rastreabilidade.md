@@ -29,13 +29,13 @@ o teste que a garante e a cobertura.
 | Indicadores e tags | 10 | 9 | 0 | 1 | 0 |
 | Dados e segredos | 7 | 4 | 1 | 0 | 2 |
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
-| Publicar e atualizar | 11 | 2 | 4 | 2 | 3 |
+| Publicar e atualizar | 11 | 2 | 5 | 1 | 3 |
 | Testes | 10 | 5 | 0 | 0 | 5 |
-| **Total** | 116 | 48 | 28 | 26 | 14 |
+| **Total** | 116 | 48 | 29 | 25 | 14 |
 
-Regras de código (sem as de processo): **76 de 102** com teste (48 inteiras, 28 em parte); **26** sem teste.
+Regras de código (sem as de processo): **77 de 102** com teste (48 inteiras, 29 em parte); **25** sem teste.
 
-Testes: 186 no total, 146 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 189 no total, 149 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -179,7 +179,7 @@ Testes: 186 no total, 146 ligados a uma regra. Os outros 40 conferem funções q
 |---|---|---|---|---|
 | DEP-01 | Push só na branch de trabalho; merge só com CI ✓ | `.claude/skills/subir-versao/SKILL.md`, `.github/workflows/ci.yml` | — | processo |
 | DEP-02 | Servidores baixam só a marca `estavel` | `scripts/ramo-estavel.js` | `ramo-estavel.test.js` › DEP-02 baixa a "estavel" | ✅ |
-| DEP-03 | `slimfit-atualizar` reinicia tudo; rodar fora do horário de envio | `scripts/atualizar.js` | — | ❌ |
+| DEP-03 | `slimfit-atualizar` reinicia tudo; `--painel` só os painéis e deixa os outros pendentes para o próximo completo; botões no painel | `scripts/atualizar.js`, `scripts/atualizar-pendentes.js`, `atualizacao-painel.js` | `atualizar-pendentes.test.js` › DEP-03 atualizar: --painel<br>`atualizar-pendentes.test.js` › DEP-03 atualizar: a lista<br>`atualizar-pendentes.test.js` › DEP-03 painel | parcial: "fora do horário de envio" é orientação ao dono |
 | DEP-04 | Nomes do PM2 vêm de `pm2-nomes.js` | `pm2-nomes.js` | — | ❌ |
 | DEP-05 | Mudança que o dono nota → Novidades | `agendamento_evo/formulario_web/templates/implantacao.html` | — | processo |
 | DEP-06 | Comandos simples, um por linha; nada de backup sem pedido | `scripts/atualizar.js` | — | processo |

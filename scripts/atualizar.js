@@ -90,6 +90,8 @@ if (fora.length) console.log(`   (fora do SlimFit, não mexo: ${fora.join(', ')}
 
 // ── 2. atualiza o código de cada repositório ────────────────────────────────
 const reiniciar = [];
+const pendentesDe = new Map(); // raiz → quem continua na versão antiga depois desta rodada
+const pend = require('./atualizar-pendentes');
 let falhou = false;
 for (const r of repos.values()) {
   console.log(neg(`📁 ${r.raiz}`) + `  →  ${r.procs.join(', ')}`);
@@ -136,24 +138,31 @@ for (const r of repos.values()) {
   } else {
     console.log('   já estava atualizado.');
   }
-  if (mudou || FORCAR) {
-    const alvo = SO_PAINEL ? r.procs.filter(n => /painel/.test(n)) : r.procs;
-    reiniciar.push(...alvo);
-  }
+  // Quem reiniciar: os desta pasta se o código mudou, e também os que ficaram na versão
+  // antiga numa rodada "--painel" anterior (atualizar-pendentes.js).
+  const d = pend.decidir({ procs: r.procs, pendentes: pend.ler(r.raiz), mudou, soPainel: SO_PAINEL, forcar: FORCAR });
+  if (!mudou && !FORCAR && d.reiniciar.length) console.log(aviso(`   ↻ ainda rodando a versão anterior (a última atualização foi só do painel): ${d.reiniciar.join(', ')}`));
+  if (d.pendentes.length) console.log(aviso(`   ⏸️  ficam na versão anterior até o próximo slimfit-atualizar completo (fora do horário de envio): ${d.pendentes.join(', ')}`));
+  reiniciar.push(...d.reiniciar);
+  pendentesDe.set(r.raiz, { pendentes: d.pendentes, reiniciar: d.reiniciar });
 }
 
 // ── 3. reinicia e confere ───────────────────────────────────────────────────
 console.log('');
 if (!reiniciar.length) {
+  if (!SIMULAR) for (const [raiz, x] of pendentesDe) pend.gravar(raiz, x.pendentes);
   console.log(ok('Nada para reiniciar — tudo já estava na versão mais nova.') + (FORCAR ? '' : ' (use --forcar para reiniciar mesmo assim)'));
   process.exit(falhou ? 1 : 0);
 }
 console.log(neg(`♻️  Reiniciando: ${reiniciar.join(', ')}${SIMULAR ? ' (simulado)' : ''}`));
 if (SIMULAR) process.exit(0);
+const naoReiniciou = new Set();
 for (const nome of reiniciar) {
   try { sh('pm2', ['restart', nome]); }
-  catch (e) { falhou = true; console.log(erro(`   ❌ ${nome}: não reiniciou (${(e.stderr || e.message || '').toString().split('\n')[0]})`)); }
+  catch (e) { falhou = true; naoReiniciou.add(nome); console.log(erro(`   ❌ ${nome}: não reiniciou (${(e.stderr || e.message || '').toString().split('\n')[0]})`)); }
 }
+// Memória de quem ficou na versão antiga (quem não reiniciou continua pendente).
+for (const [raiz, x] of pendentesDe) pend.gravar(raiz, [...x.pendentes, ...x.reiniciar.filter(n => naoReiniciou.has(n))]);
 
 // Espera os processos subirem e confere o estado.
 spawnSync('sleep', ['8']);
