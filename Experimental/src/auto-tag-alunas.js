@@ -38,6 +38,28 @@ function ultimoResultado() {
 }
 const PADRAO = { on: false, tagAluna: '0. Aluna', tagExAluna: '0. Ex Aluna' };
 
+/**
+ * TAG-03: quem é "só Circuito" não leva a tag "0. Aluna" (decisão do dono, 30/11/2026);
+ * VIP leva. `contrato` = nome do contrato que a segmentação do EVO mostra; `ativas` =
+ * a leitura das alunas ativas (data/alunas-ativas-historico.json: ultimo.ids = quem
+ * conta no relatório; ignorados.ids = id → [motivo, contrato] de quem não conta).
+ *   1. conta no relatório (tem contrato do método vigente) → fica, mesmo com Circuito;
+ *   2. o relatório diz que o único contrato vigente é de Circuito → sai;
+ *   3. sem essa informação: contrato com "Circuito" no nome → sai.
+ */
+function soCircuito(id, contrato, ativas) {
+  const temCirc = (t) => /(^|[^a-z0-9])circuito/.test(String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+  const k = String(id || '');
+  const ult = (ativas && ativas.ultimo && Array.isArray(ativas.ultimo.ids)) ? ativas.ultimo.ids.map(String) : null;
+  if (ult && k && ult.includes(k)) return false;
+  const fora = ativas && ativas.ignorados && ativas.ignorados.ids && ativas.ignorados.ids[k];
+  if (fora && fora[0] === 'ignorado') return temCirc(fora[1]);
+  return temCirc(contrato);
+}
+function lerAtivasHistorico() {
+  try { return JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'data', 'alunas-ativas-historico.json'), 'utf8')) || {}; } catch (_) { return {}; }
+}
+
 function ler() {
   let o = {};
   try { const p = JSON.parse(fs.readFileSync(ARQ, 'utf8')); if (p && typeof p === 'object') o = p; } catch (_) {}
@@ -188,7 +210,7 @@ function limparDuplicatas({ dry = true } = {}) {
   return acoes;
 }
 
-module.exports = { ler, gravar, sincronizarTags, limparDuplicatas, ultimaSincronizacao, ultimoResultado, PADRAO };
+module.exports = { soCircuito, lerAtivasHistorico, ler, gravar, sincronizarTags, limparDuplicatas, ultimaSincronizacao, ultimoResultado, PADRAO };
 
 // CLI de limpeza de duplicatas: node src/auto-tag-alunas.js --limpar [--run]
 if (require.main === module) {

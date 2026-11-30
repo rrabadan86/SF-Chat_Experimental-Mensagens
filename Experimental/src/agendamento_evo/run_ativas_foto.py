@@ -230,6 +230,7 @@ def main():
     evo = EvoClient()
     ativas, trancadas, take, skip = set(), set(), 100, 0
     todos, info, so_ignorado, fora = [], {}, {}, {"fila": 0, "sem": 0}
+    fora_ids = {}  # id → [motivo, contrato] de quem tem status ativo mas não conta (conferência da tag 0. Aluna, TAG-03)
     hoje = date.fromisoformat(hoje_sp())
     vistos = set()
     for _ in range(200):
@@ -248,6 +249,7 @@ def main():
                     so_ignorado[contrato] = so_ignorado.get(contrato, 0) + 1
                 if motivo != "conta":
                     fora[motivo] = fora.get(motivo, 0) + 1
+                    fora_ids[str(idm)] = [motivo, contrato or ""]
                     continue
                 ativas.add(str(idm))
                 info[str(idm)] = (contrato, tranc, fila)
@@ -277,7 +279,7 @@ def main():
     dias[dia] = {"ativas": len(ativas), "trancadas": len(trancadas), "entraram": entraram, "sairam": sairam}
     h["dias"] = dict(sorted(dias.items()))
     h["ultimo"] = {"dia": dia, "ids": sorted(ativas)}
-    h["ignorados"] = {"regra": IGNORAR, "so_ignorado": so_ignorado, "so_fila": fora["fila"], "sem_vigente": fora["sem"]}
+    h["ignorados"] = {"regra": IGNORAR, "so_ignorado": so_ignorado, "so_fila": fora["fila"], "sem_vigente": fora["sem"], "ids": fora_ids}
     por_id = {}
     try:
         rec = reconstruir(todos, date.fromisoformat(dia), por_id)

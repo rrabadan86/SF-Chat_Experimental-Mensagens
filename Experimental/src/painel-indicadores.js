@@ -1662,6 +1662,24 @@ function paginaAtivas(params) {
     series: [{ nome: rotuloPeriodo(PA, 'mes', true), cor: '#00918a', valores: diaria(mA) }, { nome: rotuloPeriodo(PB, 'mes', true), cor: '#c2660f', valores: diaria(mB) }] };
   const js = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
 
+  // 🔎 Conferência com a tag "0. Aluna" (conferencia-tag-aluna.js; só lê)
+  let tagAl = '0. Aluna'; try { tagAl = String(autoTagAlunas.ler().tagAluna || tagAl).trim(); } catch (_) {}
+  let conf = { pronta: false }; try { conf = require('./conferencia-tag-aluna').conferir({ hist: h, mapa: contatos.carregar(), tagAluna: tagAl }); } catch (_) {}
+  const confLista = (id, itens, comTel) => uiTabela({ id, busca: 'Buscar nome', porPagina: 10, vazio: 'Ninguém.', colunas: [
+    { chave: 'nome', titulo: 'Nome', celular: 'titulo', info: comTel ? 'Nome do contato no CRM.' : 'Nome da aluna no EVO.' },
+    ...(comTel ? [{ chave: 'tel', titulo: 'Telefone', info: 'Telefone do contato no CRM (é por ele que a tag é dada).' }] : []),
+    { chave: 'motivo', titulo: 'Motivo provável', ordenar: false, info: 'Por que ela está num e não no outro, pelo que o sistema sabe (contrato, telefone, data).' },
+  ], linhas: itens.map(x => ({ nome: x.nome, tel: comTel ? fmtTel(x.tel) : '', motivo: x.motivo })) });
+  // Quadro próprio (fora das seções recolhíveis): com 5+ seções a tela vira "índice" no celular.
+  const confHtml = !conf.pronta ? '' : `<details class="card cf-det" id="conf-tag"><summary class="cf-sum">🔎 Conferência com a tag “${esc(tagAl)}” <small style="font-weight:600;color:var(--cinza)">(${conf.soTag.length + conf.soRelatorio.length ? conf.soTag.length + conf.soRelatorio.length + ' diferença(s)' : 'batem'})</small></summary>
+    <div style="margin-top:8px">
+      <p class="quando" style="margin:0 0 8px">Relatório: <b>${conf.relatorio}</b> aluna(s) ativa(s)${conf.dia ? ` (leitura de ${esc(conf.dia.split('-').reverse().join('/'))})` : ''} · Tag “${esc(tagAl)}”: <b>${conf.tag}</b> contato(s).${infoI('Os dois são contados de jeitos diferentes. O <b>relatório</b> conta <b>pessoas</b> pelos contratos do EVO e não conta VIP nem Circuito. A <b>tag</b> vem da segmentação de alunas ativas do EVO (lida às 03:30), conta <b>contatos</b> do CRM pelo telefone, mantém VIP e tira quem é só de Circuito. Aqui aparece quem está num e não no outro, com o motivo provável — só leitura, não muda nada.')}</p>
+      ${conf.soTag.length + conf.soRelatorio.length === 0 ? '<p style="margin:0">✅ As duas listas batem.</p>' : `
+      <h3 class="cf-t">Com a tag e fora do relatório (${conf.soTag.length})</h3>
+      ${confLista('cfSoTag', conf.soTag, true)}
+      <h3 class="cf-t">No relatório e sem a tag (${conf.soRelatorio.length})</h3>
+      ${confLista('cfSoRel', conf.soRelatorio, false)}`}
+    </div></details>`;
   const corpo = `<div class="wrap">
     ${subnavIndicadores('ativas')}
     ${topoBase([
@@ -1701,9 +1719,12 @@ function paginaAtivas(params) {
       <p class="quando" style="margin:8px 0 0">Alunas ativas em cada dia do mês.${mesAtual ? ' O mês atual vai até hoje.' : ''}</p>
     </div>
     </div>
+    ${confHtml}
     <details class="ui-rodape"><summary>ⓘ Como estes números são calculados</summary><p><b>Ativa</b> = contrato vigente no EVO; <b>trancada conta</b>; contrato ${((h.ignorados && h.ignorados.regra) || ['circuito', 'vip']).map(r => esc(String(r).toUpperCase())).join(' ou ')} e renovação ainda na fila <b>não contam</b>. Calculado pelos contratos (início, fim e cancelamento) de todas as clientes, inclusive ex-alunas — por isso dá para comparar com o passado. Renovação com até ${(h.reconstruido && h.reconstruido.tolerancia) || 7} dias de atraso não conta como saída — por isso quem venceu nos últimos dias aparece como <b>“ainda pode renovar”</b>: já conta como saída, mas sai da conta se renovar no prazo. <b>Nova</b> = primeiro contrato; <b>voltou</b> = ex-aluna que voltou. <b>Taxa de saída</b> = saíram ÷ ativas no início. Atualizado todo dia às 05:25${ultimo ? ` (última: ${esc(fmtData(ultimo))})` : ''}.</p></details>
   </div>
   <style>
+    .cf-sum{cursor:pointer;font-weight:700}
+    .cf-t{font-size:.9rem;margin:12px 0 4px}
     .ui-graf{position:relative;width:100%}
     .ui-graf svg{display:block;width:100%;overflow:visible}
     .ui-graf .gt{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--linha);border-radius:10px;box-shadow:0 8px 24px -10px rgba(16,24,40,.35);padding:8px 10px;font-size:.8rem;min-width:150px;display:none;z-index:5}
