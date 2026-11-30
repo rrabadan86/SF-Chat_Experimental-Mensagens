@@ -32,7 +32,9 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, static_folder=os.path.join(BASE, "static"), static_url_path="/static")
 
 # ---- configuração via ambiente ----
-FORM_DAYS = int(os.getenv("FORM_DAYS", "10"))                 # janela de dias visível
+def _form_days():
+    """Janela de dias visível (AGE-08): painel → FORM_DAYS do .env → 14. Lida a cada pedido."""
+    return config.grade_dias()
 FORM_MAX_OCUPACAO = int(os.getenv("FORM_MAX_OCUPACAO", "7"))  # turma com >7 fica indisponível
 # token que o PC usa para puxar a outbox (defina o MESMO valor no PC e no Render):
 OUTBOX_TOKEN = os.getenv("FORM_OUTBOX_TOKEN", "")
@@ -426,7 +428,7 @@ def cadastro():
 # vivo no EVO na hora de marcar, então mostrar uma grade com poucos segundos de
 # idade é seguro (vaga/experimentais/ocupação continuam valendo no agendamento).
 FORM_SLOTS_TTL = float(os.getenv("FORM_SLOTS_TTL", "120"))  # segundos de "frescor"
-# A grade é carregada EM PARTES (4 dias, depois +4, depois +2 — até FORM_DAYS).
+# A grade é carregada EM PARTES (4 dias, depois +5 de cada vez — até _form_days()).
 # Motivo: cada horário disponível custa 1 consulta ao EVO e a cota é 40/min;
 # pedir os 10 dias de uma vez passava de 40 chamadas, o EVO freava e a request
 # estourava o timeout de 120s do gunicorn ("Falha de conexão"). Em partes, cada
@@ -523,13 +525,13 @@ def _get_slots_cached(days):
 # Em modo só-push, NÃO aquece: quem alimenta a grade é o VPS (evita disputar a
 # cota do EVO com o push logo no boot, quando duas lojas sobem juntas).
 if not FORM_PUSH_ONLY:
-    _refresh_slots_bg(min(FORM_FIRST_DAYS, FORM_DAYS))
+    _refresh_slots_bg(min(FORM_FIRST_DAYS, _form_days()))
 
 
 def _warmer_loop():
     """Mantém a grade da 1ª janela sempre quente, para a aluna quase nunca pegar
     o cálculo frio. Recalcula um pouco antes de o cache expirar."""
-    dias_warm = min(FORM_FIRST_DAYS, FORM_DAYS)
+    dias_warm = min(FORM_FIRST_DAYS, _form_days())
     intervalo = max(30.0, FORM_SLOTS_TTL - 20)
     while True:
         try:
@@ -674,14 +676,14 @@ def api_slots():
         days = int(request.args.get("days") or FORM_FIRST_DAYS)
     except (TypeError, ValueError):
         days = FORM_FIRST_DAYS
-    days = max(1, min(days, FORM_DAYS))     # nunca além da janela configurada
+    days = max(1, min(days, _form_days()))     # nunca além da janela configurada
 
     # 1) Prioridade: grade enviada pelo VPS (instantânea, sem tocar no EVO).
     if _pushed_fresh():
         dias = _agrupa_por_dia(_pushed_slice(days))
         return jsonify({"ok": True, "dias": dias, "maxOcupacao": FORM_MAX_OCUPACAO,
-                        "days": days, "maxDays": FORM_DAYS,
-                        "temMais": days < FORM_DAYS, "fonte": "vps"})
+                        "days": days, "maxDays": _form_days(),
+                        "temMais": days < _form_days(), "fonte": "vps"})
 
     # 1b) Modo só-push: NÃO calcula ao vivo. Sem grade fresca do VPS, devolve
     # "warming" na hora (rápido, sem tocar no EVO) e deixa o VPS reenviar
@@ -689,8 +691,8 @@ def api_slots():
     # 40/min do EVO com o push — fim do 429 e do "aparece e some".
     if FORM_PUSH_ONLY:
         return jsonify({"ok": True, "dias": {}, "warming": True,
-                        "days": days, "maxDays": FORM_DAYS,
-                        "temMais": days < FORM_DAYS, "fonte": "push-only"})
+                        "days": days, "maxDays": _form_days(),
+                        "temMais": days < _form_days(), "fonte": "push-only"})
 
     # 2) Reserva: cálculo local (com "warming") se o VPS não estiver enviando.
     try:
@@ -705,13 +707,13 @@ def api_slots():
         # o "Carregando..." infinito e o WORKER TIMEOUT.
         c = _cache_de(days)
         return jsonify({"ok": True, "dias": {}, "warming": True,
-                        "days": days, "maxDays": FORM_DAYS,
-                        "temMais": days < FORM_DAYS,
+                        "days": days, "maxDays": _form_days(),
+                        "temMais": days < _form_days(),
                         "_debug": {"error": c.get("error"), "refreshing": c.get("refreshing")}})
 
     dias = _agrupa_por_dia(slots)
     resp = {"ok": True, "dias": dias, "maxOcupacao": FORM_MAX_OCUPACAO,
-            "days": days, "maxDays": FORM_DAYS, "temMais": days < FORM_DAYS}
+            "days": days, "maxDays": _form_days(), "temMais": days < _form_days()}
     # Se veio vazio, expõe o motivo (erro do cálculo ou ainda aquecendo) para
     # diagnóstico — assim o /api/slots deixa de ser "vazio mudo".
     if not dias:

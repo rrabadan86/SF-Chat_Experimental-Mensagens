@@ -153,6 +153,16 @@ function gravarSlimfitEvo(atividade, servico) {
   fs.writeFileSync(arq, JSON.stringify(d), 'utf8');
   return d;
 }
+// AGE-08: dias à frente da grade (1 a 30). Vazio ou inválido não mexe.
+function gravarGradeDias(v) {
+  const pw = require('./painel-whatsapp');
+  const n = parseInt(String(v || '').trim(), 10);
+  if (n >= 1 && n <= pw.GRADE_DIAS_MAX) {
+    try { fs.mkdirSync(path.dirname(pw.GRADE_DIAS_FILE), { recursive: true }); } catch (_) {}
+    fs.writeFileSync(pw.GRADE_DIAS_FILE, String(n), 'utf8');
+  }
+  return pw.lerGradeDias();
+}
 function gravarAntecedenciaHoras(n) {
   const v = parseFloat(String(n).replace(',', '.'));
   if (!Number.isFinite(v) || v < 0 || v > 168) return false; // teto de 7 dias
@@ -394,7 +404,7 @@ function gradeDoFormulario(res) {
   const FORM_BASE = (process.env.FORM_CLOUD_URL || '').replace(/\/+$/, '');
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 12000);
-  return fetch(FORM_BASE + '/api/slots?days=10', { signal: ctrl.signal })
+  return fetch(FORM_BASE + '/api/slots?days=' + require('./painel-whatsapp').lerGradeDias(), { signal: ctrl.signal })
     .then(r => r.json())
     .then(j => { clearTimeout(t); responder({ dias: (j && j.dias) || {} }); })
     .catch(e => { clearTimeout(t); responder({ dias: {}, erro: String((e && e.message) || e) }); });
@@ -2299,7 +2309,8 @@ const server = http.createServer(protegido((req, res) => {
       const q = new URLSearchParams(corpo);
       const sl = gravarSlimfitEvo(q.get('slimAtividade'), q.get('slimServico'));
       const v = gravarCircuitoServico(q.get('id'));
-      try { auditoria.registrar(sess.usuario, 'express.servicos-evo', `SlimFit: atividade ${sl.atividade || '(.env)'}, serviço ${sl.servico || '(.env)'} · Circuito: ${v || 'desligado'}`, ''); } catch (_) {}
+      const gd = gravarGradeDias(q.get('gradeDias'));
+      try { auditoria.registrar(sess.usuario, 'express.servicos-evo', `SlimFit: atividade ${sl.atividade || '(.env)'}, serviço ${sl.servico || '(.env)'} · Circuito: ${v || 'desligado'} · Dias à frente: ${gd}`, ''); } catch (_) {}
       E._circSlots = { em: 0, dados: null };
       res.writeHead(303, { Location: '/?view=express' }); res.end();
     });

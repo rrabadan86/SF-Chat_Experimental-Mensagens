@@ -479,6 +479,31 @@ def test_push_slots_nao_envia_grade_vazia():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def test_grade_dias_painel_env_padrao():
+    """AGE-08: dias à frente da grade — painel (arquivo) → FORM_DAYS do .env → 14; fora de 1..30 é ignorado."""
+    import tempfile, shutil
+    from evo_agendamento import config as cfg
+    orig_arq, orig_env = cfg.GRADE_DIAS_FILE, os.environ.get("FORM_DAYS")
+    d = tempfile.mkdtemp(prefix="sf-")
+    try:
+        cfg.GRADE_DIAS_FILE = os.path.join(d, "grade-dias.txt")
+        os.environ.pop("FORM_DAYS", None)
+        assert cfg.grade_dias() == 14, "padrão (decisão do dono, 30/11/2026)"
+        os.environ["FORM_DAYS"] = "10"
+        assert cfg.grade_dias() == 10, "o .env vale sem o painel"
+        for v, esperado in (("21", 21), ("0", 10), ("99", 10), ("abc", 10)):
+            with open(cfg.GRADE_DIAS_FILE, "w", encoding="utf-8") as f:
+                f.write(v)
+            assert cfg.grade_dias() == esperado, (v, cfg.grade_dias())
+    finally:
+        cfg.GRADE_DIAS_FILE = orig_arq
+        if orig_env is None:
+            os.environ.pop("FORM_DAYS", None)
+        else:
+            os.environ["FORM_DAYS"] = orig_env
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def test_clean_ignores_inline_comment():
     from evo_agendamento.config import _clean
     os.environ["_X_TEST_BRANCH"] = "            # obrigatório só em chave multi-filial"
@@ -503,6 +528,7 @@ if __name__ == "__main__":
     test_process_pending_loop()
     test_confirm_outbox_writes_queue()
     test_booking_data_from_summary_json()
+    test_grade_dias_painel_env_padrao()
     test_clean_ignores_inline_comment()
     test_slimfit_evo_painel_vale_antes_do_env()
     test_push_slots_nao_envia_grade_vazia()

@@ -37,6 +37,16 @@ function lerSlimfitEvo(env = process.env) {
   const at = String(d.atividade || '').trim(), sv = String(d.servico || '').trim();
   return { atividade: at || doEnv('EVO_ACTIVITY', 'EVO_ACTIVITY_ID'), servico: sv || doEnv('EVO_SERVICE', 'EVO_SERVICE_ID'), atividadeDoEnv: !at, servicoDoEnv: !sv };
 }
+// AGE-08: quantos dias à frente a grade da experimental mostra (Express, formulário e
+// SoFIA). data/grade-dias.txt (painel) → FORM_DAYS do .env → 14 (decisão do dono,
+// 30/11/2026). O Python lê o mesmo arquivo (config.grade_dias).
+const GRADE_DIAS_FILE = path.join(__dirname, '..', 'data', 'grade-dias.txt');
+const GRADE_DIAS_PADRAO = 14, GRADE_DIAS_MAX = 30;
+function lerGradeDias(env = process.env) {
+  const ok = (v) => { const n = parseInt(String(v || '').trim(), 10); return n >= 1 && n <= GRADE_DIAS_MAX ? n : 0; };
+  let f = ''; try { f = fs.readFileSync(GRADE_DIAS_FILE, 'utf8'); } catch (_) {}
+  return ok(f) || ok(env.FORM_DAYS) || GRADE_DIAS_PADRAO;
+}
 // Horários dos envios agendados vêm dos jobs (podem ter sido editados no painel).
 function horaAg(turno) { return horaTurno(turno === 'manha' ? 'agendadosManha' : 'agendadosTarde') || (turno === 'manha' ? '10:45' : '15:45'); }
 function turnoLabel(turno) { return (turno === 'manha' ? '☀️ Manhã · ' : '🌇 Tarde · ') + horaAg(turno); }
@@ -622,6 +632,7 @@ function paginaExpress(aviso, erro) {
   const hoje = hojeSP();
   const circId = lerCircuitoServico();
   const slim = lerSlimfitEvo();
+  const gradeDias = lerGradeDias();
   // Cabeçalho de seção (ícone + título + subtítulo) — fica DENTRO do painel colorido.
   const cab = (ic, tit, sub) => `<div style="display:flex;align-items:center;gap:12px;margin:2px 2px 12px"><span style="font-size:1.5rem;line-height:1;flex:none">${ic}</span><div style="min-width:0"><div style="font-family:'Manrope','Inter',sans-serif;font-weight:800;font-size:1.05rem;color:var(--tinta);line-height:1.15">${tit}</div><div style="font-size:.82rem;color:var(--cinza)">${sub}</div></div></div>`;
 
@@ -645,7 +656,7 @@ function paginaExpress(aviso, erro) {
           <div style="flex:1 1 200px;min-width:0"><label>E-mail <small style="font-weight:400;color:#c0392b">(obrigatório)</small></label><input id="exEmail" type="email" placeholder="email@exemplo.com" autocomplete="off" required></div>
         </div>
         <div style="display:flex;gap:14px;flex-wrap:wrap">
-          <div style="flex:1 1 170px;min-width:0"><label>Data</label><input type="date" id="exData" value="${hoje}" min="${hoje}"></div>
+          <div style="flex:1 1 170px;min-width:0"><label>Data</label><input type="date" id="exData" value="${hoje}" min="${hoje}" max="${(function(){ const d = new Date(hoje + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + gradeDias - 1); return d.toISOString().slice(0, 10); })()}"></div>
           <div style="flex:1 1 160px;min-width:0"><label style="display:flex;align-items:center;justify-content:space-between;gap:8px">Horário <button type="button" id="exRefresh" onclick="exAtualizarGrade()" title="Buscar a grade atualizada no EVO agora" style="border:1px solid var(--linha);background:#fff;color:var(--teal);border-radius:8px;padding:2px 9px;font-size:.74rem;font-weight:600;cursor:pointer;line-height:1.5">🔄 atualizar</button></label><select id="exHora"><option value="">carregando horários…</option></select></div>
         </div>
         <div class="acts" style="margin-top:18px"><button type="button" class="save" id="exBtn" onclick="exAgendar()" style="width:100%;padding:12px 20px;font-size:1rem;font-weight:600">📅 Agendar no EVO</button></div>
@@ -657,10 +668,11 @@ function paginaExpress(aviso, erro) {
             <div style="flex:1 1 180px;min-width:0"><label style="margin:0 0 4px">SlimFit — atividade</label><input type="text" name="slimAtividade" maxlength="80" value="${esc(slim.atividade)}" placeholder="ex.: 207 ou Aula - SlimFit"></div>
             <div style="flex:1 1 180px;min-width:0"><label style="margin:0 0 4px">SlimFit — serviço da experimental</label><input type="text" name="slimServico" maxlength="80" value="${esc(slim.servico)}" placeholder="ex.: 128"></div>
             <div style="flex:1 1 140px;min-width:0"><label style="margin:0 0 4px">Circuito Slim — serviço</label><input type="text" name="id" inputmode="numeric" maxlength="9" value="${circId || ''}" placeholder="ex.: 316"></div>
+            <div style="flex:1 1 140px;min-width:0"><label style="margin:0 0 4px">Dias à frente para agendar</label><input type="number" name="gradeDias" min="1" max="${GRADE_DIAS_MAX}" step="1" value="${gradeDias}"></div>
           </div>
           <div class="acts" style="margin-top:10px"><button type="submit" class="save" style="width:auto;padding:9px 16px">Salvar</button></div>
         </form>
-        <p class="quando" style="margin:4px 0 6px">Números do EVO desta unidade — <b>cada unidade tem os seus</b>. Na atividade e no serviço do SlimFit vale o <b>número (id)</b> ou o <b>nome</b> como está no EVO — a atividade é a das <b>turmas</b> (ex.: “Aula - SlimFit”), não o nome da loja; com o número não tem erro. ${(slim.atividadeDoEnv && slim.atividade) || (slim.servicoDoEnv && slim.servico) ? 'O que está preenchido e ainda não foi salvo aqui veio da instalação (.env). ' : ''}Vale na hora, sem reiniciar; os horários do Cadastro Express mudam no próximo <b>🔄 atualizar</b>. Circuito vazio desliga a opção Circuito Slim.</p>
+        <p class="quando" style="margin:4px 0 6px">Números do EVO desta unidade — <b>cada unidade tem os seus</b>. Na atividade e no serviço do SlimFit vale o <b>número (id)</b> ou o <b>nome</b> como está no EVO — a atividade é a das <b>turmas</b> (ex.: “Aula - SlimFit”), não o nome da loja; com o número não tem erro. ${(slim.atividadeDoEnv && slim.atividade) || (slim.servicoDoEnv && slim.servico) ? 'O que está preenchido e ainda não foi salvo aqui veio da instalação (.env). ' : ''}Vale na hora, sem reiniciar; os horários do Cadastro Express mudam no próximo <b>🔄 atualizar</b>. Circuito vazio desliga a opção Circuito Slim. <b>Dias à frente</b> (1 a ${GRADE_DIAS_MAX}) vale para o Express, o formulário e a SoFIA — o EVO da loja também precisa aceitar marcar com essa antecedência.</p>
       </details>` : ''}
       </div>
     </section>`;
@@ -1567,5 +1579,5 @@ ${scriptPreviewTeste()}`;
 }
 
 module.exports = {
-  CIRC_SERV_FILE, lerCircuitoServico, SLIM_EVO_FILE, lerSlimfitEvo, horaAg, turnoLabel, barraTeste, card2FA, blocoWaRobo, subnavMensagens, cardGrupos, paginaMensagens, itemHtml, cardHorariosAgendados, blocoAgendarMsg, paginaExpress, paginaWa, HORARIOS_DA_MSG, TOGGLE_EXTRA_DA_MSG, jobsDoCard, cardDeMsg, blocoAnivExcluir, blocoSaidas, blocoVenceHoje, blocoSentimos, blocoRenovDias, OUTROS_JOBS, switchEnvio, horaTurno, FOTO_POR_CONTEXTO, JOBS_DO_LOG, jobDoLog, RODAR_JOB_ST, statusRodarJob, LOG_REFEITOS, lerRefeitos, hhmm, fotoDoEnvio, paginaHoje, paginaCobranca,
+  CIRC_SERV_FILE, lerCircuitoServico, SLIM_EVO_FILE, lerSlimfitEvo, GRADE_DIAS_FILE, GRADE_DIAS_MAX, lerGradeDias, horaAg, turnoLabel, barraTeste, card2FA, blocoWaRobo, subnavMensagens, cardGrupos, paginaMensagens, itemHtml, cardHorariosAgendados, blocoAgendarMsg, paginaExpress, paginaWa, HORARIOS_DA_MSG, TOGGLE_EXTRA_DA_MSG, jobsDoCard, cardDeMsg, blocoAnivExcluir, blocoSaidas, blocoVenceHoje, blocoSentimos, blocoRenovDias, OUTROS_JOBS, switchEnvio, horaTurno, FOTO_POR_CONTEXTO, JOBS_DO_LOG, jobDoLog, RODAR_JOB_ST, statusRodarJob, LOG_REFEITOS, lerRefeitos, hhmm, fotoDoEnvio, paginaHoje, paginaCobranca,
 };

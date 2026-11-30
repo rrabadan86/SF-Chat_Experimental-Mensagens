@@ -217,12 +217,12 @@ function fmtDiaTitulo(dateStr){
   return WD[(dt.getDay()+6)%7] + ", " + String(d).padStart(2,"0") + "/" + String(m).padStart(2,"0");
 }
 
-// A grade é carregada em ETAPAS (4 dias, +4, +2 — até o máximo do servidor).
+// A grade é carregada em ETAPAS (4 dias, depois +5 de cada vez — até o máximo do servidor).
 // Cada horário custa uma consulta ao EVO, que limita 40 por minuto; pedir tudo
 // de uma vez fazia a página demorar minutos ou falhar. Em etapas, cada pedido
 // responde em segundos e a aluna já vê os primeiros dias na hora.
 let diasCarregados = 0;
-const PROXIMA_ETAPA = { 4: 8, 8: 10 };   // 4 → +4 → +2
+let maxDias = 0;   // janela da loja (o servidor diz: maxDays — AGE-08)
 
 let _warmTimer = null;
 async function carregarGrade(qtdDias, tentativa){
@@ -249,6 +249,7 @@ async function carregarGrade(qtdDias, tentativa){
       return;
     }
     diasCarregados = data.days || 0;
+    maxDias = data.maxDays || maxDias;
     // Mostra o botão só se ainda houver dias para carregar.
     if(caixaMais) caixaMais.style.display = data.temMais ? "block" : "none";
     if(btnMais){ btnMais.disabled = false; btnMais.textContent = "Ver mais dias"; }
@@ -337,10 +338,10 @@ document.getElementById("btn").addEventListener("click", async ()=>{
   }
 });
 
-// "Ver mais dias": amplia a janela (4 → 8 → 10) e recarrega a grade.
+// "Ver mais dias": amplia a janela (+5 dias por vez, até a janela da loja) e recarrega a grade.
 document.getElementById("btn-mais").addEventListener("click", async (ev)=>{
   const b = ev.currentTarget;
-  const proxima = PROXIMA_ETAPA[diasCarregados];
+  const proxima = diasCarregados < maxDias ? Math.min(diasCarregados + 5, maxDias) : 0;
   if(!proxima) { document.getElementById("mais-dias").style.display = "none"; return; }
   b.disabled = true; b.textContent = "Carregando…";
   await carregarGrade(proxima);

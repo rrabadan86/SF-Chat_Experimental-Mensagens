@@ -28,6 +28,7 @@ Flask de `agendamento_evo/formulario_web/app.py`.
 - **AGE-04** Plano FREE (grupo 2): marca com no máximo **1 dia** de antecedência; o robô desmarca o que foi marcado com 2+ dias e avisa no grupo da equipe. (decisão do dono, 23/11/2026)
 - **AGE-05** Turma cheia não é erro de leitura: "lotada" devolve alternativas; soluço do EVO (timeout, limite) não vira "lotada".
 - **AGE-07** Atividade e serviço da aula experimental de cada unidade (SlimFit: atividade e serviço, por id ou nome; Circuito Slim: id do serviço) ficam no painel, em WhatsApp → Cadastro Express (só admin). O salvo ali (`data/slimfit-evo.json`, `data/circuito-servico.txt`) vale antes do `.env` e o Python lê a cada uso (`config.slimfit_atividade/servico`), sem reiniciar. Para descobrir os números: `run_agendamento.py services`. Grade **vazia** não é enviada ao formulário (`push_slots.py` avisa e o formulário fica com a anterior). À mão no servidor, os scripts leem também o `.env` do robô (`env_robo.py`).
+- **AGE-08** A grade da experimental (Cadastro Express, formulário e SoFIA) mostra os próximos **14 dias** por padrão; cada loja muda (1 a 30) no mesmo quadro da AGE-07 (`data/grade-dias.txt`, depois `FORM_DAYS` do `.env`). Fonte única: `config.grade_dias()`. O EVO da loja também precisa aceitar marcar com essa antecedência. (decisão do dono, 30/11/2026)
 
 ## Formulário (Flask)
 - **AGE-06** Rotas internas exigem token (`FORM_OUTBOX_TOKEN`, `FORM_SLOTS_TOKEN`, `SOFIA_TOKEN`). Públicas: as páginas, `/api/slots`, `/api/book` e, por ora, `/api/diag-evo` (achado R4 em `docs/rastreabilidade.md`).
