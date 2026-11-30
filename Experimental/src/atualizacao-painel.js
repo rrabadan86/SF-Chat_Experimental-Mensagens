@@ -3,7 +3,8 @@
  *
  *   verificar() → busca a versão aprovada no CI (marca "estavel"; sem ela, a main)
  *                 e lista o que vem na versão nova (só lê).
- *   iniciar()   → roda scripts/atualizar.js (o mesmo "slimfit-atualizar") como
+ *   iniciar()   → roda scripts/atualizar.js (o mesmo "slimfit-atualizar"; com
+ *                 { soPainel } é o "slimfit-atualizar --painel") como
  *                 processo INDEPENDENTE do painel: a atualização reinicia o
  *                 próprio painel no meio, e o processo precisa sobreviver a isso.
  *                 Saída em data/atualizacao.log; código de saída em
@@ -68,23 +69,27 @@ function status() {
   const estado = codigo === null
     ? (Date.now() - (info.inicio || 0) > MAX_MS ? 'travada' : 'rodando')
     : (codigo === 0 ? 'ok' : 'erro');
-  return { estado, inicio: info.inicio, por: info.por || '', codigo, log };
+  return { estado, inicio: info.inicio, por: info.por || '', soPainel: !!info.soPainel, codigo, log };
 }
 
-function iniciar(usuario) {
+/** O comando solto no servidor. soPainel → "--painel" (reinicia só os painéis; robô e SoFIA seguem). */
+function comando(soPainel) {
+  const q = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
+  return `(node ${q(SCRIPT)}${soPainel ? ' --painel' : ''} > ${q(LOG)} 2>&1; echo $? > ${q(EXIT)}) < /dev/null > /dev/null 2>&1 &`;
+}
+
+function iniciar(usuario, { soPainel = false } = {}) {
   if (!fs.existsSync(SCRIPT)) throw new Error('não achei o scripts/atualizar.js neste servidor');
   const st = status();
   if (st.estado === 'rodando') throw new Error('já tem uma atualização em andamento');
   fs.mkdirSync(DATA, { recursive: true });
   for (const f of [LOG, EXIT]) { try { fs.unlinkSync(f); } catch (_) {} }
-  fs.writeFileSync(INFO, JSON.stringify({ inicio: Date.now(), por: String(usuario || '') }));
+  fs.writeFileSync(INFO, JSON.stringify({ inicio: Date.now(), por: String(usuario || ''), soPainel: !!soPainel }));
   // Subshell em segundo plano: o "sh" sai na hora e o node fica órfão (pai = init),
   // fora da árvore de processos do painel — o pm2 restart do painel não o derruba.
-  const q = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
-  const cmd = `(node ${q(SCRIPT)} > ${q(LOG)} 2>&1; echo $? > ${q(EXIT)}) < /dev/null > /dev/null 2>&1 &`;
-  const ch = spawn('sh', ['-c', cmd], { detached: true, stdio: 'ignore', cwd: RAIZ, env: process.env });
+  const ch = spawn('sh', ['-c', comando(soPainel)], { detached: true, stdio: 'ignore', cwd: RAIZ, env: process.env });
   ch.unref();
   return status();
 }
 
-module.exports = { verificar, ultimaVerificacao, status, iniciar, versaoAtual };
+module.exports = { verificar, ultimaVerificacao, status, iniciar, versaoAtual, comando };
