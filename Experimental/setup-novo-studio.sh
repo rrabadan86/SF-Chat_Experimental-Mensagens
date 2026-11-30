@@ -716,6 +716,14 @@ if [ -e "$CHATBOT_DIR/sofia-regras.default.json" ] && [ ! -e "$SOFIA_DIR/sofia-r
   cp "$CHATBOT_DIR/sofia-regras.default.json" "$SOFIA_DIR/sofia-regras.json" \
     && echo "   ✔ automações de tag (sofia-regras.json) semeadas no SOFIA_DIR."
 fi
+#  - Alunas / Ex-alunas automáticas (SoFIA → Tags) LIGADA na loja nova: a 1ª leitura das
+#    alunas ativas já cadastra as alunas nos Contatos com "0. Aluna" (TAG-04; decisão do
+#    dono, 30/11/2026). Loja que já existia não é tocada (só cria se o arquivo não existe).
+if [ ! -e "$EXP_DIR/data/auto-tag-alunas.json" ]; then
+  mkdir -p "$EXP_DIR/data"
+  printf '%s' '{"on":true,"tagAluna":"0. Aluna","tagExAluna":"0. Ex Aluna"}' > "$EXP_DIR/data/auto-tag-alunas.json" \
+    && echo "   ✔ alunas/ex-alunas automáticas ligadas (0. Aluna / 0. Ex Aluna)."
+fi
 #  - comparecimento.json vive em Experimental/data/ (fora do versionamento).
 if [ -e "$CHATBOT_DIR/comparecimento.default.json" ] && [ ! -e "$EXP_DIR/data/comparecimento.json" ]; then
   mkdir -p "$EXP_DIR/data"
