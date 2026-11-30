@@ -200,8 +200,28 @@ function paginaMensagens(aviso, erro) {
   const outros = OUTROS_JOBS.map(chave => hmap[chave]).filter(Boolean).map(j => {
     const badgeH = j.editado ? '<span class="badge-ed">alterado</span>' : '';
     return `<div class="card" style="position:relative">${switchEnvio([j.chave])}<div class="chead"><h2 style="font-size:.98rem">${esc(j.titulo)} ${badgeH}</h2></div>
-      <div class="hsec" style="border:0;margin:8px 0 0;padding:0">${blocoHorario(j, '')}</div>${j.chave === 'resumoSemana' ? '<p class="quando" style="margin:8px 0 0">Grupos, o que vai na mensagem, prévia e envio de teste: <a href="/ativas/resumo?t=semana">Indicadores → Alunas ativas → Resumos no WhatsApp</a>.</p>' : ''}</div>`;
+      <div class="hsec" style="border:0;margin:8px 0 0;padding:0">${blocoHorario(j, '')}</div>${RODAR_AGORA[j.chave] ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 0"><button type="button" class="reset" data-job="${esc(RODAR_AGORA[j.chave])}" onclick="cfgRodarJob(this)">▶ Rodar agora</button><span class="quando cfg-st" style="margin:0"></span></div>` : ''}${j.chave === 'resumoSemana' ? '<p class="quando" style="margin:8px 0 0">Grupos, o que vai na mensagem, prévia e envio de teste: <a href="/ativas/resumo?t=semana">Indicadores → Alunas ativas → Resumos no WhatsApp</a>.</p>' : ''}</div>`;
   }).join('\n') + cardPresentes();
+  // ▶ Rodar agora (mesmo pedido do "↻ Rodar de novo" do Log: o robô roda na vez dele).
+  const scriptRodar = `<script>
+  function cfgRodarJob(b){
+    var job=b.getAttribute('data-job'), st=b.parentNode.querySelector('.cfg-st');
+    if(!confirm('Rodar agora?\\n\\nO robô começa em alguns segundos (se estiver ocupado com outro envio, espera a vez). O resultado também aparece no Log.')) return;
+    b.disabled=true; st.style.color=''; st.textContent='⏳ Pedindo ao robô…';
+    fetch('/hoje/rodar-job',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job:job})}).then(function(r){return r.json();}).then(function(j){
+      if(!j||!j.ok||!j.id){ b.disabled=false; st.style.color='var(--erro)'; st.textContent='⚠️ '+((j&&j.erro)||'não consegui pedir'); return; }
+      var n=0;(function poll(){ n++;
+        fetch('/hoje/rodar-job/status?id='+encodeURIComponent(j.id),{cache:'no-store'}).then(function(r){return r.json();}).then(function(s){
+          if(s.estado==='ok'){ b.disabled=false; st.style.color='var(--ok)'; st.textContent='✅ Rodou agora'+(s.msg?' — '+s.msg:'')+'.'; return; }
+          if(s.estado==='erro'){ b.disabled=false; st.style.color='var(--erro)'; st.textContent='❌ Falhou: '+(s.msg||'erro')+' — pode tentar outra vez.'; return; }
+          st.textContent= s.estado==='rodando' ? '⏳ Rodando… (pode levar alguns minutos)' : s.estado==='esperando' ? '⏳ '+(s.msg||'aguardando a vez') : '⏳ Pedido enviado — o robô começa em alguns segundos…';
+          if(n>400){ b.disabled=false; st.textContent='⏳ Ainda rodando — o resultado aparece no Log.'; return; }
+          setTimeout(poll,3000);
+        }).catch(function(){ setTimeout(poll,3000); });
+      })();
+    }).catch(function(){ b.disabled=false; st.style.color='var(--erro)'; st.textContent='❌ erro de rede'; });
+  }
+  </script>`;
 
   const corpo = `<div class="wrap" data-sempre-fechado>
     ${subnavMensagens('config')}
@@ -339,7 +359,7 @@ function paginaMensagens(aviso, erro) {
     })()}
     ${itensGrupo}
     <div class="sec-t" id="sec-outros">Outros envios em grupo <small style="font-weight:600;color:var(--cinza)">(automáticos, sem texto editável)</small></div>
-    ${outros}
+    ${outros}${scriptRodar}
     <div class="sec-t" id="sec-free">Planos FREE — desmarcação por antecedência <small style="font-weight:600;color:var(--cinza)">(robô desmarca quem marcou cedo demais e avisa a Equipe)</small></div>
     <div class="card" style="position:relative;border-left:4px solid var(--teal);background:#f6fbf9">
       ${switchEnvio(['freeAntecedencia'])}
@@ -1226,6 +1246,9 @@ function blocoRenovDias() {
 // Jobs sem texto editável, na seção "Outros envios" da aba Mensagens.
 // (os agendados manhã/tarde ficam na aba "Agendar envios", pois são dela.)
 const OUTROS_JOBS = ['resumoDia', 'resumoSemana', 'planilhaAniv'];
+// Cartões de "Outros envios" com o botão ▶ Rodar agora: horário do cartão → job do
+// pedido ao robô (mesma lista do "↻ Rodar de novo" do Log, JOBS_DO_LOG).
+const RODAR_AGORA = { planilhaAniv: 'planilha' };
 
 // 🎁 Presentes por tempo de casa (grupo da Equipe, segunda 06:45): sem texto editável e
 // com horário fixo — só o liga/desliga (vale na hora, sem reiniciar). Nem toda loja dá
