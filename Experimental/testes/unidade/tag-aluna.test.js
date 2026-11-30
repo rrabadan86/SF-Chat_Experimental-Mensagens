@@ -61,3 +61,16 @@ test('TAG-03 conferência tag × relatório: VIP, contato repetido (mesmo númer
   assert.deepStrictEqual([ok.soTag.length, ok.soRelatorio.length], [0, 0]);
   assert.strictEqual(conferir({ hist: {}, mapa }).pronta, false, 'sem leitura das ativas: não mostra');
 });
+
+test('TAG-04 loja nova: o instalador liga as Alunas/Ex-alunas automáticas (0. Aluna / 0. Ex Aluna) sem mexer em loja que já tem a configuração', () => {
+  const fs = require('fs');
+  const sh = fs.readFileSync(path.resolve(__dirname, '..', '..', 'setup-novo-studio.sh'), 'utf8');
+  const m = /if \[ ! -e "\$EXP_DIR\/data\/auto-tag-alunas\.json" \]; then[\s\S]*?printf '%s' '([^']+)' > "\$EXP_DIR\/data\/auto-tag-alunas\.json"/.exec(sh);
+  assert.ok(m, 'o instalador cria data/auto-tag-alunas.json só se ainda não existe');
+  const { ambienteIsolado } = require('../ajuda');
+  const amb = ambienteIsolado();
+  try {
+    amb.gravarData('auto-tag-alunas.json', m[1]);
+    assert.deepStrictEqual(amb.req('auto-tag-alunas').ler(), { on: true, tagAluna: '0. Aluna', tagExAluna: '0. Ex Aluna' });
+  } finally { amb.limpar(); }
+});
