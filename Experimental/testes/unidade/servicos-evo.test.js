@@ -49,3 +49,28 @@ test('AGE-07 atividade e serviço da experimental no painel: mostra o do .env, o
     assert.match(aud, /express\.servicos-evo/, 'a troca fica na Auditoria');
   } finally { if (painel) painel.kill(); amb.limpar(); }
 });
+
+test('AGE-08 dias à frente da grade: 14 por padrão, o admin muda no Cadastro Express e a data do Express acompanha', { timeout: 120000 }, async () => {
+  const amb = ambienteIsolado();
+  const porta = await portaLivre();
+  let painel;
+  try {
+    fs.writeFileSync(path.join(amb.exp, '.env'), `PAINEL_PORT=${porta}\nPAINEL_HOST=127.0.0.1\nPAINEL_USER=dono\nPAINEL_SENHA=exemplo-do-dono-123\nSOFIA_DIR=${amb.sofia}\n`);
+    amb.gravarSofia('sofia-prompt.txt', 'prompt de exemplo');
+    const env = { ...process.env }; for (const k of ['PAINEL_DEMO', 'PAINEL_PORT', 'PAINEL_USER', 'PAINEL_SENHA', 'SOFIA_DIR', 'FORM_DAYS']) delete env[k];
+    painel = spawn(process.execPath, ['-r', path.resolve(__dirname, '..', 'bloqueios.js'), 'src/painel-mensagens.js'], { cwd: amb.exp, env, stdio: 'ignore' });
+    for (let i = 0; i < 60; i++) { const r = await pedir(porta, 'GET', '/login'); if (r.st) break; await new Promise((r) => setTimeout(r, 300)); }
+    const ck = String(((await pedir(porta, 'POST', '/login', '', 'usuario=dono&senha=exemplo-do-dono-123')).cookie || [])[0] || '').split(';')[0];
+    const dataMax = (pg) => { const m = /id="exData" value="(\d{4}-\d{2}-\d{2})" min="[^"]+" max="(\d{4}-\d{2}-\d{2})"/.exec(pg); return m ? Math.round((Date.parse(m[2]) - Date.parse(m[1])) / 864e5) + 1 : 0; };
+    let pg = (await pedir(porta, 'GET', '/?view=express', ck)).corpo;
+    assert.match(pg, /name="gradeDias"[^>]*value="14"/, 'padrão 14 (decisão do dono, 30/11/2026)');
+    assert.strictEqual(dataMax(pg), 14, 'a data do Express vai até o 14º dia');
+    await pedir(porta, 'POST', '/agendar/servicos-evo', ck, 'slimAtividade=207&slimServico=683&id=&gradeDias=21');
+    assert.strictEqual(fs.readFileSync(path.join(amb.data, 'grade-dias.txt'), 'utf8'), '21');
+    pg = (await pedir(porta, 'GET', '/?view=express', ck)).corpo;
+    assert.match(pg, /name="gradeDias"[^>]*value="21"/);
+    assert.strictEqual(dataMax(pg), 21);
+    await pedir(porta, 'POST', '/agendar/servicos-evo', ck, 'slimAtividade=207&slimServico=683&id=&gradeDias=99');
+    assert.strictEqual(fs.readFileSync(path.join(amb.data, 'grade-dias.txt'), 'utf8'), '21', 'fora de 1..30 não mexe');
+  } finally { if (painel) painel.kill(); amb.limpar(); }
+});

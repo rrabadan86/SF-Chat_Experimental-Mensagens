@@ -105,6 +105,27 @@ def max_experimentais():
         pass
     return EVO_MAX_EXPERIMENTAIS
 
+# Quantos dias à frente a grade da experimental mostra (Cadastro Express, formulário e
+# SoFIA — AGE-08). Padrão 14 (decisão do dono, 30/11/2026); o painel grava em
+# Experimental/data/grade-dias.txt (vale antes do FORM_DAYS do .env). Lido a cada uso.
+GRADE_DIAS_FILE = os.path.join(os.path.dirname(__file__), "..", "..", "..", "data", "grade-dias.txt")
+GRADE_DIAS_PADRAO = 14
+GRADE_DIAS_MAX = 30
+def grade_dias():
+    for fonte in ("arquivo", "env"):
+        try:
+            if fonte == "arquivo":
+                with open(GRADE_DIAS_FILE, encoding="utf-8") as f:
+                    v = (f.read() or "").strip()
+            else:
+                v = _clean("FORM_DAYS")
+            n = int(v)
+            if 1 <= n <= GRADE_DIAS_MAX:
+                return n
+        except (OSError, ValueError):
+            pass
+    return GRADE_DIAS_PADRAO
+
 # Aula experimental do SLIMFIT: atividade e serviço no EVO. O painel grava em
 # Experimental/data/slimfit-evo.json ({"atividade": ..., "servico": ...}; número = id,
 # texto = nome) e vale ANTES do .env (EVO_ACTIVITY/_ID, EVO_SERVICE/_ID). Lido a cada

@@ -11,7 +11,7 @@ comercial). Também pode rodar à mão:  python3 push_slots.py
 Variáveis de ambiente usadas (do mesmo .env do robô):
   FORM_CLOUD_URL     -> URL do formulário (ex.: https://SEU-PAINEL.duckdns.org/agendamentoexperimental)
   FORM_SLOTS_TOKEN   -> token secreto (o MESMO valor no VPS e na Render)
-  FORM_DAYS          -> janela de dias (padrão 10)
+  FORM_DAYS          -> janela de dias (padrão 14; o painel manda — config.grade_dias, AGE-08)
   FORM_MAX_OCUPACAO  -> ocupação máxima p/ "disponível" (padrão 7)
   (EVO_DNS / EVO_TOKEN etc. — os mesmos que o agendamento já usa)
 """
@@ -28,7 +28,6 @@ from evo_agendamento import available_slots
 
 FORM_URL = (os.getenv("FORM_CLOUD_URL", "") or "").rstrip("/")
 TOKEN = os.getenv("FORM_SLOTS_TOKEN", "")
-DAYS = int(os.getenv("FORM_DAYS", "10"))
 MAXOC = int(os.getenv("FORM_MAX_OCUPACAO", "7"))
 
 
@@ -36,6 +35,8 @@ def main():
     if not FORM_URL or not TOKEN:
         print("push_slots: FORM_CLOUD_URL e/ou FORM_SLOTS_TOKEN ausentes no .env — nada enviado.")
         return 1
+    from evo_agendamento import config as _cfg
+    DAYS = _cfg.grade_dias()
     t0 = time.monotonic()
     # use_cache=False: queremos a grade fresca de verdade para enviar.
     slots = available_slots(days=DAYS, max_ocupacao=MAXOC, use_cache=False)

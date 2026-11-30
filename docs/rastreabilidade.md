@@ -25,17 +25,17 @@ o teste que a garante e a cobertura.
 | Painel | 12 | 5 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
 | SoFIA | 13 | 0 | 10 | 3 | 0 |
-| EVO e aula experimental | 11 | 3 | 1 | 7 | 0 |
+| EVO e aula experimental | 12 | 4 | 1 | 7 | 0 |
 | Indicadores e tags | 10 | 9 | 0 | 1 | 0 |
 | Dados e segredos | 7 | 4 | 1 | 0 | 2 |
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 11 | 2 | 4 | 2 | 3 |
 | Testes | 10 | 5 | 0 | 0 | 5 |
-| **Total** | 115 | 47 | 28 | 26 | 14 |
+| **Total** | 116 | 48 | 28 | 26 | 14 |
 
-Regras de código (sem as de processo): **75 de 101** com teste (47 inteiras, 28 em parte); **26** sem teste.
+Regras de código (sem as de processo): **76 de 102** com teste (48 inteiras, 28 em parte); **26** sem teste.
 
-Testes: 184 no total, 144 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `presentes-envio.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 186 no total, 146 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `presentes-envio.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -135,6 +135,7 @@ Testes: 184 no total, 144 ligados a uma regra. Os outros 40 conferem funções q
 | AGE-05 | Turma cheia devolve alternativas; soluço do EVO não vira "lotada" | `agendamento_evo/evo_agendamento/orchestrator.py` | `test_offline.py` › test_book_raises_when_full_with_alternatives | parcial: "soluço do EVO não vira lotada" sem teste |
 | AGE-06 | Rotas internas do formulário exigem token | `agendamento_evo/formulario_web/app.py` | — | ❌ |
 | AGE-07 | Atividade e serviço da experimental (SlimFit e Circuito) editados no painel; valem antes do `.env` | `painel-whatsapp.js`, `painel-mensagens.js`, `agendamento_evo/evo_agendamento/config.py` | `servicos-evo.test.js` › AGE-07 atividade e serviço<br>`test_offline.py` › test_slimfit_evo_painel_vale_antes_do_env<br>`test_offline.py` › test_push_slots_nao_envia_grade_vazia | ✅ |
+| AGE-08 | Grade da experimental: 14 dias à frente por padrão, editável por loja (1 a 30) | `agendamento_evo/evo_agendamento/config.py`, `agendamento_evo/formulario_web/app.py`, `agendamento_evo/push_slots.py`, `painel-whatsapp.js` | `servicos-evo.test.js` › AGE-08 dias à frente<br>`test_offline.py` › test_grade_dias_painel_env_padrao | ✅ |
 
 ## Indicadores e tags (`indicadores.md`)
 

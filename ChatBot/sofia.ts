@@ -273,7 +273,7 @@ async function buscarSlots(): Promise<Record<string, any[]> | null> {
   const slotsUrl = process.env.SOFIA_SLOTS_URL || base.replace(/\/api\/book-sofia\/?$/, "/api/slots");
   try {
     const r = await comRetry(async () => {
-      const resp = await fetch(slotsUrl + "?days=10", { headers: { Accept: "application/json" } });
+      const resp = await fetch(slotsUrl + "?days=30", { headers: { Accept: "application/json" } }); // o formulário corta na janela da loja (AGE-08)
       if (resp.status >= 500) throw Object.assign(new Error(`slots ${resp.status}`), { status: resp.status });
       return resp;
     });
