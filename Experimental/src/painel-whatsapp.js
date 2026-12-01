@@ -183,7 +183,7 @@ function paginaMensagens(aviso, erro) {
   };
   const itensIndividuais = emBlocos(indivOrdenado, [
     ['leads', '💬 Leads da SoFIA', 'quem conversou com a SoFIA e parou de responder', ['retomada_sofia', 'retomada_encerramento']],
-    ['alunas-novas', '🎉 Alunas novas', 'boas-vindas, renovação e indicação', ['boasvindas_nova', 'boasvindas_retorno', 'boasvindas_renovacao', 'indicacao_30d']],
+    ['alunas-novas', '🎉 Alunas novas', 'boas-vindas, renovação e indicação', ['boasvindas_nova', 'boasvindas_retorno', 'boasvindas_renovacao', 'indicacao_30d', 'indicacao_30d_ja_aluna']],
     ['confirmacao', '📅 Confirmação de aula', 'lembrete antes da aula', ['confirmacao_hoje', 'confirmacao_amanha', 'confirmacao_sem_resposta', 'confirmacao_sem_resposta_equipe', 'confirmacao_experimental', 'confirmacao_experimental_express']],
     ['contratos', '📄 Contratos e renovação', 'vencimento, renovação e saída', ['renovacao', 'vence_hoje', 'assinatura_contrato', 'saida_grupos']],
     ['followup', '🔁 Follow-up e remarcação', 'depois da aula experimental', ['followup', 'followup_encerramento', 'followup_aluna', 'no_show', 'noshow_encerramento']],
@@ -878,6 +878,7 @@ const HORARIOS_DA_MSG = {
   boasvindas_retorno:    'compartilha:boasvindas',
   boasvindas_renovacao:  'compartilha:boasvindas',
   indicacao_30d:         [['indicacao30', '']],
+  indicacao_30d_ja_aluna: 'compartilha:indicacao', // mesmo disparo; o switch deste card libera só esta mensagem
   noshow_encerramento:   [['noShowEncerraManha', 'para a falta da manhã (de ontem)'], ['noShowEncerraTarde', 'para a falta da tarde/noite (de ontem)']],
   renovacao:           [['renewal', '']],
   saida_grupos:        [['saidaGrupos', '']],
@@ -907,6 +908,7 @@ const TOGGLE_EXTRA_DA_MSG = {
   // a chave do switch é a própria mensagem; o envio consulta jobsAtivos.ativo(chave).
   confirmacao_experimental:         ['confirmacao_experimental'],
   confirmacao_experimental_express: ['confirmacao_experimental_express'],
+  indicacao_30d_ja_aluna:  ['indicacaoJaAluna'], // começa desligado (jobs-ativos)
 };
 // Jobs que este card controla com o switch (vazio = sem switch).
 function jobsDoCard(chave) {
@@ -933,6 +935,9 @@ function cardDeMsg(m, hmap, voltar) {
   } else if (mapa === 'compartilha:boasvindas') {
     hbloco = `<div class="hsec"><div class="hsec-t">Horário</div>
       <p class="quando" style="margin:0">Sai no <b>mesmo disparo das Boas-vindas — aluna nova</b>, logo acima (o horário e o botão Ativado de lá valem para todas). Cada tipo pode ser ligado/desligado no quadro "Para quem" de lá.</p></div>`;
+  } else if (mapa === 'compartilha:indicacao') {
+    hbloco = `<div class="hsec"><div class="hsec-t">Horário</div>
+      <p class="quando" style="margin:0">Sai no <b>mesmo disparo da Indicação — aluna nova</b>, logo acima (o horário e o botão Ativado de lá ligam o disparo). O botão <b>Ativado</b> deste cartão libera só esta mensagem. Quem vai receber aparece na lista "Completando 30 dias agora" de lá.</p></div>`;
   } else if (mapa === 'compartilha:bloqueioapp') {
     hbloco = `<div class="hsec"><div class="hsec-t">Quando sai</div>
       <p class="quando" style="margin:0">Não tem horário próprio: sai <b>na hora em que o robô recria o acesso ao app</b> (na cobrança do dia seguinte ao pagamento), só com o <b>Bloqueio do app ligado</b>.</p></div>`;
@@ -1134,7 +1139,7 @@ function blocoIndicacao() {
   try { lista = require('./boas-vindas').paraIndicacao(); } catch (_) {}
   const br = (d) => d ? d.split('-').reverse().join('/') : '';
   return `<div class="hsec"><div class="hsec-t">Completando 30 dias agora</div>
-    ${lista.length ? lista.map(x => `<div class="sg-row${x.motivo ? ' fora' : ''}"><b>${esc(x.nome)}</b> <span class="quando" style="margin:0">começou ${br(x.inicio)}${x.motivo ? ' — ' + esc(x.motivo) : ''}</span></div>`).join('') : '<p class="quando" style="margin:0">Ninguém completando 30 dias nos próximos envios.</p>'}
+    ${lista.length ? lista.map(x => `<div class="sg-row${x.motivo ? ' fora' : ''}"><b>${esc(x.nome)}</b> <span class="quando" style="margin:0">${x.tipo === 'nova' ? 'aluna nova' : x.tipo === 'retorno' ? 'voltou' : 'renovou'} em ${br(x.inicio)}${x.motivo ? ' — ' + esc(x.motivo) : ''}</span></div>`).join('') : '<p class="quando" style="margin:0">Ninguém completando 30 dias nos próximos envios.</p>'}
   </div>`;
 }
 

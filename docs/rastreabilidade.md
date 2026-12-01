@@ -35,7 +35,7 @@ o teste que a garante e a cobertura.
 
 Regras de código (sem as de processo): **79 de 104** com teste (50 inteiras, 29 em parte); **25** sem teste.
 
-Testes: 192 no total, 152 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 193 no total, 153 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -61,7 +61,7 @@ Testes: 192 no total, 152 ligados a uma regra. Os outros 40 conferem funções q
 | ALU-01 | Renovação: avisa quem vence em exatos 7 dias | `renovar-contratos.js`, `renovacao-config.js` | — | ❌ |
 | ALU-02 | "Vence hoje": só SlimFit, uma vez por contrato; 60+ = leitura suspeita | `vence-hoje.js` | `datas.test.js` › ALU-02 "vence hoje" | parcial: conferidos os dias cobertos e o texto; "só SlimFit", "uma vez por contrato" e a trava dos 60 sem teste |
 | ALU-03 | Boas-vindas: nova, retorno e renovação | `boas-vindas.js` | `boas-vindas.test.js` › ALU-03 boas-vindas | ✅ |
-| ALU-04 | Indicação aos 30 dias, se ainda ativa | `boas-vindas.js` | `boas-vindas.test.js` › ALU-04 indicação | ✅ |
+| ALU-04 | Indicação aos 30 dias: aluna nova × já foi aluna (voltou ou renovou, começa desligada) | `boas-vindas.js` | `boas-vindas.test.js` › ALU-04 indicação: aos 30<br>`boas-vindas.test.js` › ALU-04 indicação: aluna nova | ✅ |
 | ALU-05 | "Sentimos sua falta": 14 dias, 2ª 10 dias depois | `sentimos-falta.js` | `datas.test.js` › ALU-05 "Sentimos sua falta" | parcial: "depois nada até ela voltar" sem teste |
 | ALU-06 | Lista de ausentes da equipe com 10 dias | `ausentes-10-dias.js` | — | ❌ |
 | ALU-07 | Contrato sem assinatura: seg/qua/sex, 1×/dia; "Não enviar" vale sempre | `assinaturas.js` | — | ❌ |

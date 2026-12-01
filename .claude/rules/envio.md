@@ -55,7 +55,7 @@ no painel (`horarios.js`, `jobs-ativos.js`). Regra → código → teste: `docs/
 - **ALU-01** Renovação: avisa quem vence em exatos **7 dias** (painel / `RENOVACAO_DIAS_ANTES`). (decisão do dono, 23/11/2026)
 - **ALU-02** "Vence hoje": só contrato SlimFit (Circuito e VIP fora), uma vez por contrato; mais de **60** de uma vez = leitura suspeita → não envia e avisa. (decisão do dono, 23/11/2026)
 - **ALU-03** Boas-vindas para contrato que começou nos últimos **3 dias**, separando nova, retorno e renovação. (decisão do dono, 23/11/2026)
-- **ALU-04** Indicação aos **30 dias** do início do período, se ainda ativa. (decisão do dono, 23/11/2026)
+- **ALU-04** Indicação aos **30 dias** do contrato novo, se ainda ativa, uma vez por contrato: **aluna nova** (nunca teve contrato) recebe "Indicação — aluna nova"; quem **já foi aluna** (voltou ou renovou) recebe "Indicação — já foi aluna", que **começa desligada** (`indicacaoJaAluna`). (decisão do dono, 23/11/2026; separação e renovação, 01/12/2026)
 - **ALU-05** "Sentimos sua falta" toda segunda: 1ª com **14** dias sem presença, 2ª **10** dias depois; depois nada até ela voltar. (decisão do dono, 23/11/2026)
 - **ALU-06** Lista de ausentes da equipe com **10** dias sem presença (`AUSENTES_DIAS`). (decisão do dono, 23/11/2026)
 - **ALU-07** Contrato sem assinatura: seg, qua e sex, no máximo uma vez por dia; "Não enviar" do painel vale sempre. (decisão do dono, 23/11/2026)

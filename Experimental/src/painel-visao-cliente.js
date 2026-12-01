@@ -112,8 +112,9 @@ const J = [
     ['dia', '5 de outubro'], ['in', 'assinatura_contrato', '10:43'], ['out', 'Assinado! ✍️', '11:05'],
     ['dia', '1º de novembro'], ['in', 'indicacao_30d', '11:22'], ['out', 'Vou chamar minha irmã! Te passo o contato dela 😊', '12:40'],
   ] },
-  { k: 'retorno', sec: 'cliente', titulo: 'Ex-aluna que voltou', sub: 'boas-vindas de retorno', de: 'studio', passos: [
-    ['dia', 'Hoje'], ['in', 'boasvindas_retorno', '10:07'], ['out', 'Que saudade! Feliz de voltar 🥰', '10:30'],
+  { k: 'retorno', sec: 'cliente', titulo: 'Ex-aluna que voltou', sub: 'boas-vindas de retorno → convite de indicação aos 30 dias (se ligado)', de: 'studio', passos: [
+    ['dia', '2 de outubro'], ['in', 'boasvindas_retorno', '10:07'], ['out', 'Que saudade! Feliz de voltar 🥰', '10:30'],
+    ['dia', '1º de novembro'], ['in', 'indicacao_30d_ja_aluna', '11:22'],
   ] },
   { k: 'renovacao', sec: 'cliente', titulo: 'Renovação de contrato', sub: 'aviso antes de vencer → aviso no dia → boas-vindas da renovação', de: 'studio', passos: [
     ['dia', '7 dias antes'], ['in', 'renovacao', '14:30'],
