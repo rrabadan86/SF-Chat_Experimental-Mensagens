@@ -70,5 +70,6 @@ no painel (`horarios.js`, `jobs-ativos.js`). Regra → código → teste: `docs/
 ## Equipe e grupos
 - **GRP-01** Resumo da semana "Rodar de novo" vale como o envio do dia e não repete o que já saiu.
 - **GRP-02** Circuito: convocatória quarta e lembrete sexta 16:15, só se houver Circuito no sábado. (decisão do dono, 23/11/2026)
+- **GRP-03** Grupo é achado pelo **nome** sem ligar para acento, traço (– — -), espaço a mais nem caractere invisível (vem junto ao copiar do WhatsApp); sem achar, o erro mostra os nomes parecidos e quantos grupos o robô vê.
 
 Regra nova ou alterada aqui → teste (ver `testes.md`) e linha na matriz `docs/rastreabilidade.md`.

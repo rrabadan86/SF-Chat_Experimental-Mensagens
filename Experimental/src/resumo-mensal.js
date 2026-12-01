@@ -27,7 +27,7 @@ function lerCfg() {
 }
 function salvarCfg(mudar) {
   const o = Object.assign(lerCfg(), mudar || {});
-  o.grupos = (Array.isArray(o.grupos) ? o.grupos : String(o.grupos || '').split('\n')).map(g => String(g).trim()).filter(Boolean).slice(0, 5);
+  o.grupos = (Array.isArray(o.grupos) ? o.grupos : String(o.grupos || '').split('\n')).map(g => String(g).replace(/\p{Cf}/gu, '').trim()).filter(Boolean).slice(0, 5);
   o.dia = Math.min(28, Math.max(1, parseInt(o.dia, 10) || 1));
   o.hora = /^([01]\d|2[0-3]):[0-5]\d$/.test(o.hora || '') ? o.hora : '08:00';
   o.ativo = !!o.ativo; o.nomesSaida = !!o.nomesSaida; o.experimentais = !!o.experimentais;

@@ -21,7 +21,7 @@ o teste que a garante e a cobertura.
 <!-- resumo:inicio -->
 | Área | Regras | ✅ | parcial | ❌ | processo |
 |---|---|---|---|---|---|
-| Envios a clientes | 30 | 14 | 7 | 9 | 0 |
+| Envios a clientes | 31 | 15 | 7 | 9 | 0 |
 | Painel | 12 | 5 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
 | SoFIA | 13 | 0 | 10 | 3 | 0 |
@@ -31,11 +31,11 @@ o teste que a garante e a cobertura.
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 11 | 2 | 5 | 1 | 3 |
 | Testes | 10 | 5 | 0 | 0 | 5 |
-| **Total** | 118 | 50 | 29 | 25 | 14 |
+| **Total** | 119 | 51 | 29 | 25 | 14 |
 
-Regras de código (sem as de processo): **79 de 104** com teste (50 inteiras, 29 em parte); **25** sem teste.
+Regras de código (sem as de processo): **80 de 105** com teste (51 inteiras, 29 em parte); **25** sem teste.
 
-Testes: 193 no total, 153 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 196 no total, 156 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -72,6 +72,7 @@ Testes: 193 no total, 153 ligados a uma regra. Os outros 40 conferem funções q
 | COB-03 | Bloqueio do app com pendência há 11+ dias | `bloqueio-app.js` | — | ❌ |
 | GRP-01 | Resumo da semana "Rodar de novo" vale como o envio do dia | `resumo-semanal.js` | `resumo-semana-refazer.test.js` › GRP-01 resumo da semana: rodar de novo<br>`resumo-semana-refazer.test.js` › GRP-01 ENV-02 resumo da semana: se o WhatsApp falhar<br>`resumo-semana-refazer.test.js` › GRP-01 o Log oferece | ✅ |
 | GRP-02 | Circuito: convocatória quarta e lembrete sexta, só com Circuito no sábado | `enviar-circuito.js` | — | ❌ |
+| GRP-03 | Grupo achado pelo nome sem ligar para acento, traço, espaço ou invisíveis; sem achar, o erro mostra os parecidos | `wa-client.js` | `grupo-nome.test.js` › GRP-03 acha o grupo<br>`grupo-nome.test.js` › GRP-03 parte do nome<br>`grupo-nome.test.js` › GRP-03 sem achar | ✅ |
 
 ## Painel (`painel.md`)
 
