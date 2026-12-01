@@ -94,10 +94,17 @@ const CATALOGO = [
   },
   {
     chave: 'indicacao_30d',
-    titulo: 'Indicação — 30 dias de aluna',
-    quando: 'Sai 30 dias depois que a aluna começou (aluna nova ou que voltou), se ela continua ativa. Uma vez por entrada.',
+    titulo: 'Indicação — 30 dias (aluna nova)',
+    quando: 'Sai 30 dias depois que a aluna NOVA começou (nunca teve contrato no SlimFit antes), se ela continua ativa. Uma vez só.',
     vars: [['nome', 'primeiro nome da aluna']],
     padrao: 'Oiee, {nome}! Tudo bem? 😊\n\nJá faz um mês que você começou no Studio SlimFit — parabéns pela dedicação! 💪🏼\n\nQue tal trazer uma amiga para treinar com você? Ela pode vir conhecer o Studio numa aula experimental. É só me mandar o nome e o telefone dela que eu entro em contato! 💚',
+  },
+  {
+    chave: 'indicacao_30d_ja_aluna',
+    titulo: 'Indicação — 30 dias (já foi aluna)',
+    quando: 'Sai 30 dias depois do contrato novo de quem JÁ teve contrato no SlimFit — ex-aluna que voltou ou renovação —, se ela continua ativa. Começa desligado. Uma vez por contrato.',
+    vars: [['nome', 'primeiro nome da aluna']],
+    padrao: 'Oiee, {nome}! Tudo bem? 😊\n\nQue bom ter você com a gente no Studio SlimFit! 💛\n\nQue tal trazer uma amiga para treinar com você? Ela pode vir conhecer o Studio numa aula experimental. É só me mandar o nome e o telefone dela que eu entro em contato! 💚',
   },
   {
     chave: 'retomada_sofia',

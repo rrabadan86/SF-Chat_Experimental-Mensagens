@@ -15,8 +15,10 @@
  *   a partir da 1ª execução). (Quem fechou no dia já aparece no Resumo do dia,
  *   bloco "Fechou contrato" — não há aviso separado para a equipe.)
  *
- * Indicação (job indicacao30): 30 dias depois do INÍCIO do período (nova ou retorno),
- *   se ela continua ativa — convite para trazer uma amiga. Uma vez por entrada.
+ * Indicação (job indicacao30): 30 dias depois do contrato novo, se ela continua ativa —
+ *   convite para trazer uma amiga. Aluna nova → indicacao_30d; quem já foi aluna (voltou
+ *   ou renovou) → indicacao_30d_ja_aluna, que começa desligada (indicacaoJaAluna). Uma vez
+ *   por contrato (ALU-04).
  *
  *   data/boas-vindas-cfg.json → { nova, retorno, renovacao, desde }
  *   data/boas-vindas.json     → { feitos: { "<id>|<início>": {...} }, indicacao: { ... } }
@@ -90,8 +92,12 @@ function entradas({ hoje = hojeSP(), cfg = lerCfg(), reg = lerReg() } = {}) {
   return out.sort((a, b) => a.inicio.localeCompare(b.inicio) || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
-// 30 dias depois do INÍCIO do período (nova ou retorno), ainda ativa.
-function paraIndicacao({ hoje = hojeSP(), reg = lerReg() } = {}) {
+// 30 dias depois do contrato novo, ainda ativa (ALU-04):
+//   "nova"      → início do período e ela nunca teve outro → mensagem indicacao_30d;
+//   "retorno"   → início de um período depois de outro (voltou)  ┐ indicacao_30d_ja_aluna
+//   "renovacao" → contrato emendado no período que já vinha      ┘ (começa desligada)
+function paraIndicacao({ hoje = hojeSP(), reg = lerReg(), jaAlunaOn } = {}) {
+  if (jaAlunaOn === undefined) { try { jaAlunaOn = require('./jobs-ativos').ativo('indicacaoJaAluna'); } catch (_) { jaAlunaOn = false; } }
   const h = lerJson(ATIVAS, {});
   const ids = new Set(((h.ultimo || {}).ids || []).map(String));
   const pes = h.pessoas || {};
@@ -102,9 +108,18 @@ function paraIndicacao({ hoje = hojeSP(), reg = lerReg() } = {}) {
     const p = pes[id]; if (!p) continue;
     const iv = Array.isArray(p.iv) ? p.iv : [];
     const per = iv[iv.length - 1];
-    if (!per || per[0] < de || per[0] > ate) continue;
-    const item = { id, nome: bonito(p.n || ''), inicio: per[0], telefone: tel(id, p), motivo: '' };
-    if (reg.indicacao[`${id}|${per[0]}`]) item.motivo = 'já recebeu';
+    if (!per) continue;
+    const cs = Array.isArray(p.cs) ? p.cs : [];
+    let tipo = '', inicio = '';
+    if (per[0] >= de && per[0] <= ate) { tipo = iv.length > 1 ? 'retorno' : 'nova'; inicio = per[0]; }
+    else {
+      const ren = cs.filter(c => c && c[0] > per[0] && c[0] >= de && c[0] <= ate).pop();
+      if (ren) { tipo = 'renovacao'; inicio = ren[0]; }
+    }
+    if (!tipo) continue;
+    const item = { id, nome: bonito(p.n || ''), inicio, tipo, telefone: tel(id, p), motivo: '' };
+    if (reg.indicacao[`${id}|${inicio}`]) item.motivo = 'já recebeu';
+    else if (tipo !== 'nova' && !jaAlunaOn) item.motivo = 'já foi aluna: desligado no card "Indicação — 30 dias (já foi aluna)"';
     else if (!item.telefone) item.motivo = 'sem telefone';
     out.push(item);
   }
@@ -177,8 +192,9 @@ async function runIndicacao({ log = console.log, dry = false } = {}) {
   for (const x of fila) {
     if (dry) { log(`   🧪 ${x.nome}: receberia o convite de indicação.`); res.enviadas++; continue; }
     try {
-      await wa.sendTexto(x.telefone, mensagens.render('indicacao_30d', { nome: primeiro(x.nome) }), CONTEXTO.indicacao, 'indicacao_30d');
-      reg.indicacao[`${x.id}|${x.inicio}`] = { em: new Date().toISOString(), nome: x.nome };
+      const chave = x.tipo === 'nova' ? 'indicacao_30d' : 'indicacao_30d_ja_aluna';
+      await wa.sendTexto(x.telefone, mensagens.render(chave, { nome: primeiro(x.nome) }), CONTEXTO.indicacao, chave);
+      reg.indicacao[`${x.id}|${x.inicio}`] = { em: new Date().toISOString(), nome: x.nome, tipo: x.tipo };
       res.enviadas++; log(`   💌 ${x.nome}: convite enviado.`);
     } catch (e) { res.erros++; log(`   ⚠️  ${x.nome}: não enviei — ${e.message}`); if (e && e.code === 'INVALIDO') reg.indicacao[`${x.id}|${x.inicio}`] = { em: new Date().toISOString(), invalido: true }; }
     gravarJson(REG, reg);

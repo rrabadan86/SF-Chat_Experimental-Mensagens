@@ -56,3 +56,29 @@ test('ALU-04 indicação: aos 30 dias do início do período, uma vez só', asyn
     assert.strictEqual(wa.enviados[0].chave, 'indicacao_30d');
   } finally { relogio(); volta(); amb.limpar(); }
 });
+
+test('ALU-04 indicação: aluna nova × já foi aluna (voltou ou renovou) — mensagens diferentes; a de quem já foi aluna começa desligada', async () => {
+  const amb = ambienteIsolado(); const volta = semEsperas(); const relogio = comHoje('2026-11-23');
+  try {
+    const at = JSON.parse(JSON.stringify(ATIVAS));
+    at.ultimo.ids.push('7', '8');
+    at.pessoas[7] = { n: 'GABI RIOS', tel: '62990000007', cs: [['2025-01-10', '2025-06-10', 'MENSAL'], ['2026-10-22', '2027-01-22', 'TRIMESTRAL']], iv: [['2025-01-10', '2025-06-10'], ['2026-10-22', '2027-01-22']] }; // voltou há 32 dias
+    at.pessoas[8] = { n: 'HELO MAIA', tel: '62990000008', cs: [['2026-04-22', '2026-10-22', 'SEMESTRAL'], ['2026-10-22', '2027-04-22', 'SEMESTRAL']], iv: [['2026-04-22', '2027-04-22']] }; // renovou há 32 dias
+    amb.gravarData('alunas-ativas-historico.json', at);
+    const wa = amb.whatsappFalso();
+    const b = amb.req('boas-vindas');
+    const tipos = Object.fromEntries(b.paraIndicacao().map(x => [x.nome, [x.tipo, x.motivo]]));
+    assert.deepStrictEqual(Object.keys(tipos).sort(), ['Fê Luz', 'Gabi Rios', 'Helo Maia']);
+    assert.deepStrictEqual(tipos['Fê Luz'], ['nova', '']);
+    assert.strictEqual(tipos['Gabi Rios'][0], 'retorno');
+    assert.strictEqual(tipos['Helo Maia'][0], 'renovacao');
+    assert.match(tipos['Gabi Rios'][1], /desligado no card/, 'a de quem já foi aluna começa desligada');
+    await b.runIndicacao({ log: () => {} });
+    assert.deepStrictEqual(wa.enviados.map(e => [e.tel, e.chave]), [['62990000006', 'indicacao_30d']], 'desligada: só a aluna nova recebe');
+    amb.req('jobs-ativos').setAtivo('indicacaoJaAluna', true);
+    await b.runIndicacao({ log: () => {} });
+    await b.runIndicacao({ log: () => {} });
+    assert.deepStrictEqual(wa.enviados.slice(1).map(e => [e.tel, e.chave]).sort(), [['62990000007', 'indicacao_30d_ja_aluna'], ['62990000008', 'indicacao_30d_ja_aluna']], 'ligada: voltou e renovou recebem a outra mensagem, uma vez só');
+    assert.match(wa.enviados[1].texto, /Que bom ter você/);
+  } finally { relogio(); volta(); amb.limpar(); }
+});
