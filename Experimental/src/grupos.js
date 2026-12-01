@@ -31,8 +31,8 @@ function circuito() { return _val('circuito', 'CIRCUITO_GRUPO', 'Circuito Slim')
 
 function salvar({ equipe, circuito } = {}) {
   const o = ler();
-  if (equipe !== undefined) o.equipe = String(equipe || '').trim();
-  if (circuito !== undefined) o.circuito = String(circuito || '').trim();
+  if (equipe !== undefined) o.equipe = String(equipe || '').replace(/\p{Cf}/gu, '').trim();
+  if (circuito !== undefined) o.circuito = String(circuito || '').replace(/\p{Cf}/gu, '').trim();
   try { if (!fs.existsSync(path.dirname(ARQ))) fs.mkdirSync(path.dirname(ARQ), { recursive: true }); } catch (_) {}
   const tmp = ARQ + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(o, null, 2), 'utf8');

@@ -858,7 +858,8 @@ async function listarGrupos() {
           const id = (c.id && c.id._serialized) ? c.id._serialized : String(c.id);
           const isGroup = (c.id && c.id.server === 'g.us') || !!c.groupMetadata || c.isGroup;
           if (!isGroup) continue;
-          const name = c.name || c.formattedTitle || (c.contact && c.contact.name) || '';
+          const name = c.name || c.formattedTitle || (c.groupMetadata && c.groupMetadata.subject)
+            || c.title || (c.contact && c.contact.name) || '';
           out.push({ id, name });
         } catch (_) { /* pula grupo problemático */ }
       }
@@ -867,16 +868,61 @@ async function listarGrupos() {
   });
 }
 
-/** Acha um grupo pelo NOME (exato; senão parcial). Retorna { id, name } ou null. */
+/**
+ * Nome de grupo "limpo" para comparar: sem acento, sem caractere invisível (os que
+ * vêm junto quando se copia o nome do WhatsApp), traços –/— viram "-", espaços
+ * repetidos/NBSP viram um só, tudo minúsculo. Pedido do dono, 01/12/2026: o nome
+ * digitado era "igual" ao do WhatsApp e o grupo não era achado.
+ */
+function normGrupo(s) {
+  return String(s || '').normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')       // acentos
+    .replace(/\p{Cf}/gu, '')                 // invisíveis (U+200E, U+202A…, U+FEFF)
+    .replace(/\p{Pd}/gu, '-')                // traços
+    .replace(/\s*-\s*/g, ' - ')
+    .replace(/\s+/g, ' ')
+    .trim().toLowerCase();
+}
+
+/** Escolhe o grupo na lista: nome igual (limpo); senão o único que contém o nome. */
+function escolherGrupo(grupos, nomeGrupo) {
+  const alvo = normGrupo(nomeGrupo);
+  if (!alvo) return null;
+  const lista = (grupos || []).map((g) => ({ g, n: normGrupo(g.name) }));
+  const igual = lista.find((x) => x.n === alvo);
+  if (igual) return igual.g;
+  const contem = lista.filter((x) => x.n.includes(alvo));
+  return contem.length ? contem[0].g : null;
+}
+
+/** Até 3 nomes parecidos (palavras em comum) — para a mensagem de erro ajudar a corrigir. */
+function gruposParecidos(grupos, nomeGrupo) {
+  const pal = normGrupo(nomeGrupo).split(/[^a-z0-9]+/).filter((p) => p.length >= 3);
+  return (grupos || [])
+    .map((g) => ({ name: g.name, pts: pal.filter((p) => normGrupo(g.name).includes(p)).length }))
+    .filter((x) => x.name && x.pts > 0)
+    .sort((a, b) => b.pts - a.pts)
+    .slice(0, 3).map((x) => x.name);
+}
+
+let ultimosGrupos = [];
+function erroGrupoNaoAchado(nomeGrupo, grupos = ultimosGrupos) {
+  const par = gruposParecidos(grupos, nomeGrupo);
+  const n = (grupos || []).length;
+  return new Error('Grupo não encontrado: ' + nomeGrupo
+    + (par.length ? ` — parecidos no WhatsApp: ${par.map((x) => `"${x}"`).join(', ')}` : '')
+    + ` (o robô vê ${n} grupo${n === 1 ? '' : 's'}${n ? '' : ' — confira se o número do robô está no grupo'})`);
+}
+
+/** Acha um grupo pelo NOME (igual, sem ligar para acento/traço/invisíveis; senão parcial). Retorna { id, name } ou null. */
 async function acharGrupo(nomeGrupo) {
-  const alvo = (nomeGrupo || '').trim().toLowerCase();
+  const alvo = normGrupo(nomeGrupo);
   if (gruposCache.has(alvo)) return gruposCache.get(alvo);
   let grupos;
   try { grupos = await listarGrupos(); }
   catch (e) { throw new Error('listar grupos falhou: ' + (e && e.message)); }
-  const g = grupos.find((x) => (x.name || '').trim().toLowerCase() === alvo)
-        || grupos.find((x) => (x.name || '').toLowerCase().includes(alvo))
-        || null;
+  ultimosGrupos = grupos || [];
+  const g = escolherGrupo(grupos, nomeGrupo);
   if (g) gruposCache.set(alvo, g); // cacheia o ID p/ os próximos envios
   return g;
 }
@@ -885,7 +931,7 @@ async function sendGrupo(nomeGrupo, texto, contexto) {
   if (!pronto) throw new Error('WhatsApp ainda não está pronto (ready).');
   try {
     const g = await acharGrupo(nomeGrupo);
-    if (!g) throw new Error('Grupo não encontrado: ' + nomeGrupo);
+    if (!g) throw erroGrupoNaoAchado(nomeGrupo);
     const r = await comRetry(() => sendRawTexto(g.id, texto));
     atividade.registrar({ destino: nomeGrupo, preview: texto, grupo: true, ok: true, contexto });
     return r;
@@ -992,7 +1038,7 @@ async function sendGrupoMidia(nomeGrupo, caminho, legenda, contexto) {
   if (!pronto) throw new Error('WhatsApp ainda não está pronto (ready).');
   try {
     const g = await acharGrupo(nomeGrupo);
-    if (!g) throw new Error('Grupo não encontrado: ' + nomeGrupo);
+    if (!g) throw erroGrupoNaoAchado(nomeGrupo);
     const media = MessageMedia.fromFilePath(caminho);
     let r;
     try {
@@ -1134,7 +1180,7 @@ async function destroy() {
 
 module.exports = {
   initWhatsApp, isReady, getClient,
-  sendTexto, sendMidia, sendGrupo, acharGrupo, listarGrupos,
+  sendTexto, sendMidia, sendGrupo, acharGrupo, listarGrupos, normGrupo, escolherGrupo, erroGrupoNaoAchado,
   getCommonGroups, removerDoGrupo, sendGrupoComMencao, sendGrupoMidia, sendGrupoMidiaComMencao,
   iniciarKeepAlive, destroy, toChatId, MessageMedia, conferirResposta,
   avaliarKeepAlive, garantirPecas,

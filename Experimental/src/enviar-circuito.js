@@ -208,7 +208,7 @@ async function runCircuitoConvocacao({ dry = false } = {}) {
   const foto = mensagens.fotoPath('circuito_convocacao'); // flyer opcional (painel)
   if (tel) {
     const g = await wa.acharGrupo(GRUPO);
-    if (!g) throw new Error('Grupo não encontrado: ' + GRUPO);
+    if (!g) throw wa.erroGrupoNaoAchado(GRUPO);
     const { antes, depois } = partesConvocacao(horaFmt);
     const antesN = trocarRestoProfessora(antes, professora);
     const depoisN = trocarRestoProfessora(depois, professora);
@@ -266,7 +266,7 @@ async function runCircuitoLembrete({ dry = false } = {}) {
   const foto = mensagens.fotoPath('circuito_lembrete'); // flyer opcional (painel)
   if (temMarcador && tel) {
     const grp = await wa.acharGrupo(GRUPO);
-    if (!grp) throw new Error('Grupo não encontrado: ' + GRUPO);
+    if (!grp) throw wa.erroGrupoNaoAchado(GRUPO);
     const { antes, depois } = partesLembrete(horaFmt);
     const antesN = trocarRestoProfessora(antes, professora);
     const depoisN = trocarRestoProfessora(depois, professora);
