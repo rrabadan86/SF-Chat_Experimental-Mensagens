@@ -21,7 +21,7 @@ o teste que a garante e a cobertura.
 <!-- resumo:inicio -->
 | Área | Regras | ✅ | parcial | ❌ | processo |
 |---|---|---|---|---|---|
-| Envios a clientes | 31 | 15 | 7 | 9 | 0 |
+| Envios a clientes | 32 | 16 | 7 | 9 | 0 |
 | Painel | 12 | 5 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
 | SoFIA | 13 | 0 | 10 | 3 | 0 |
@@ -31,11 +31,11 @@ o teste que a garante e a cobertura.
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 11 | 2 | 5 | 1 | 3 |
 | Testes | 10 | 5 | 0 | 0 | 5 |
-| **Total** | 121 | 53 | 29 | 25 | 14 |
+| **Total** | 122 | 54 | 29 | 25 | 14 |
 
-Regras de código (sem as de processo): **82 de 107** com teste (53 inteiras, 29 em parte); **25** sem teste.
+Regras de código (sem as de processo): **83 de 108** com teste (54 inteiras, 29 em parte); **25** sem teste.
 
-Testes: 200 no total, 160 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 202 no total, 162 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -54,6 +54,7 @@ Testes: 200 no total, 160 ligados a uma regra. Os outros 40 conferem funções q
 | CONF-01 | Confirmação da aula: hoje 08:30 e amanhã 15:30; anota quem recebeu | `scheduler.js`, `whatsapp-sender.js`, `horarios.js` | `confirmacao-envio.test.js` › CONF-01 confirmação | parcial: os horários padrão não têm teste |
 | CONF-02 | 2ª mensagem 1h30+ depois, aula ainda longe, sem resposta | `confirmacao-sem-resposta.js` | `confirmacao-sem-resposta.test.js` › CONF-02 2ª mensagem<br>`datas.test.js` › CONF-02 confirmação: a hora da aula | ✅ |
 | CONF-03 | Quem segue sem responder entra uma vez na lista da equipe | `confirmacao-sem-resposta.js` | `confirmacao-sem-resposta.test.js` › CONF-03 lista da equipe | ✅ |
+| CONF-04 | Áudio da professora da aula depois do texto; professora pela coluna do EVO ou 1ª célula que parece nome | `evo-scraper.js`, `experimentais-hist.js`, `whatsapp-sender.js`, `audios-msg.js` | `audio-professora.test.js` › CONF-04 professora da aula<br>`audio-professora.test.js` › CONF-04 áudio | ✅ |
 | FUP-01 | Follow-up pós-aula 10:30 e 16:00 | `followup-experimental.js` | — | ❌ |
 | FUP-02 | Faltou (no-show) 11:30 e 19:30 | `follow-up-no-show.js` | — | ❌ |
 | FUP-03 | Encerramento no dia seguinte só para quem não respondeu, não virou aluna e não agendou | `followup-encerramento.js`, `agendou-registro.js` | `encerramento.test.js` › FUP-03 ENV-01 manda o encerramento<br>`encerramento.test.js` › FUP-03 quem virou aluna<br>`encerramento.test.js` › FUP-03 quem agendou de novo<br>`encerramento.test.js` › FUP-03 ENV-02 sem conseguir ler | ✅ |

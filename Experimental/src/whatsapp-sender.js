@@ -77,7 +77,7 @@ class WhatsAppSender {
       const grupo = audios.grupoDaChave(chaveMsg);
       if (!grupo) return;
       audio = audios.caminho(grupo, professora);
-      if (!audio) return;
+      if (!audio) { console.log(professora ? `   🎧 Sem áudio de "${professora}" neste envio (painel → 🎙️ Áudio da professora).` : '   🎧 Áudio não enviado: não consegui ler a professora da aula no EVO.'); return; }
       await this.sleep(1500);
       await wa.sendMidia(phone, audio, { comoVoz: audios.VOZ.test(audio), contexto: `Áudio · ${professora || 'professora'}` });
       console.log(`   🎧 Áudio enviado (${require('path').basename(audio)})`);

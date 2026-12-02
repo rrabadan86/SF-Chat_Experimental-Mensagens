@@ -46,6 +46,7 @@ no painel (`horarios.js`, `jobs-ativos.js`). Regra → código → teste: `docs/
 - **CONF-01** Confirmação da aula de hoje 08:30 (seg–sáb) e de amanhã 15:30 (dom–sex). (decisão do dono, 23/11/2026)
 - **CONF-02** 2ª mensagem só **1h30+** depois da confirmação, com a aula ainda pela frente, se ela não respondeu nem reagiu e ninguém do Studio escreveu. (decisão do dono, 23/11/2026)
 - **CONF-03** Quem continua sem responder entra **uma vez** na lista da equipe.
+- **CONF-04** Confirmação e follow-up levam, depois do texto, o **áudio da professora da aula** (painel → 🎙️ Áudio da professora, pelo 1º nome). A professora é a da coluna "Professor" do EVO; sem ela, a 1ª célula da linha que parece nome de pessoa (`experimentais-hist.escolherProf`). Sem áudio, o log diz por quê.
 - **FUP-01** Follow-up pós-aula 10:30 e 16:00 (seg–sáb). (decisão do dono, 23/11/2026)
 - **FUP-02** Faltou (no-show) 11:30 (aulas da manhã) e 19:30 (tarde/noite). (decisão do dono, 23/11/2026)
 - **FUP-03** Encerramento no **dia seguinte**, só para quem não respondeu, não virou aluna e não agendou de novo — vale o registro de agendamentos, mesmo sem etiqueta. (decisão do dono, 23/11/2026)

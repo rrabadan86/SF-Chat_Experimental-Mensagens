@@ -71,6 +71,14 @@ function limparProf(a) {
   return p;
 }
 
+// Entre as células candidatas (a da coluna "Professor" vem primeiro), a primeira que
+// parece nome de pessoa (limparProf). Sem candidatas, limpa o campo professor.
+function escolherProf(a) {
+  const cands = Array.isArray(a && a.profCand) && a.profCand.length ? a.profCand : [a && a.professor];
+  for (const c of cands) { const p = limparProf({ professor: c, contrato: a && a.contrato }); if (p && p !== String((a && a.status) || '').trim()) return p; }
+  return '';
+}
+
 /** Grava as aulas lidas de UM dia (dataBR = DD/MM/YYYY). Devolve quantas gravou. */
 function registrarDia(dataBR, aulas) {
   const dia = diaIso(dataBR);
@@ -215,4 +223,4 @@ function somaDias(dia, n) {
   return d.toISOString().slice(0, 10);
 }
 
-module.exports = { ARQ, limparProf, ler, registrarDia, setStatus, situacao, diaIso, norm, datasParaLer, antigosPendentes, definirDesde, limiteDias, HISTORICO_PADRAO, indicePorNome, acharAula, chavesNome };
+module.exports = { escolherProf, ARQ, limparProf, ler, registrarDia, setStatus, situacao, diaIso, norm, datasParaLer, antigosPendentes, definirDesde, limiteDias, HISTORICO_PADRAO, indicePorNome, acharAula, chavesNome };
