@@ -1509,6 +1509,7 @@ const server = http.createServer(protegido((req, res) => {
         const pd = JSON.parse(corpo || '{}');
         const job = String(pd.job || ''), linha = String(pd.linha || '');
         if (!JOBS_REFAZER.has(job)) return resp({ ok: false, erro: 'job desconhecido' }, 400);
+        const chave = /^[A-Za-z0-9]{1,40}$/.test(String(pd.chave || '')) ? String(pd.chave) : ''; // horário da Saúde (vale como o disparo)
         // Mesmo job já pedido e ainda sem resultado (até 25 min): não pede de novo.
         const ant = _refazerPedido[job];
         if (ant && Date.now() - ant.em < 25 * 60000) {
@@ -1518,7 +1519,7 @@ const server = http.createServer(protegido((req, res) => {
         const arq = path.resolve(__dirname, '..', 'data', 'rodar-job.json');
         if (fs.existsSync(arq)) return resp({ ok: false, erro: 'o robô ainda vai rodar outro pedido — tente em 1 minuto' });
         const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-        fs.writeFileSync(arq, JSON.stringify({ job, id }));
+        fs.writeFileSync(arq, JSON.stringify(chave ? { job, id, chave } : { job, id }));
         _refazerPedido[job] = { id, em: Date.now() };
         gravarRefeito(linha, { job, id, por: (sess && sess.usuario) || '', em: Date.now() });
         try { auditoria.registrar(sess && sess.usuario, 'log.rodar-job', job, ''); } catch (_) {}

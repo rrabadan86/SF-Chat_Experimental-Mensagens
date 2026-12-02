@@ -237,4 +237,30 @@ function situacao(agora = Date.now()) {
   return { desde, boot: Date.parse(o.boot || '') || 0, itens };
 }
 
-module.exports = { iniciar, agendar, falhou, anterior, situacao, ARQ, esperando, pegouVez, desistiu, liberou, interrompido, proximo, disparar, ARQ_FILA };
+// "▶️ Rodar agora" da Saúde que deu certo vale como o disparo do envio: o cartão
+// deixa de mostrar "não rodou"/"falhou" para ele (pedido do dono, 02/12/2026).
+function rodouManual(chave) {
+  if (!est || !chave || !est.registrados[chave]) return false;
+  est.disparos[chave] = new Date().toISOString();
+  gravar();
+  return true;
+}
+
+// ENV-05 nos pedidos do painel: um "Rodar agora" que estava rodando (ou esperando a
+// vez) quando o robô reiniciou não volta sozinho — vira erro "clique de novo". Sem
+// isto o painel mostrava "⏳ rodando…" para sempre e não deixava pedir de novo.
+function pedidosInterrompidos(arqStatus) {
+  let mapa = {};
+  try { mapa = JSON.parse(fs.readFileSync(arqStatus, 'utf8')) || {}; } catch (_) { return 0; }
+  if (!mapa || typeof mapa !== 'object' || mapa.id) return 0;
+  let n = 0;
+  for (const st of Object.values(mapa)) {
+    if (st && (st.estado === 'rodando' || st.estado === 'esperando')) {
+      st.estado = 'erro'; st.msg = 'o robô reiniciou antes de terminar — clique em Rodar agora de novo'; st.em = Date.now(); n++;
+    }
+  }
+  if (n) { try { fs.writeFileSync(arqStatus, JSON.stringify(mapa)); } catch (_) {} }
+  return n;
+}
+
+module.exports = { iniciar, agendar, falhou, anterior, situacao, ARQ, esperando, pegouVez, desistiu, liberou, interrompido, proximo, disparar, ARQ_FILA, rodouManual, pedidosInterrompidos };

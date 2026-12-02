@@ -82,3 +82,36 @@ test('ENV-04 job sem etiqueta (manual pelo painel) não entra na fila', () => {
     assert.ok(!f || (!Object.keys(f.esperando || {}).length && !f.rodando));
   } finally { amb.limpar(); }
 });
+
+test('ENV-05 pedido do painel que estava rodando quando o robô reiniciou vira "clique de novo"', () => {
+  const amb = ambienteIsolado();
+  try {
+    const b = carregar(amb, TODO_DIA);
+    const fs = require('fs'), path = require('path');
+    const arq = path.join(path.dirname(b.ARQ), 'rodar-job-status.json');
+    fs.writeFileSync(arq, JSON.stringify({ a1: { job: 'followupAfternoon', estado: 'rodando', em: 1 }, a2: { job: 'retomada', estado: 'ok', em: 2 }, a3: { job: 'x', estado: 'esperando', em: 3 } }));
+    assert.strictEqual(b.pedidosInterrompidos(arq), 2);
+    const m = JSON.parse(fs.readFileSync(arq, 'utf8'));
+    assert.strictEqual(m.a1.estado, 'erro');
+    assert.match(m.a1.msg, /reiniciou/);
+    assert.strictEqual(m.a2.estado, 'ok', 'o que terminou fica como estava');
+    assert.strictEqual(m.a3.estado, 'erro');
+    assert.strictEqual(b.pedidosInterrompidos(arq), 0, 'na 2ª vez não há nada a marcar');
+  } finally { amb.limpar(); }
+});
+
+test('ENV-04 "Rodar agora" da Saúde que deu certo vale como o disparo do horário', () => {
+  const amb = ambienteIsolado();
+  try {
+    const b = carregar(amb, TODO_DIA);
+    b.agendar(cronFalso, 'retomadaEncerra', '30 10 * * *', () => {});
+    const agora = Date.now();
+    const antes = b.situacao(agora + 86400e3).itens.find(i => i.chave === 'retomadaEncerra');
+    assert.ok(!antes.disparo, 'sem disparo ainda');
+    assert.strictEqual(b.rodouManual('retomadaEncerra'), true);
+    assert.strictEqual(b.rodouManual('naoExiste'), false, 'chave que o robô não agendou é ignorada');
+    const depois = b.situacao().itens.find(i => i.chave === 'retomadaEncerra');
+    assert.ok(depois.disparo >= agora, 'o disparo ficou anotado');
+    assert.notStrictEqual(depois.estado, 'perdeu');
+  } finally { amb.limpar(); }
+});

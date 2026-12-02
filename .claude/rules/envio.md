@@ -35,8 +35,8 @@ no painel (`horarios.js`, `jobs-ativos.js`). Regra → código → teste: `docs/
 - **ENV-01** Anota o envio **na hora** de cada mensagem (não só no fim do job). Nunca manda em dobro.
 - **ENV-02** Sem conseguir ler ou confirmar (a conversa, a lista do EVO), **não envia** — avisa.
 - **ENV-03** Um job por vez (`runJob` / `esperarVez` em `scheduler.js`).
-- **ENV-04** Job que se perdeu (robô reiniciou ou ficou ocupado) roda depois só entre **7h e 21h** e com até **3 h** de atraso. (decisão do dono, 23/11/2026)
-- **ENV-05** Job que já tinha começado e foi interrompido **não repete sozinho**: avisa para conferir.
+- **ENV-04** Job que se perdeu (robô reiniciou ou ficou ocupado) roda depois só entre **7h e 21h** e com até **3 h** de atraso. (decisão do dono, 23/11/2026) **▶️ Rodar agora** da Saúde que deu certo vale como o disparo daquele horário (sai do cartão).
+- **ENV-05** Job que já tinha começado e foi interrompido **não repete sozinho**: avisa para conferir. Vale para o "Rodar agora" do painel: se o robô reiniciou no meio, o pedido vira "clique de novo" (não fica "rodando…" para sempre).
 - **ENV-06** Texto vem de `mensagens.js` (editável no painel): variáveis preenchidas; `{nome}` some quando não há nome.
 - **ENV-07** Contato é achado pelo telefone com ou sem o 9 (`contatos.js`).
 - **ENV-08** Trancada não recebe avisos de ausência nem de vencimento. (decisão do dono, 23/11/2026)

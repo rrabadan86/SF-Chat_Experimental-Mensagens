@@ -2210,7 +2210,7 @@ function paginaSaude(list, extra = {}) {
         slotsPushDia: ['slotsPush', true], slotsPushNoite: ['slotsPush', true], gradeFixas: ['gradeFixas', true], ativasFoto: ['ativasFoto', true],
         histExperimentais: ['historicoExperimentais', true], planilhaAniv: ['planilha', true], retomadaSofia: ['retomada', true], boasVindas: ['boasVindas', true], indicacao30: ['indicacao', true],
       };
-      const btnRodar = (i) => { const r = RODAR[i.chave]; return r ? ` <button type="button" class="ui-btn sec" style="padding:3px 10px;font-size:.78rem;margin-left:6px" onclick="sdRodar(this,'${r[0]}',${r[1] ? 'true' : 'false'})">▶️ Rodar agora</button><span class="sd-muted sd-rodar-msg" style="margin-left:6px"></span>` : ''; };
+      const btnRodar = (i) => { const r = RODAR[i.chave]; return r ? ` <button type="button" class="ui-btn sec" style="padding:3px 10px;font-size:.78rem;margin-left:6px" onclick="sdRodar(this,'${r[0]}',${r[1] ? 'true' : 'false'},'${esc(i.chave)}')">▶️ Rodar agora</button><span class="sd-muted sd-rodar-msg" style="margin-left:6px"></span>` : ''; };
       const linhaProb = (i) => (i.estado === 'falhou'
         ? `🔴 <b>${esc(nomeDe(i.chave))}</b> — falhou em ${dh(i.falha.em)}: <span class="sd-muted">${esc(i.falha.msg)}</span>`
         : `🟡 <b>${esc(nomeDe(i.chave))}</b> — deveria ter rodado em <b>${dh(i.previsto)}</b> e não rodou${i.disparo ? ` <span class="sd-muted">(último disparo: ${dh(i.disparo)})</span>` : ''}`) + btnRodar(i);
@@ -2219,10 +2219,10 @@ function paginaSaude(list, extra = {}) {
         `${itens.length} envio(s) ligado(s) conferido(s): ${itens.length - falhas.length - perdidos.length} em dia${perdidos.length ? `, <b>${perdidos.length} não rodou</b>` : ''}${falhas.length ? `, <b>${falhas.length} falhou</b>` : ''}.`,
         ...falhas.map(linhaProb), ...perdidos.map(linhaProb),
         (falhas.length || perdidos.length) ? '<span class="sd-muted">"Não rodou" = o robô estava fora do ar, travado ou reiniciou depois do horário. <b>▶️ Rodar agora</b> pede ao robô para rodar o envio na hora (o resultado aparece ao lado e no <a href="/hoje">Log</a>). Falhas somem do cartão no próximo horário do envio (ou depois de 24h).</span>'
-          + `<script>function sdRodar(btn,job,seguro){
+          + `<script>function sdRodar(btn,job,seguro,chave){
               if(!seguro && !confirm('Este envio pode mandar de novo para quem já recebeu hoje. Rodar mesmo assim?')) return;
               var m=btn.nextElementSibling; btn.disabled=true; m.textContent='⏳ pedido enviado ao robô…';
-              fetch('/hoje/rodar-job',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job:job})}).then(function(r){return r.json();}).then(function(j){
+              fetch('/hoje/rodar-job',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job:job,chave:chave||''})}).then(function(r){return r.json();}).then(function(j){
                 if(!j.ok){ btn.disabled=false; m.textContent='❌ '+(j.erro||'falhou'); return; }
                 var ini=Date.now();(function poll(){ fetch('/hoje/rodar-job/status?id='+encodeURIComponent(j.id),{cache:'no-store'}).then(function(r){return r.json();}).then(function(s){
                   if(s.estado==='ok'){ m.textContent='✅ rodou'+(s.msg?' — '+s.msg:''); return; }
