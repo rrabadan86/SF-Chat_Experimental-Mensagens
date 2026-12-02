@@ -754,6 +754,18 @@ class EvoScraper {
     const classes = await this.page.evaluate(() => {
       const rows = document.querySelectorAll('table tbody tr, tr.mat-row, tr[class*="row"]');
       const data = [];
+      // Coluna da professora pelo CABEÇALHO da tabela ("Professor", "Instrutor"…),
+      // quando houver — é o jeito certo. Sem cabeçalho, fica a adivinhação abaixo.
+      const colProf = new Map();
+      const idxProf = (row) => {
+        const tab = row.closest('table, mat-table, [role="table"]');
+        if (!tab) return -1;
+        if (colProf.has(tab)) return colProf.get(tab);
+        const ths = [...tab.querySelectorAll('thead th, th.mat-header-cell, [role="columnheader"]')];
+        const i = ths.findIndex(th => /profess|instrut|colaborad/i.test(th.textContent || ''));
+        colProf.set(tab, i);
+        return i;
+      };
 
       rows.forEach((row) => {
         const cells = row.querySelectorAll('td, td.mat-cell');
@@ -800,13 +812,18 @@ class EvoScraper {
           }
         }
 
-        // Professor
+        // Professor: pela coluna do cabeçalho; senão, as células que PODEM ser o nome
+        // dela (o Node escolhe a primeira que parece nome de pessoa — escolherProf).
+        const profCand = [];
+        const ip = idxProf(row);
+        if (ip >= 0 && cellTexts[ip] && cellTexts[ip] !== '-') profCand.push(cellTexts[ip]);
         for (let i = 0; i < cellTexts.length; i++) {
           const text = cellTexts[i];
           if (text && text !== id && text !== name && text !== activity &&
               text !== time && text !== date && text !== '-' &&
               !text.match(/^\d/) && text !== 'Recepção' && text.length > 3) {
             if (!professor) professor = text;
+            profCand.push(text);
           }
         }
 
@@ -847,12 +864,18 @@ class EvoScraper {
         const virouAluna = !!contrato;
 
         if (name) {
-          data.push({ id, name, activity, time, professor, date, status, virouAluna, contrato });
+          data.push({ id, name, activity, time, professor, profCand, date, status, virouAluna, contrato });
         }
       });
 
       return data;
     });
+
+    // A professora certa: antes valia a 1ª célula "que sobrou" — e às vezes era o
+    // status, o contrato ou uma observação, e o áudio da professora não ia
+    // (Bueno, 02/12/2026: aula da Luiza sem o áudio dela).
+    const { escolherProf } = require('./experimentais-hist');
+    for (const c of classes) { c.professor = escolherProf(c); delete c.profCand; }
 
     console.log(`   Encontradas ${classes.length} aula(s) experimental(is)`);
     return classes;
