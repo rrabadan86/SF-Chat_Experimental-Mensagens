@@ -1,4 +1,5 @@
 require('dotenv').config({ path: require('path').resolve(__dirname, '..', '.env') });
+require('./env-arquivo').preencherVazios(require('path').resolve(__dirname, '..', '.env')); // valor vazio no processo não esconde o do .env
 
 // Login do EVO: vale SEMPRE o que está no .env (é o que o painel grava em
 // "Credenciais"). O dotenv não sobrescreve variável que já existe no ambiente, e

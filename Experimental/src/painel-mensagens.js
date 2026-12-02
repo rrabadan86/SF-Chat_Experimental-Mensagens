@@ -11,6 +11,7 @@
  *    painel SEMPRE atrás de HTTPS (ex.: Caddy + subdomínio). Ver o runbook.
  */
 require('dotenv').config({ path: require('path').resolve(__dirname, '..', '.env') });
+require('./env-arquivo').preencherVazios(require('path').resolve(__dirname, '..', '.env')); // valor vazio no processo não esconde o do .env
 const DEMO = require('./demo-guard'); // ANTES de tudo: no modo demonstração fecha comandos e rede de saída
 const http = require('http');
 const crypto = require('crypto');
@@ -3021,6 +3022,24 @@ const server = http.createServer(protegido((req, res) => {
   }
 
   // ── Código do EVO (2FA) — plano B (humano digita o código pelo painel) ──────
+  // Chave do autenticador do EVO (EVO_TOTP_SECRET) — só admin. Grava no
+  // Experimental/.env; o robô relê a cada login (vale sem reiniciar). Responde o
+  // código de agora para conferir com o app do celular. Nunca devolve a chave.
+  if (req.method === 'POST' && url === '/wa/2fa/segredo') {
+    if (!sess.admin) return negarAcesso(res, sess);
+    return lerCorpo(req, 1e4, corpo => {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      const totp = require('./evo-totp');
+      let bruto = ''; try { bruto = String((JSON.parse(corpo || '{}') || {}).segredo || ''); } catch (_) {}
+      const chave = totp.extrairSegredo(bruto);
+      if (!chave) return res.end(JSON.stringify({ ok: false, campo: 'c2faSeg', erro: 'Isso não parece a chave do autenticador. Cole só as letras e números depois de "secret=" (ou o texto inteiro que a câmera mostrou ao ler o QR).' }));
+      if (!gravarEnvVar('EVO_TOTP_SECRET', chave, EXPERIMENTAL_ENV_FILE)) return res.end(JSON.stringify({ ok: false, campo: 'c2faSeg', erro: gravarEnvVar.ultimoErro || 'Não consegui salvar a chave.' }));
+      process.env.EVO_TOTP_SECRET = chave; // o "Reiniciar robô" (pm2 --update-env) leva este ambiente
+      try { auditoria.registrar(sess.usuario, 'evo.totp', 'EVO_TOTP_SECRET', 'chave do autenticador do EVO salva pelo painel'); } catch (_) {}
+      return res.end(JSON.stringify({ ok: true, codigo: totp.gerarTOTP(chave) }));
+    });
+  }
+
   // Handshake por arquivo com o robô: o robô grava "evo-2fa-pedido.json" quando
   // precisa de um código (ex.: o EVO mandou por e-mail) e lê "evo-2fa-codigo.json"
   // que o painel grava aqui. Mesmos nomes usados em src/evo-totp.js.

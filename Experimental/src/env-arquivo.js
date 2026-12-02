@@ -71,4 +71,18 @@ function gravar(nome, valor, arq) {
   return { ok: true };
 }
 
-module.exports = { formatar, ler, gravar };
+// Variável que o processo recebeu VAZIA (ex.: o pm2 guardou "NOME=" do dia em que a
+// loja foi ligada) não deixa o dotenv ler o valor que foi posto depois no .env — o
+// dotenv nunca sobrescreve o que já existe. Aqui o valor do .env vale nesses casos
+// (só quando o do processo está vazio). Guará, 02/12/2026: EVO_TOTP_SECRET.
+function preencherVazios(arq, env = process.env) {
+  let o = {};
+  try { o = dotenv.parse(fs.readFileSync(arq)); } catch (_) { return []; }
+  const feitos = [];
+  for (const [k, v] of Object.entries(o)) {
+    if (v !== '' && env[k] === '') { env[k] = v; feitos.push(k); }
+  }
+  return feitos;
+}
+
+module.exports = { formatar, ler, gravar, preencherVazios };

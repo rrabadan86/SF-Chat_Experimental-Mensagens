@@ -71,7 +71,7 @@ function card2FA() {
   let travado = null; try { travado = require('./evo-login-estado').bloqueio(); } catch (_) {}
   const avisoSenha = travado && travado.motivo === 'senha'
     ? `<div class="aviso err" style="margin:0 0 12px">🔒 <b>O EVO recusou a senha do robô.</b> O robô parou de tentar entrar, para o EVO não bloquear o usuário — os jobs do EVO não rodam enquanto isso. Confira a senha em <a href="/sofia"><b>SoFIA → Configuração → 🔑 Credenciais da unidade</b></a> (só o administrador) e clique em <b>Salvar login</b>.</div>` : '';
-  return `${avisoSenha}<div class="card" id="card2fa" style="border-left:4px solid #d7d2cb">
+  return `${avisoSenha}${cardChaveTotp()}<div class="card" id="card2fa" style="border-left:4px solid #d7d2cb">
     <div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">🔐 Código do EVO (2FA)</h2><span id="c2faSt" class="pill" style="margin-left:auto;font-size:var(--fs-xs)">nada pendente</span></div>
     <p class="quando" id="c2faHint" style="margin:2px 0 8px">Só é usado quando o robô precisa entrar no EVO e o código vem por <b>e-mail</b>. Quando isso acontecer, aparece um aviso aqui (e no seu celular): pegue o código no e-mail do usuário do robô e digite abaixo. No dia a dia o robô resolve o 2FA sozinho (pelo autenticador) e este campo fica quieto.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -80,6 +80,44 @@ function card2FA() {
       <span id="c2faMsg" class="quando" style="margin:0"></span>
     </div>
   </div>`;
+}
+
+// Chave do autenticador do EVO (EVO_TOTP_SECRET), salva pelo painel — só admin.
+// Com ela o robô gera sozinho o código de 6 dígitos (o mesmo do app do celular).
+// A tela nunca mostra a chave: só se está configurada. Pedido do dono, 02/12/2026.
+function cardChaveTotp() {
+  const admin = (E._navSess || { admin: true }).admin;
+  let tem = false; try { tem = !!require('./evo-totp').segredo(); } catch (_) {}
+  const selo = tem ? '<span class="sd-pill sd-ok" style="margin-left:auto">🟢 configurada</span>' : '<span class="sd-pill sd-warn" style="margin-left:auto">⚪ não configurada</span>';
+  if (!admin) {
+    return `<div class="card"><div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">🔑 Chave do autenticador do EVO</h2>${selo}</div>
+      <p class="quando" style="margin:2px 0 0">Só o administrador vê e troca a chave.</p></div>`;
+  }
+  return `<div class="card" id="cardTotp">
+    <div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">🔑 Chave do autenticador do EVO ${infoI('É a chave que fica dentro do QR do EVO (tela <b>Código de autenticação</b>). Com ela o robô gera sozinho o mesmo código de 6 dígitos do Google Authenticator e entra no EVO a qualquer hora, inclusive de madrugada. Vale no próximo login do robô, sem reiniciar. A chave nunca aparece na tela depois de salva — para trocar, cole a nova.')}</h2>${selo}</div>
+    <p class="quando" style="margin:2px 0 8px">${tem ? 'O robô já resolve o 2FA sozinho. Só mexa aqui se o 2FA do usuário do robô foi cadastrado de novo no EVO.' : 'Sem a chave, o robô para na tela do código do EVO.'} Como pegar: aponte a <b>câmera do celular</b> para o QR do EVO e copie o texto que aparecer (pode colar inteiro, ou só o que vem depois de <code>secret=</code>).</p>
+    <form id="c2faSegForm" onsubmit="salvarTotp(event)" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input id="c2faSeg" name="c2faSeg" type="password" autocomplete="off" spellcheck="false" placeholder="${tem ? 'colar uma chave nova' : 'colar a chave ou o texto do QR'}" style="flex:1;min-width:200px;max-width:420px">
+      <button type="submit" class="save" id="c2faSegBtn" style="padding:8px 18px">Salvar chave</button>
+      <span id="c2faSegMsg" class="quando" style="margin:0"></span>
+    </form>
+  </div>
+  <script>
+  async function salvarTotp(ev){
+    ev.preventDefault();
+    var f=document.getElementById('c2faSegForm'), inp=document.getElementById('c2faSeg'), msg=document.getElementById('c2faSegMsg'), btn=document.getElementById('c2faSegBtn');
+    if(!(inp.value||'').trim()){ inp.focus(); return; }
+    btn.disabled=true; msg.style.color=''; msg.textContent='Salvando…';
+    try{
+      var r=await fetch('/wa/2fa/segredo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({segredo:inp.value})});
+      var d=await r.json();
+      if(!sfSalvou(d,f)){ msg.textContent=''; return; }
+      inp.value=''; msg.style.color='var(--ok)';
+      msg.textContent='✅ Chave salva. Código de agora: '+d.codigo+' — confira se é o mesmo do app do celular.';
+    }catch(e){ msg.textContent=''; sfErroSalvar('Não consegui salvar: '+(e.message||'erro de rede'),{campo:'c2faSeg',form:f}); }
+    finally{ btn.disabled=false; }
+  }
+  </script>`;
 }
 
 // ── Página 1: editar mensagens (texto + horário de cada uma) ────────────────
