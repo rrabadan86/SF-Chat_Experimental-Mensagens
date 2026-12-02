@@ -25,17 +25,17 @@ o teste que a garante e a cobertura.
 | Painel | 12 | 5 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
 | SoFIA | 13 | 0 | 10 | 3 | 0 |
-| EVO e aula experimental | 12 | 4 | 1 | 7 | 0 |
+| EVO e aula experimental | 13 | 5 | 1 | 7 | 0 |
 | Indicadores e tags | 12 | 11 | 0 | 1 | 0 |
-| Dados e segredos | 7 | 4 | 1 | 0 | 2 |
+| Dados e segredos | 8 | 5 | 1 | 0 | 2 |
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 11 | 2 | 5 | 1 | 3 |
 | Testes | 10 | 5 | 0 | 0 | 5 |
-| **Total** | 119 | 51 | 29 | 25 | 14 |
+| **Total** | 121 | 53 | 29 | 25 | 14 |
 
-Regras de código (sem as de processo): **80 de 105** com teste (51 inteiras, 29 em parte); **25** sem teste.
+Regras de código (sem as de processo): **82 de 107** com teste (53 inteiras, 29 em parte); **25** sem teste.
 
-Testes: 198 no total, 158 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 200 no total, 160 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -128,6 +128,7 @@ Testes: 198 no total, 158 ligados a uma regra. Os outros 40 conferem funções q
 | EVO-01 | Primeira recusa de senha: para de tentar | `evo-login-estado.js`, `evo-login.js` | `evo-login-recusado.test.js` › EVO-01 reconhece a recusa<br>`evo-login-recusado.test.js` › EVO-01 senha recusada<br>`evo-login-recusado.test.js` › EVO-01 login que seguiu normal<br>`evo-login-recusado.test.js` › EVO-01 código do EVO<br>`evo-login-recusado.test.js` › EVO-01 todo job | ✅ |
 | EVO-02 | Aniversário pela coluna "Data de aniversário"; outro mês para o job | `evo-tabela-aniversario.js` | `aniversario-tabela.test.js` › EVO-02 ALU-09 lê a data<br>`aniversario-tabela.test.js` › EVO-02 dia/mês<br>`aniversario-tabela.test.js` › EVO-02 trava: datas de outros meses | ✅ |
 | EVO-03 | O robô nunca recebe, estorna, exclui ou cancela no EVO | `evo-scraper.js`, `inadimplentes.js`, `bloqueio-app.js` | — | ❌ |
+| EVO-05 | 2FA: chave do autenticador salva pelo admin no painel; o robô relê do .env a cada login | `evo-totp.js`, `painel-whatsapp.js`, `painel-mensagens.js` | `senha-evo.test.js` › EVO-05 chave do autenticador<br>`senha-evo.test.js` › DAD-05 PAI-03 no painel | ✅ |
 | EVO-04 | API do EVO: ~40 pedidos/min, com limitador | `agendamento_evo/evo_agendamento/evo_ratelimit.py` | — | ❌ |
 | AGE-01 | Formulário: uma experimental por pessoa | `agendamento_evo/formulario_web/app.py` | — | ❌ |
 | AGE-02 | Pela SoFIA a AGE-01 não vale | `ChatBot/rota_book_sofia.py` | — | ❌ |
@@ -166,6 +167,7 @@ Testes: 198 no total, 158 ligados a uma regra. Os outros 40 conferem funções q
 | DAD-05 | `.env` gravado só por `env-arquivo.js` | `env-arquivo.js` | `senha-evo.test.js` › DAD-05 .env: o valor lido<br>`senha-evo.test.js` › DAD-05 .env: linha repetida<br>`senha-evo.test.js` › DAD-05 PAI-03 no painel | ✅ |
 | DAD-06 | Arquivo de estado novo grava de forma atômica | — | — | processo |
 | DAD-07 | A trava barra commit/push com segredo | `.claude/hooks/bloquear-segredos.js` | `trava-segredos.test.js` › DAD-07 trava de segredos: barra<br>`trava-segredos.test.js` › DAD-07 trava de segredos: deixa passar<br>`trava-segredos.test.js` › DAD-07 trava de segredos: no código | ✅ |
+| DAD-08 | Valor vazio no processo não esconde o do .env | `env-arquivo.js`, `config.js`, `painel-mensagens.js` | `senha-evo.test.js` › DAD-08 valor que o processo recebeu vazio | ✅ |
 
 ## Demonstração (`demo.md`)
 

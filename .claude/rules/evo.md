@@ -19,6 +19,7 @@ Flask de `agendamento_evo/formulario_web/app.py`.
 - **EVO-01** Login: na **primeira recusa de senha** o robô para de tentar (o EVO bloqueia o usuário). Volta quando o login é salvo de novo no painel ou depois de **6 h**. Todo login chama `require('./evo-login-estado').conferir()` antes de digitar. (decisão do dono para as 6 h, 23/11/2026)
 - **EVO-02** Aniversário: a data vem da coluna **"Data de aniversário"** (dia/mês), nunca da última presença; datas lidas de outro mês param o job e avisam.
 - **EVO-03** O robô **nunca** clica em Receber, Confirmar pagamento, Excluir, Cancelar, Estornar ou Baixar. "Enviar cobrança" só gera o link. Exceções combinadas: o bloqueio do app (COB-03, exclui e recria o login do app) e a desmarcação do FREE (AGE-04).
+- **EVO-05** 2FA do EVO: a **chave do autenticador** (`EVO_TOTP_SECRET`) é salva pelo admin em WhatsApp → Configuração → 🔑 Chave do autenticador do EVO (aceita a chave ou o texto inteiro do QR; grava no `Experimental/.env`; a tela nunca mostra a chave, só "configurada" e o código de agora para conferir). O robô relê a chave do `.env` a cada login (`evo-totp.segredo()`), sem reiniciar. Sem chave, o código por e-mail é digitado no mesmo quadro.
 - **EVO-04** A API do EVO aceita ~40 pedidos/min: use o limitador (`evo_ratelimit.py`) e a memória por turma; não multiplique leituras.
 
 ## Aula experimental

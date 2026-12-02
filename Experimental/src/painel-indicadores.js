@@ -2133,7 +2133,7 @@ function paginaSaude(list, extra = {}) {
   ]);
 
   // ── EVO — login / 2FA ────────────────────────────────────────────────────
-  const totp = !!(process.env.EVO_TOTP_SECRET || '').trim();
+  let totp = false; try { totp = !!require('./evo-totp').segredo(); } catch (_) {}
   const painelFb = String(process.env.EVO_2FA_PAINEL || '').toLowerCase() === 'true' || totp;
   // Só é "código pendente" se o robô está esperando AGORA: o pedido tem uma janela
   // (expiraEm). Arquivo velho/expirado é resquício (ex.: teste antigo) → não alarma.

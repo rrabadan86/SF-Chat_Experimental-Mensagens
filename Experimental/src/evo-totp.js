@@ -57,6 +57,26 @@ function gerarTOTP(secret, ts = Date.now()) {
   return String(bin % 1000000).padStart(6, '0');
 }
 
+// Chave do autenticador: a do Experimental/.env, relida a cada login (o painel grava
+// ali — WhatsApp → Configuração → 🔐 Código do EVO → Chave do autenticador — e vale
+// sem reiniciar o robô); sem nada no arquivo, a que veio no ambiente do processo.
+const ENV_EXP = path.resolve(__dirname, '..', '.env');
+function segredo(arq = ENV_EXP) {
+  let v = '';
+  try { v = require('./env-arquivo').ler('EVO_TOTP_SECRET', arq); } catch (_) {}
+  return String(v || process.env.EVO_TOTP_SECRET || '').trim();
+}
+
+// O que a pessoa colou → a chave em base32 (maiúsculas, sem espaço nem "="), ou ''.
+// Aceita a chave sozinha ou o texto inteiro do QR (otpauth://totp/...?secret=XXXX&...).
+function extrairSegredo(texto) {
+  let t = String(texto || '').trim();
+  const m = t.match(/[?&]secret=([^&#\s]+)/i);
+  if (m) { try { t = decodeURIComponent(m[1]); } catch (_) { t = m[1]; } }
+  t = t.replace(/[\s-]/g, '').replace(/=+$/, '').toUpperCase();
+  return /^[A-Z2-7]{16,128}$/.test(t) ? t : '';
+}
+
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Procura o campo "Código *" da tela de 2FA. Seletores prováveis + heurística
@@ -240,7 +260,7 @@ async function notarRecusa(page, ms = 2500) {
 async function preencher2FA(page, { timeoutMs = 8000, permitirPainel, esperaPainelMs } = {}) {
   // Antes de tudo: o EVO recusou usuário/senha? Anota, avisa e não tenta mais nada.
   if (await notarRecusa(page)) return false;
-  const secret = process.env.EVO_TOTP_SECRET || '';
+  const secret = segredo();
   const painelLigado = /^(1|true|sim)$/i.test(process.env.EVO_2FA_PAINEL || '');
   // Unidade sem NENHUM MFA configurado → não perde tempo procurando a tela.
   if (!secret && !painelLigado) return false;
@@ -278,4 +298,4 @@ async function preencher2FA(page, { timeoutMs = 8000, permitirPainel, esperaPain
   return false;
 }
 
-module.exports = { gerarTOTP, preencher2FA, notarRecusa, lerAvisos, PEDIDO_FILE, CODIGO_FILE, limparHandshake };
+module.exports = { gerarTOTP, segredo, extrairSegredo, ENV_EXP, preencher2FA, notarRecusa, lerAvisos, PEDIDO_FILE, CODIGO_FILE, limparHandshake };

@@ -127,5 +127,59 @@ test('DAD-05 PAI-03 no painel: a senha salva pelo administrador é a que o robô
     // o resto do .env ficou inteiro (o painel continua entrando com a mesma senha)
     assert.ok(await entrar(porta, 'dono', PAINEL));
     assert.strictEqual(amb.req('env-arquivo').ler('PAINEL_SENHA', arq), PAINEL);
+
+    // EVO-05: chave do autenticador pelo painel (só admin; nunca volta para a tela)
+    const SEG = 'EXEMPLOAAAAAAAAAAAAAAAAA';
+    const corpoSeg = JSON.stringify({ segredo: 'otpauth://totp/EVO:robo?secret=' + SEG + '&issuer=EVO' });
+    assert.strictEqual((await pedir(porta, 'POST', '/wa/2fa/segredo', '', corpoSeg)).st, 401, 'sem login não salva');
+    assert.strictEqual((await pedir(porta, 'POST', '/wa/2fa/segredo', await entrar(porta, 'recepcao', 'teste-1234'), corpoSeg)).st, 403, 'só o administrador');
+    assert.match((await pedir(porta, 'GET', '/?view=config', adm)).corpo, /Chave do autenticador do EVO[\s\S]*não configurada/);
+    const rs = await pedir(porta, 'POST', '/wa/2fa/segredo', adm, corpoSeg);
+    const js = JSON.parse(rs.corpo);
+    assert.strictEqual(js.ok, true);
+    assert.match(js.codigo, /^\d{6}$/, 'devolve o código de agora para conferir com o app');
+    assert.ok(!rs.corpo.includes(SEG), 'a resposta não devolve a chave');
+    assert.strictEqual(amb.req('env-arquivo').ler('EVO_TOTP_SECRET', arq), SEG, 'gravou só a chave (tirada do texto do QR)');
+    const tela = (await pedir(porta, 'GET', '/?view=config', adm)).corpo;
+    assert.match(tela, /🟢 configurada/);
+    assert.ok(!tela.includes(SEG), 'a tela nunca mostra a chave');
+    const ruim = JSON.parse((await pedir(porta, 'POST', '/wa/2fa/segredo', adm, JSON.stringify({ segredo: '123456' }))).corpo);
+    assert.strictEqual(ruim.ok, false); assert.strictEqual(ruim.campo, 'c2faSeg');
+    assert.strictEqual(amb.req('env-arquivo').ler('EVO_TOTP_SECRET', arq), SEG, 'valor ruim não estraga o que estava salvo');
   } finally { if (painel) painel.kill(); amb.limpar(); }
+});
+
+test('EVO-05 chave do autenticador: aceita a chave ou o texto do QR; o robô relê do .env a cada login', () => {
+  const amb = ambienteIsolado();
+  const antigo = process.env.EVO_TOTP_SECRET;
+  try {
+    const totp = amb.req('evo-totp');
+    const SEG = 'EXEMPLOAAAAAAAAAAAAAAAAA';
+    assert.strictEqual(totp.extrairSegredo(SEG), SEG);
+    assert.strictEqual(totp.extrairSegredo(' exemplo aaaa aaaa aaaa aaaa a== '), SEG.slice(0, 7) + 'AAAAAAAAAAAAAAAAA');
+    assert.strictEqual(totp.extrairSegredo('otpauth://totp/EVO%3Arobo?secret=' + SEG + '&issuer=EVO&digits=6'), SEG);
+    for (const ruim of ['', '123456', 'curta', 'tem 0 e 1 e 8 que não são base32 aaaaaaa', 'https://exemplo.com']) assert.strictEqual(totp.extrairSegredo(ruim), '', ruim);
+    const arq = path.join(amb.exp, '.env');
+    process.env.EVO_TOTP_SECRET = '';
+    fs.writeFileSync(arq, 'OUTRA=1\n');
+    assert.strictEqual(totp.segredo(arq), '', 'sem chave');
+    amb.req('env-arquivo').gravar('EVO_TOTP_SECRET', SEG, arq);
+    assert.strictEqual(totp.segredo(arq), SEG, 'o mesmo processo já enxerga a chave salva (sem reiniciar)');
+    assert.match(totp.gerarTOTP(totp.segredo(arq)), /^\d{6}$/);
+  } finally { if (antigo == null) delete process.env.EVO_TOTP_SECRET; else process.env.EVO_TOTP_SECRET = antigo; amb.limpar(); }
+});
+
+test('DAD-08 valor que o processo recebeu vazio não esconde o do .env (e o preenchido não é trocado)', () => {
+  const amb = ambienteIsolado();
+  try {
+    const arq = path.join(amb.exp, '.env');
+    fs.writeFileSync(arq, 'EVO_TOTP_SECRET=EXEMPLOAAAAAAAAA\nGRUPO_EQUIPE=do-arquivo\nVAZIA=\n');
+    const env = { EVO_TOTP_SECRET: '', GRUPO_EQUIPE: 'do-processo', VAZIA: '' };
+    const feitos = amb.req('env-arquivo').preencherVazios(arq, env);
+    assert.deepStrictEqual(feitos, ['EVO_TOTP_SECRET']);
+    assert.strictEqual(env.EVO_TOTP_SECRET, 'EXEMPLOAAAAAAAAA', 'antes o robô da Guará ficava com a chave vazia (02/12/2026)');
+    assert.strictEqual(env.GRUPO_EQUIPE, 'do-processo', 'valor preenchido no processo continua valendo');
+    assert.strictEqual(env.VAZIA, '');
+    assert.deepStrictEqual(amb.req('env-arquivo').preencherVazios(path.join(amb.exp, 'nao-existe.env'), env), []);
+  } finally { amb.limpar(); }
 });
