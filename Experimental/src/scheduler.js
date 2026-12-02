@@ -841,6 +841,7 @@ function iniciarRodarJobWatcher() {
       fs.writeFileSync(ARQ_ST, JSON.stringify(mapa));
     } catch (_) {}
   };
+  try { const n = batimento.pedidosInterrompidos(ARQ_ST); if (n) log(`▶️  ${n} pedido(s) do painel ficaram no meio quando o robô reiniciou — marcados para pedir de novo.`); } catch (_) {}
   const t = setInterval(() => {
     let pedido = null;
     try { pedido = JSON.parse(fs.readFileSync(ARQ, 'utf8')); } catch (_) { return; } // sem pedido
@@ -867,6 +868,7 @@ function iniciarRodarJobWatcher() {
         if (!rodou) status(pedido, { estado: 'erro', msg: 'o robô não conseguiu a vez para rodar — tente de novo em alguns minutos' });
         else if (falha) status(pedido, { estado: 'erro', msg: String((falha && falha.message) || falha).split('\n')[0].slice(0, 300) });
         else status(pedido, { estado: 'ok', msg: (resultado && resultado.msg) ? String(resultado.msg).slice(0, 300) : enviou ? `${enviou} mensagem(ns) enviada(s)` : '' });
+        if (rodou && !falha && pedido.chave) { try { batimento.rodouManual(String(pedido.chave)); } catch (_) {} }
       });
   }, 4000);
   if (t.unref) t.unref();
