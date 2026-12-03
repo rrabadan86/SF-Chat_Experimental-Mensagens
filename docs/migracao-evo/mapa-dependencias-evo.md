@@ -72,6 +72,7 @@ documento recebido:
 - ⚠️ coberto em parte, ou com diferença de regra
 - ❌ não coberto
 - 🕐 previsto para a fase 2
+- 🔜 ainda não está na documentação, mas o dono garante que vai existir
 - ❓ perguntar ao desenvolvedor
 
 ### 2.1 Alunas e contratos
@@ -87,7 +88,7 @@ documento recebido:
 | C07 | Última presença da aluna | ausentes 10+ dias, sentimos sua falta | tela CRM › Faltantes (evo3) | ✅ `lastAttendanceDate` |
 | C08 | Contrato sem assinatura + link para assinar | lembrete de assinatura (seg/qua/sex) | API `members?status=1` → `signedTerms`, `contractSigningUrl` | ⚠️ `acceptance.status` + `POST /contracts/{id}/acceptance-link`. **Diferença:** cada link novo **cancela o anterior** e vale 72 h. Só gerar na hora de enviar, nunca na leitura |
 | C09 | Valor do contrato (para TKM) | Grade › financeiro, Metas | API `GET /api/v1/sales?idMember` | ✅ `priceCents` |
-| C10 | Turmas fixas de cada aluna (dia e horário) | grade de fixas (ocupação, presença, reposição), pagamento das professoras | API `activities/enrollment/member-enrollment` | ❌ não aparece no documento |
+| C10 | Turmas fixas de cada aluna (dia e horário) | grade de fixas (ocupação, presença, reposição), pagamento das professoras | API `activities/enrollment/member-enrollment` | 🔜 **vai existir** (decisão do dono, 03/12/2026: o Fitily será feito para informar; é princípio da franquia). Falta a rota ou o campo aparecer na documentação |
 
 ### 2.2 Aula experimental
 
@@ -97,9 +98,9 @@ documento recebido:
 | C12 | Se a pessoa **fechou contrato** depois da experimental | follow-up (texto de aluna), funil, professoras, resumos | coluna "Nome do contrato" da tela | ✅ `converted` (a mesma regra do funil) |
 | C13 | Histórico de experimentais (até 90 dias para trás e 7 à frente) | Indicadores › Professoras, Funil, Presença (tags), resumos | job 02:20 lê a tela dia por dia | ✅ `GET /trials` em blocos de até 62 dias |
 | C14 | Grade com vagas (dia, horário, turma, vagas livres) | formulário, SoFIA, Cadastro Express | API `activities/schedule` + `schedule/detail` (via `push_slots.py`) | ✅ `GET /schedule` alcança **até 14 dias**, que passa a ser o padrão da franquia (decisão do dono, 03/12/2026) |
-| C15 | Limite de experimentais por turma (AGE-03) | grade do formulário e da SoFIA | conta os leads na lista da turma (`schedule/detail`) | ❓ o `/schedule` mostra quantas experimentais já há na turma? Dá para contar pelo `/trials` (`sessionId`), com um pedido a mais |
+| C15 | Limite de experimentais por turma (AGE-03) | grade do formulário e da SoFIA | conta os leads na lista da turma (`schedule/detail`) | 🔜 **vai existir** (decisão do dono, 03/12/2026: o Fitily será feito para informar; é princípio da franquia). Falta a rota ou o campo aparecer na documentação. Enquanto não vier, dá para contar pelo `/trials` (`sessionId`) |
 | C16 | Antecedência mínima para marcar (padrão 4 h) | grade, SoFIA | conta do Python | ✅ `bookable` (❓ a regra do Fitily é a mesma da loja?) |
-| C17 | Separar SlimFit de Circuito Slim (grade e agendamento) | Cadastro Express (Circuito), formulário, limite por turma (só SlimFit) | ids de atividade e serviço no painel (AGE-07) | ⚠️ `classTypeCode` aparece no `/trials`. ❓ No `/schedule` também? E o Circuito tem experimental? |
+| C17 | Separar SlimFit de Circuito Slim (grade e agendamento) | Cadastro Express (Circuito), formulário, limite por turma (só SlimFit) | ids de atividade e serviço no painel (AGE-07) | ⚠️ `classTypeCode` aparece no `/trials`. No `/schedule`: 🔜 **vai existir** (decisão do dono, 03/12/2026: o Fitily será feito para informar; é princípio da franquia). Falta a rota ou o campo aparecer na documentação |
 | C18 | Buscar quem é o telefone (lead, aluna, ex-aluna) | formulário, SoFIA, Express | API `GET /api/v1/prospects?phone=` | ✅ `GET /contacts?phone=` |
 | C19 | Buscar por **e-mail e por CPF** (uma experimental por pessoa, AGE-01) | formulário público | API `prospects?email=` / `?document=` + `prospects/services` | ⚠️ o Fitily identifica a lead pelo telefone (ou e-mail); a rota de busca é só por telefone. ❓ CPF |
 | C20 | Cadastrar lead (nome, celular, e-mail, nascimento, CPF, origem) | formulário, SoFIA, Express | API `POST/PATCH /api/v1/prospects` | ⚠️ `POST /leads`. Não fala de **CPF** (o formulário pede e valida). ❓ Aceita CPF? |
@@ -130,8 +131,8 @@ precisam existir no Fitily.
 | C32 | Rescisões num dia ou período, com motivo | resumo do dia | tela Gerencial › Cancelamentos (evo3) | ✅ `GET /cancellations` |
 | C33 | Reposições feitas no dia | resumo do dia | tela Grade › Horários, turma por turma (selo "R") | ✅ dentro do `GET /daily-summary` |
 | C34 | Experimentais agendadas para amanhã | resumo do dia | tela de experimentais | ✅ `/trials` ou `/daily-summary` |
-| C35 | Lista de presença de cada turma (quem veio, faltou, reposição; aluna ou lead) | grade de fixas 05:40 (ocupação, presença, por professora), pagamento das professoras | API `activities/schedule/detail` | ❌ |
-| C36 | Grade da semana com professora (incluindo o Circuito de sábado) | aviso do Circuito (qua/sex 16:15), grade de fixas, pagamento | tela Grade › Horários; API `activities/schedule` (`instructor`, `instructorId`) | ❓ o `/schedule` traz a professora e o id dela? |
+| C35 | Lista de presença de cada turma (quem veio, faltou, reposição; aluna ou lead) | grade de fixas 05:40 (ocupação, presença, por professora), pagamento das professoras | API `activities/schedule/detail` | 🔜 **vai existir** (decisão do dono, 03/12/2026: o Fitily será feito para informar; é princípio da franquia). Falta a rota ou o campo aparecer na documentação |
+| C36 | Grade da semana com professora (incluindo o Circuito de sábado) | aviso do Circuito (qua/sex 16:15), grade de fixas, pagamento | tela Grade › Horários; API `activities/schedule` (`instructor`, `instructorId`) | 🔜 **vai existir** (decisão do dono, 03/12/2026: o Fitily será feito para informar; é princípio da franquia). Falta a rota ou o campo aparecer na documentação |
 
 ### 2.5 Financeiro e cobrança
 
@@ -160,17 +161,20 @@ precisam existir no Fitily.
   resumos semanal e mensal, assinaturas (com a mudança do link), agendamento e remarcação de
   experimental, grade de vagas (até 14 dias), planilha do Google, faturamento e inadimplência
   (Grade › financeiro e Metas).
-- **Precisa de resposta do desenvolvedor antes:** C15, C17, C19, C20, C36 e a
-  data de nascimento obrigatória (C22).
+- **Vai existir, falta aparecer na documentação** (garantido pelo dono): experimentais por
+  aula, professora e tipo de aula na grade, lista de presença por aula e turmas fixas por aluna
+  (C10, C15, C17, C35, C36). Com eles, a grade de fixas e o pagamento das professoras também
+  passam para o Fitily.
+- **Precisa de resposta do desenvolvedor antes:** C19 e C20 (CPF).
 - **Dá para ler, mas não para agir até a fase 2:** a cobrança já sabe **quem deve** e **quanto**
   (`/charges`), mas ainda não tem o **link** para mandar. O bloqueio do app já sabe quem está
   atrasado, mas ainda não consegue bloquear (decisões na seção 7).
-- **Fica no EVO ou desligado até a fase 2:** pagamento das professoras, grade de fixas
-  (ocupação e presença por turma), desmarcar experimental pela SoFIA e as ferramentas de
-  aluna da SoFIA (C27 a C30, que saíram do escopo).
+- **Fica no EVO ou desligado até sair no Fitily:** pagamento das professoras e grade de fixas
+  (até a lista de presença e as turmas fixas chegarem) e desmarcar experimental pela SoFIA.
+  As ferramentas de aluna da SoFIA (C27 a C30) saíram do escopo.
 
 > Consequência para o interruptor: a primeira loja no Fitily vai ter, por um tempo, partes
-> **sem fonte**: link de cobrança, bloqueio do app, grade de fixas e pagamento das professoras. O interruptor precisa
+> **sem fonte**: link de cobrança, bloqueio do app, grade de fixas e pagamento das professoras (estes dois até a lista de presença e as turmas fixas saírem). O interruptor precisa
 > poder ser **por área** (ex.: "alunas e experimental = Fitily; cobrança = desligada"), não só
 > um "EVO ou Fitily" para a loja inteira. Decisão do dono.
 
@@ -373,17 +377,17 @@ Situação em 03/12/2026 (respostas do desenvolvedor e decisões do dono):
 | # | Pergunta | Situação |
 |---|---|---|
 | 1 | O `/students` traz todos os contratos antigos? (C02) | ✅ respondida: todos, do mais recente para o mais antigo. Trancamentos: só atuais, futuros e dos últimos 90 dias |
-| 2 | O `/schedule` informa quantas experimentais há em cada aula, a professora (nome e id) e o tipo de aula? (C15, C17, C36) | ⏳ aberta |
+| 2 | O `/schedule` informa quantas experimentais há em cada aula, a professora (nome e id) e o tipo de aula? (C15, C17, C36) | 🔜 vai informar (decisão do dono: princípio da franquia). Falta sair na documentação |
 | 3 | Dá para passar de 14 dias? (C14) | ✅ não precisa: 14 dias será o padrão da franquia |
-| 4 | Busca por e-mail ou CPF; `POST /leads` aceita CPF? (C19, C20) | ⏳ aberta (o Fitily já identifica por telefone ou e-mail; falta o CPF) |
+| 4 | Busca por e-mail ou CPF; `POST /leads` aceita CPF? (C19, C20) | ⏳ pendente (o Fitily já identifica por telefone ou e-mail; falta o CPF) |
 | 5 | Duas pessoas com o mesmo telefone? (C21) | ✅ respondida: conferir com `/contacts?phone=` antes; outro nome → pedir o telefone da pessoa ou recepção |
-| 6 | Lista de presença por aula e turmas fixas por aluna? (C10, C35) | ⏳ aberta |
+| 6 | Lista de presença por aula e turmas fixas por aluna? (C10, C35) | 🔜 vai informar (decisão do dono: princípio da franquia). Falta sair na documentação |
 | 7 | Recebíveis do mês (C37) | ✅ respondida (`/charges`) |
 | 8 | Rotas para a aluna contratada (C27–C30) | ✅ não precisa: a SoFIA não atenderá aluna por ora |
 | 9 | Link da ficha (C42) | ✅ não precisa: sem botão no painel |
 | 10 | Ambiente de teste | ⏳ em preparação (credenciais e dados fictícios) |
-| 11 | Webhooks assinados (fase 2) | ⏳ aberta |
-| 12 | Pagamento no cartão que ainda não caiu aparece como `paid`? Há data de crédito? (C37) | ⏳ aberta |
+| 11 | Webhooks assinados (fase 2) | ⏳ sem resposta |
+| 12 | Pagamento no cartão que ainda não caiu aparece como `paid`? Há data de crédito? (C37) | ⏳ sem resposta |
 
 ---
 
