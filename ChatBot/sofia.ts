@@ -1061,13 +1061,19 @@ export async function responderComMemoria(telefone: string, mensagem: string, te
   // Ex-aluna / já fez experimental (tags do painel): reencontro, sem apresentação
   // nem metodologia de novo. Só vale quando ela NÃO é aluna contratada.
   const promptBase = carregarPrompt();
-  const promptDaVez = promptBase + ctxAluna + (ctxAluna ? "" : contextoHistorico(telefone)) + contextoData(promptBase);
+  const ctxHist = ctxAluna ? "" : contextoHistorico(telefone);
+  const promptDaVez = promptBase + ctxAluna + ctxHist + contextoData(promptBase);
   const opcoesDaVez: ClaudeAgentOptions = conversa.sessionId
     ? { ...options, resume: conversa.sessionId, systemPrompt: promptDaVez }
     : { ...options, systemPrompt: promptDaVez };
 
   // Campanha / follow-up / recepção que ela recebeu fora da sessão da IA → contexto.
-  const entradaDaVez = contextoPendente(conversa) + mensagem;
+  const pendente = contextoPendente(conversa);
+  // 1ª resposta de uma conversa NOVA com lead (sem contexto de aluna, ex-aluna ou
+  // campanha): lembra a abertura e o cumprimento do período. Vai na mensagem, e não
+  // no prompt, para não quebrar o cache do prompt a cada minuto.
+  const abertura = (!conversa.sessionId && !ctxAluna && !ctxHist && !pendente) ? lembreteAbertura() : "";
+  const entradaDaVez = pendente + abertura + mensagem;
   let resposta = "";
   let sessionId: string | undefined;
   try {
@@ -1787,6 +1793,20 @@ function statusPromocao(prompt: string, hojeIso: string): { nome: string; de: st
     const n = /Nome\s*:\s*\*?([^*\n]+)\*?/i.exec(bloco);
     return { nome: (n ? n[1] : "").trim(), de: `${v[1]}/${v[2]}/${v[3]}`, ate: `${v[4]}/${v[5]}/${v[6]}`, ativa: hojeIso >= de && hojeIso <= ate };
   } catch { return null; }
+}
+
+// Bueno, 02/12/2026: a lead escreveu "Olá! Gostaria de agendar uma aula gratuita!"
+// às 23:13 e a SoFIA foi direto para a grade, sem boa noite nem apresentação — a regra
+// do agendamento passou na frente da SAUDAÇÃO INICIAL, e a IA não sabia a hora.
+export function cumprimentoDoPeriodo(agora = new Date()): { hora: string; cumprimento: string } {
+  const hora = agora.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false });
+  const h = parseInt(hora.slice(0, 2), 10);
+  const cumprimento = h >= 5 && h < 12 ? "Bom dia" : h >= 12 && h < 18 ? "Boa tarde" : "Boa noite";
+  return { hora, cumprimento };
+}
+export function lembreteAbertura(agora = new Date()): string {
+  const { hora, cumprimento } = cumprimentoDoPeriodo(agora);
+  return `[INÍCIO DA CONVERSA — agora são ${hora} (Brasília), então o cumprimento é *${cumprimento}*. Esta é a sua 1ª resposta: faça a ABERTURA da seção SAUDAÇÃO INICIAL antes de qualquer outra coisa — "${cumprimento}! 😊 Tudo bem com você?" + as boas-vindas e a sua apresentação — mesmo que ela já peça para agendar, pergunte preço ou mande uma dúvida. Só depois responda ao que ela trouxe (se ela quer agendar: a grade e a pergunta de dia/horário vêm na mesma resposta, depois da abertura).]\n\nMensagem dela agora: `;
 }
 
 function contextoData(prompt = ""): string {
