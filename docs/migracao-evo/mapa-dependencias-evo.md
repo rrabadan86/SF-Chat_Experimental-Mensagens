@@ -358,7 +358,8 @@ Viram, no sistema novo, uma chave por loja (algo como `FITILY_KEY`) e o interrup
 9. **Cobrança sem link** até a fase 2: na loja no Fitily, o robô já sabe quem deve. Três
    caminhos: (a) cobrança desligada até a fase 2; (b) mandar a mensagem **sem link**, pedindo
    para falar com a recepção; (c) a recepção manda o link à mão. Os textos atuais
-   (`cobranca_*`) têm `{link}`.
+   (`cobranca_*`) têm `{link}`. **Decidido: (b) por ora, sem link; o texto da mensagem será
+   editado** (decisão do dono, 03/12/2026).
 
 ## 8. Perguntas para o desenvolvedor do Fitily
 
