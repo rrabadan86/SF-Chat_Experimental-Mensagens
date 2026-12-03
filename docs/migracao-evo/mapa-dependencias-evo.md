@@ -19,9 +19,10 @@ Levantamento feito no código em 03/12/2026. Ao mexer em algo que toca o EVO, at
 |---|---|
 | Nome | **Fitily** |
 | Quem desenvolve | Logos Tech |
-| API e documentação | Sim: API REST em `https://api.fitily.com.br`, especificação OpenAPI 3.1 em `/v1/integrations/openapi.json`. Documento recebido: "API de Integração Fitily — SlimFit", versão 17/11/2026 |
-| O que cobre (fase 1) | Alunas com contratos e trancamentos, aulas experimentais, vendas, cancelamentos, resumo do dia, link de assinatura, leads, grade com vagas e agendamento de experimental |
-| O que fica para a fase 2 | Cobrança com link de pagamento (Stone/Pagar.me), bloqueio do app, webhooks, cancelar experimental sem remarcar |
+| API e documentação | Sim: API REST em `https://api.fitily.com.br`, especificação OpenAPI 3.1 em `/v1/integrations/openapi.json`. Documento recebido: "API de Integração Fitily — SlimFit", versão **03/12/2026** (a primeira foi a de 17/11/2026; o que mudou está no fim desta seção) |
+| O que cobre (fase 1) | Alunas com contratos e trancamentos, aulas experimentais, vendas, cancelamentos, resumo do dia, link de assinatura, leads, grade com vagas, agendamento de experimental e **mensalidades (pagas, em aberto e vencidas)** |
+| O que fica para a fase 2 | **Link** de pagamento (boleto, Pix, cartão, com Stone/Pagar.me), bloqueio do app, webhooks, cancelar experimental sem remarcar |
+| Ambiente de teste | Em preparação pelo desenvolvedor: vai mandar credenciais de uma unidade com dados fictícios |
 | Quando começa | **a preencher** |
 | Loja piloto | **a preencher** |
 
@@ -32,6 +33,16 @@ Pontos da API do Fitily que importam para o desenho:
 - Períodos `from`/`to` de **no máximo 62 dias** por pedido.
 - Os ids do Fitily são novos, mas quem veio do EVO traz o id antigo (`evoId`). Isso serve de **tabela de-para**.
 - **Não devolve** CPF, endereço, dados de pagamento nem observações de trancamento.
+
+O que mudou da versão de 17/11 para a de 03/12:
+- **Nova rota `GET /charges`**: mensalidades pela data de vencimento, cada uma `paid` (com
+  `paidAt` e forma de pagamento), `pending` (vence hoje ou depois) ou `overdue` (vencida e não
+  paga). `?status=overdue` sem período traz **todas as vencidas até hoje**. Parcelas de contrato
+  cancelado não aparecem. Atende C37 e C38 e parte de C41. O **link** de pagamento continua na
+  fase 2.
+- O **link de assinatura** passa a valer **72 horas** (antes 24 h).
+- O resto ficou igual: grade de até 14 dias, nascimento obrigatório para agendar, sem busca por
+  e-mail ou CPF. As perguntas que seguem abertas estão na seção 8.
 
 ---
 
@@ -74,7 +85,7 @@ documento recebido:
 | C05 | Contratos que vencem numa data ou num mês | renovação 14:30 (D-7), contratos a vencer no mês (dia 28) | Segmentação "Vencimento de Contrato Semana…" com período personalizado | ✅ calculado a partir de `endDate` |
 | C06 | Trancamentos (início, fim, motivo) | ausentes 10+ dias, sentimos sua falta, resumo do dia, vence hoje (ENV-08) | tela Gerencial › Suspensões | ✅ `suspensions[]` (atuais, futuros e últimos 90 dias). O motivo vem resumido (pessoal, atestado ou outro) |
 | C07 | Última presença da aluna | ausentes 10+ dias, sentimos sua falta | tela CRM › Faltantes (evo3) | ✅ `lastAttendanceDate` |
-| C08 | Contrato sem assinatura + link para assinar | lembrete de assinatura (seg/qua/sex) | API `members?status=1` → `signedTerms`, `contractSigningUrl` | ⚠️ `acceptance.status` + `POST /contracts/{id}/acceptance-link`. **Diferença:** cada link novo **cancela o anterior** e vale 24 h. Só gerar na hora de enviar, nunca na leitura |
+| C08 | Contrato sem assinatura + link para assinar | lembrete de assinatura (seg/qua/sex) | API `members?status=1` → `signedTerms`, `contractSigningUrl` | ⚠️ `acceptance.status` + `POST /contracts/{id}/acceptance-link`. **Diferença:** cada link novo **cancela o anterior** e vale 72 h. Só gerar na hora de enviar, nunca na leitura |
 | C09 | Valor do contrato (para TKM) | Grade › financeiro, Metas | API `GET /api/v1/sales?idMember` | ✅ `priceCents` |
 | C10 | Turmas fixas de cada aluna (dia e horário) | grade de fixas (ocupação, presença, reposição), pagamento das professoras | API `activities/enrollment/member-enrollment` | ❌ não aparece no documento |
 
@@ -123,11 +134,11 @@ documento recebido:
 
 | # | Capacidade | Quem usa | No EVO hoje | Fitily |
 |---|---|---|---|---|
-| C37 | Recebíveis do mês (valor, pago, data, situação) | Grade › financeiro, Metas (faturamento, inadimplência) | API `GET /api/v1/receivables` | 🕐 fase 2 (❓ confirmar) |
-| C38 | Quem está em débito, com valor e vencimento | cobrança 10:20 (regular e "vence hoje") | Segmentação "Com débito" + Boletos (evo3) + saldo devedor (navegador) | 🕐 fase 2 |
+| C37 | Recebíveis do mês (valor, pago, data, situação) | Grade › financeiro, Metas (faturamento, inadimplência) | API `GET /api/v1/receivables` | ✅ `GET /charges?from=&to=` (`amountCents`, `status`, `paidAt`, `paymentMethod`). ❓ "Cartão a cair" (pago no cartão, dinheiro ainda não caiu) não aparece: vale como pago? |
+| C38 | Quem está em débito, com valor e vencimento | cobrança 10:20 (regular e "vence hoje") | Segmentação "Com débito" + Boletos (evo3) + saldo devedor (navegador) | ✅ `GET /charges?status=overdue` (vencidas); "vence hoje" = `status=pending` com `from` e `to` iguais a hoje. Sem o link (C39) |
 | C39 | Link de cobrança ou boleto | cobrança | botão "Enviar cobrança" (só gera o link, EVO-03) / `urlBoleto` | 🕐 fase 2 (Stone/Pagar.me) |
 | C40 | Bloquear e liberar o app da aluna (COB-03) | bloqueio do app (dentro da cobrança) | tela "Área do aluno": EXCLUIR / CRIAR ACESSO | 🕐 fase 2 |
-| C41 | Contratos com parcelas (forma de pagamento, competência) | pagamento das professoras (só Bueno) | API `GET /api/v3/membermembership` | ❌ / 🕐 |
+| C41 | Contratos com parcelas (forma de pagamento, competência) | pagamento das professoras (só Bueno) | API `GET /api/v3/membermembership` | ⚠️ as parcelas vêm no `/charges` (`contractId`, `installment`, `dueDate`, `paidAt`, `paymentMethod`). O pagamento das professoras continua dependendo de C10 e C35 |
 
 ### 2.6 Outros
 
@@ -144,16 +155,19 @@ documento recebido:
   vence hoje, saída dos grupos, boas-vindas e indicação, ausentes e sentimos sua falta,
   confirmação, follow-up, no-show, histórico de experimentais, presença (tags), resumo do dia,
   resumos semanal e mensal, assinaturas (com a mudança do link), agendamento e remarcação de
-  experimental, grade de vagas (até 14 dias), planilha do Google.
+  experimental, grade de vagas (até 14 dias), planilha do Google, faturamento e inadimplência
+  (Grade › financeiro e Metas).
 - **Precisa de resposta do desenvolvedor antes:** C02, C15, C17, C19, C20, C21, C36, C42 e a
   data de nascimento obrigatória (C22).
-- **Fica no EVO ou desligado até a fase 2:** cobrança, bloqueio do app, faturamento e
-  inadimplência (Grade › financeiro e Metas), pagamento das professoras, grade de fixas
+- **Dá para ler, mas não para agir até a fase 2:** a cobrança já sabe **quem deve** e **quanto**
+  (`/charges`), mas ainda não tem o **link** para mandar. O bloqueio do app já sabe quem está
+  atrasado, mas ainda não consegue bloquear (decisões na seção 7).
+- **Fica no EVO ou desligado até a fase 2:** pagamento das professoras, grade de fixas
   (ocupação e presença por turma), desmarcar experimental pela SoFIA e as ferramentas de
   aluna da SoFIA (C27 e C30).
 
 > Consequência para o interruptor: a primeira loja no Fitily vai ter, por um tempo, partes
-> **sem fonte**: cobrança, bloqueio do app, financeiro e grade de fixas. O interruptor precisa
+> **sem fonte**: link de cobrança, bloqueio do app, grade de fixas e pagamento das professoras. O interruptor precisa
 > poder ser **por área** (ex.: "alunas e experimental = Fitily; cobrança = desligada"), não só
 > um "EVO ou Fitily" para a loja inteira. Decisão do dono.
 
@@ -334,13 +348,17 @@ Viram, no sistema novo, uma chave por loja (algo como `FITILY_KEY`) e o interrup
    O Fitily só busca por telefone (C19).
 4. **Grade de 14 dias**: o Fitily não passa disso. Lojas com `grade-dias` acima de 14 ficam
    limitadas (AGE-08).
-5. **Link de assinatura** passa a ser gerado na hora e cancela o anterior: um lembrete
-   reenviado invalida o link do lembrete passado (C08).
+5. **Link de assinatura** passa a ser gerado na hora (vale 72 h) e cancela o anterior: um
+   lembrete reenviado invalida o link do lembrete passado (C08).
 6. **FREE**: o job de desmarcar (AGE-04) deixa de existir nas lojas no Fitily, porque a regra
    de 24 h fica no próprio Fitily.
 7. **Cancelar experimental pela SoFIA** (C24): até o Fitily definir, a SoFIA passa para a
    recepção.
 8. **Interruptor por área ou só por loja** (fim da seção 2).
+9. **Cobrança sem link** até a fase 2: na loja no Fitily, o robô já sabe quem deve. Três
+   caminhos: (a) cobrança desligada até a fase 2; (b) mandar a mensagem **sem link**, pedindo
+   para falar com a recepção; (c) a recepção manda o link à mão. Os textos atuais
+   (`cobranca_*`) têm `{link}`.
 
 ## 8. Perguntas para o desenvolvedor do Fitily
 
@@ -350,10 +368,10 @@ Viram, no sistema novo, uma chave por loja (algo como `FITILY_KEY`) e o interrup
 4. Existe busca de lead por **e-mail** ou **CPF**, e o `POST /leads` aceita **CPF**? (C19, C20)
 5. Como cadastrar **duas pessoas com o mesmo telefone**? (C21)
 6. Haverá **lista de presença por aula** (quem veio, faltou, reposição; aluna ou lead) e **turmas fixas por aluna**? Sem isso, a grade de fixas (ocupação e presença por turma e por professora) e o pagamento das professoras ficam no EVO. (C10, C35)
-7. **Recebíveis do mês** (faturamento e inadimplência) entram na fase 2 junto com a cobrança? (C37)
+7. ~~Recebíveis do mês~~ — **respondida** na versão de 03/12 (`/charges`). Fica só: o pagamento no cartão que ainda não caiu na conta aparece como `paid`? (C37)
 8. Haverá rotas para a **aluna contratada**: próximas aulas, reposições disponíveis e remarcar aula? (C27–C30)
 9. Qual o formato do **link da ficha** da pessoa no Fitily, para o botão do painel? (C42)
-10. Existe um **ambiente de teste** (chave de uma unidade de mentira) para testar o conector sem mexer na loja real?
+10. ~~Ambiente de teste~~ — **em preparação**: o desenvolvedor vai mandar as credenciais de uma unidade com dados fictícios.
 11. Quando a fase 2 tiver webhooks, eles serão assinados (para conferir que vieram do Fitily)?
 
 ---
@@ -372,8 +390,10 @@ Registrados em `docs/rastreabilidade.md` → Achados:
 
 Antes de escrever a camada "fonte de gestão":
 1. Preencher **quando começa** e **qual a loja piloto** (topo deste documento).
-2. Mandar as **perguntas da seção 8** ao desenvolvedor.
-3. Decidir os itens da **seção 7**.
+2. Quando chegarem as credenciais do **ambiente de teste**: guardar como segredo (nunca no chat
+   nem no Git, DAD-01) e conferir cada rota contra este mapa, com os dados fictícios.
+3. Mandar as **perguntas da seção 8** que seguem abertas ao desenvolvedor.
+4. Decidir os itens da **seção 7**.
 
 Com as respostas, o plano da camada: as funções que ela oferece serão as capacidades C01–C45;
 a ordem de construção começa pelos arquivos da seção 5 (que mudam pouca coisa) e deixa o
