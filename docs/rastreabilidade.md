@@ -224,6 +224,9 @@ Erros e lacunas encontrados. Cada um sai daqui quando for resolvido (com PR).
 - **R8** Regras repetidas: horários padrão em `config.js` e `horarios.js`; tolerância de 7 dias no Python e em 5 lugares do JS (IND-01); identificação de navegador e versão reserva no robô e na SoFIA (SOF-04); dois `patch-wwebjs.js` diferentes.
 - **R11** `painel-mensagens.js` e `painel-sofia.js` (~3 mil linhas cada) misturam rota, regra e HTML.
 - **R12** IA, transcrição e envio real não têm simulação de teste (SOF-01, SOF-02).
+- **R19** A SoFIA (`ChatBot/sofia.ts`, ferramentas de aluna) chama `/api/aluna/buscar`, `/agenda`, `/contrato`, `/turmas` e `/remarcar` no formulário, mas essas rotas não existem em `formulario_web/app.py` nem em outro arquivo do repositório (achado do mapa do EVO, `docs/migracao-evo/mapa-dependencias-evo.md`).
+- **R20** `renovar-contratos.js` não tira as trancadas no código (ENV-08); conferir se o segmento "Vencimento de Contrato Semana Atual" do EVO já as exclui.
+- **R21** Código parado: `ChatBot/rota_book_sofia.py`, `escala-professoras.js` e `listar-contratos-vencendo.js` não são usados; `FORM_SLOTS_BUDGET` e `FORM_EXP_TTL` ignoram o `.env`; a fila do Express grava `canal:'express'` também para agendamentos da tela Conversas.
 - **R18** A biblioteca do WhatsApp (`whatsapp-web.js`) não tem versão fixa: o `package.json` pede `#main` e o `package-lock.json` aponta outro repositório, então cada `npm install` (loja nova, ou `slimfit-atualizar` quando as dependências mudam) baixa a versão do dia — cada loja pode ficar com uma diferente. Sorocaba (26/11/2026) subiu sem as peças da biblioteca na página (ENV-09).
 
 **Regras de envio sem teste** — pedem separar a leitura do EVO da decisão, como foi feito

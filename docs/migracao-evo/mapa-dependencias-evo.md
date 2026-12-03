@@ -1,0 +1,380 @@
+# Migração do EVO para o sistema próprio da franquia — mapa do que depende do EVO
+
+Primeiro passo do plano de migração. Este documento lista **tudo** o que hoje lê ou grava no
+EVO (robô, painel, Python do agendamento e SoFIA) e serve de **lista do que o sistema novo
+precisa oferecer**. Nada no código mudou com ele.
+
+Levantamento feito no código em 03/12/2026. Ao mexer em algo que toca o EVO, atualize aqui.
+
+## O plano combinado (resumo)
+
+- Uma camada única **"fonte de gestão"** no lugar das chamadas diretas ao EVO.
+- Um **interruptor por loja**; todas começam em **EVO**.
+- O conector do sistema novo fica **desligado** até a loja piloto.
+- Virada **loja por loja**, com **volta simples para o EVO** se algo der errado.
+
+## O sistema novo
+
+| Item | Situação |
+|---|---|
+| Nome | **Fitily** |
+| Quem desenvolve | Logos Tech |
+| API e documentação | Sim: API REST em `https://api.fitily.com.br`, especificação OpenAPI 3.1 em `/v1/integrations/openapi.json`. Documento recebido: "API de Integração Fitily — SlimFit", versão 17/11/2026 |
+| O que cobre (fase 1) | Alunas com contratos e trancamentos, aulas experimentais, vendas, cancelamentos, resumo do dia, link de assinatura, leads, grade com vagas e agendamento de experimental |
+| O que fica para a fase 2 | Cobrança com link de pagamento (Stone/Pagar.me), bloqueio do app, webhooks, cancelar experimental sem remarcar |
+| Quando começa | **a preencher** |
+| Loja piloto | **a preencher** |
+
+Pontos da API do Fitily que importam para o desenho:
+- **Uma chave por unidade** (`ffk_...`), enviada como `Authorization: Bearer`. Lago Sul 1 e 2 têm uma chave cada. A chave é segredo do `.env`, como as do EVO (DAD-01).
+- **Limite de 5 pedidos por segundo** por chave (picos de 10). É bem mais folgado que os cerca de 40 por minuto do EVO (EVO-04).
+- Sem webhooks na fase 1: o robô continua **lendo de tempos em tempos**.
+- Períodos `from`/`to` de **no máximo 62 dias** por pedido.
+- Os ids do Fitily são novos, mas quem veio do EVO traz o id antigo (`evoId`). Isso serve de **tabela de-para**.
+- **Não devolve** CPF, endereço, dados de pagamento nem observações de trancamento.
+
+---
+
+## 1. Como o sistema fala com o EVO hoje
+
+Existem quatro caminhos. A troca precisa cobrir todos.
+
+| Caminho | Onde fica | Exemplos |
+|---|---|---|
+| **A. API oficial do EVO** (`evo-integracao-api.w12app.com.br`, usuário `EVO_DNS` + senha `EVO_TOKEN`) | Python `agendamento_evo/evo_agendamento/` e Node `pagamento/evo-api.js` | agendar experimental, grade de vagas, foto das alunas ativas, grade de fixas, financeiro, assinaturas, pagamento das professoras |
+| **B. Tela do EVO pelo navegador** (puppeteer, login com 2FA) | `evo-scraper.js` e cada job do robô | confirmação, follow-up, no-show, aniversários, renovação, ausentes, cobrança, bloqueio do app, resumo do dia, Circuito |
+| **C. Formulário (Flask)**, que por sua vez usa a API do EVO | `agendamento_evo/formulario_web/app.py` | SoFIA, Cadastro Express e formulário público agendam por ele |
+| **D. Arquivos no servidor** gerados a partir do EVO | `Experimental/data/*.json` | o painel e vários jobs **não falam com o EVO**: leem o que outro job gravou |
+
+O caminho D facilita a migração. Muitos jobs e telas só leem um arquivo, como
+`alunas-ativas-historico.json` ou `experimentais-historico.json`. Se o sistema novo gravar o
+**mesmo arquivo no mesmo formato**, essas partes continuam funcionando sem mudança (seção 5).
+
+---
+
+## 2. Lista do que o sistema novo precisa oferecer
+
+Cada linha é uma **capacidade** de que o sistema depende. A coluna "Fitily" compara com o
+documento recebido:
+
+- ✅ coberto na fase 1
+- ⚠️ coberto em parte, ou com diferença de regra
+- ❌ não coberto
+- 🕐 previsto para a fase 2
+- ❓ perguntar ao desenvolvedor
+
+### 2.1 Alunas e contratos
+
+| # | Capacidade | Quem usa | No EVO hoje | Fitily |
+|---|---|---|---|---|
+| C01 | Lista de alunas com situação (ativa, trancada, a iniciar, ex-aluna) | foto das ativas 05:25, tags Aluna/Ex-aluna, SlimClub, indicadores | API `GET /api/v1/members` (paginado) + Segmentação "Aniversariantes" (navegador) | ✅ `GET /students` |
+| C02 | Histórico de contratos de cada aluna: plano, início, fim, cancelamento, renovação na fila | ativas, boas-vindas, vence hoje, saída dos grupos, indicação, resumos, funil | API `members` / `members/{id}` → `memberships[]` | ✅ `contracts[]` com `startDate`, `endDate`, `cancelledAt`, `renewalOf`. ❓ Vêm **todos** os contratos antigos ou só os recentes? |
+| C03 | Celular e nome completo | todos os envios | API `members/{id}` → `contacts[]`; tela (ficha da aluna) | ✅ `phoneE164` |
+| C04 | Data de aniversário (dia/mês), inclusive de ex-alunas | aniversários 08:00 e 08:03, planilha 14:00, aniversariantes do mês | Segmentação "Aniversariantes" (navegador; regra EVO-02) | ✅ `birthDate` (filtro `status=ex_aluna` para ex-alunas) |
+| C05 | Contratos que vencem numa data ou num mês | renovação 14:30 (D-7), contratos a vencer no mês (dia 28) | Segmentação "Vencimento de Contrato Semana…" com período personalizado | ✅ calculado a partir de `endDate` |
+| C06 | Trancamentos (início, fim, motivo) | ausentes 10+ dias, sentimos sua falta, resumo do dia, vence hoje (ENV-08) | tela Gerencial › Suspensões | ✅ `suspensions[]` (atuais, futuros e últimos 90 dias). O motivo vem resumido (pessoal, atestado ou outro) |
+| C07 | Última presença da aluna | ausentes 10+ dias, sentimos sua falta | tela CRM › Faltantes (evo3) | ✅ `lastAttendanceDate` |
+| C08 | Contrato sem assinatura + link para assinar | lembrete de assinatura (seg/qua/sex) | API `members?status=1` → `signedTerms`, `contractSigningUrl` | ⚠️ `acceptance.status` + `POST /contracts/{id}/acceptance-link`. **Diferença:** cada link novo **cancela o anterior** e vale 24 h. Só gerar na hora de enviar, nunca na leitura |
+| C09 | Valor do contrato (para TKM) | Grade › financeiro, Metas | API `GET /api/v1/sales?idMember` | ✅ `priceCents` |
+| C10 | Turmas fixas de cada aluna (dia e horário) | grade de fixas (ocupação, presença, reposição), pagamento das professoras | API `activities/enrollment/member-enrollment` | ❌ não aparece no documento |
+
+### 2.2 Aula experimental
+
+| # | Capacidade | Quem usa | No EVO hoje | Fitily |
+|---|---|---|---|---|
+| C11 | Experimentais de um dia: nome, horário, professora, situação, celular | confirmação 08:30 e 15:30, follow-up 10:30 e 16:00, no-show 11:30 e 19:30 | tela Gerencial › Aula experimental (navegador) + clique no nome para o celular | ✅ `GET /trials` (`status`, `instructorName`, `phoneE164`) |
+| C12 | Se a pessoa **fechou contrato** depois da experimental | follow-up (texto de aluna), funil, professoras, resumos | coluna "Nome do contrato" da tela | ✅ `converted` (a mesma regra do funil) |
+| C13 | Histórico de experimentais (até 90 dias para trás e 7 à frente) | Indicadores › Professoras, Funil, Presença (tags), resumos | job 02:20 lê a tela dia por dia | ✅ `GET /trials` em blocos de até 62 dias |
+| C14 | Grade com vagas (dia, horário, turma, vagas livres) | formulário, SoFIA, Cadastro Express | API `activities/schedule` + `schedule/detail` (via `push_slots.py`) | ⚠️ `GET /schedule` alcança **até 14 dias**, mas a AGE-08 deixa cada loja usar até 30 e a SoFIA pede 30 |
+| C15 | Limite de experimentais por turma (AGE-03) | grade do formulário e da SoFIA | conta os leads na lista da turma (`schedule/detail`) | ❓ o `/schedule` mostra quantas experimentais já há na turma? Dá para contar pelo `/trials` (`sessionId`), com um pedido a mais |
+| C16 | Antecedência mínima para marcar (padrão 4 h) | grade, SoFIA | conta do Python | ✅ `bookable` (❓ a regra do Fitily é a mesma da loja?) |
+| C17 | Separar SlimFit de Circuito Slim (grade e agendamento) | Cadastro Express (Circuito), formulário, limite por turma (só SlimFit) | ids de atividade e serviço no painel (AGE-07) | ⚠️ `classTypeCode` aparece no `/trials`. ❓ No `/schedule` também? E o Circuito tem experimental? |
+| C18 | Buscar quem é o telefone (lead, aluna, ex-aluna) | formulário, SoFIA, Express | API `GET /api/v1/prospects?phone=` | ✅ `GET /contacts?phone=` |
+| C19 | Buscar por **e-mail e por CPF** (uma experimental por pessoa, AGE-01) | formulário público | API `prospects?email=` / `?document=` + `prospects/services` | ❌ só por telefone. ❓ O Fitily já barra a segunda experimental da mesma pessoa? |
+| C20 | Cadastrar lead (nome, celular, e-mail, nascimento, CPF, origem) | formulário, SoFIA, Express | API `POST/PATCH /api/v1/prospects` | ⚠️ `POST /leads`. Não fala de **CPF** (o formulário pede e valida). ❓ Aceita CPF? |
+| C21 | Cadastro **novo** mesmo com o telefone já usado (mãe e filha; opção "novo" do Express) | Express, SoFIA (`acao_duplicado`, `forcar_novo`) | o Python pula a busca e cria outro prospect | ❌ o Fitily **sempre reaproveita** a lead aberta com o mesmo telefone. ❓ Como cadastrar duas pessoas com o mesmo número? |
+| C22 | Agendar a experimental (lead + aula) | formulário, SoFIA, Express | API `POST /sales` (serviço R$ 0) + `POST /schedule/enroll` | ✅ `POST /trial-bookings` (um pedido só). **Diferença:** e-mail **e data de nascimento** são obrigatórios. Hoje a SoFIA exige só o e-mail (ver seção 7) |
+| C23 | Remarcar experimental | SoFIA (`remarcar_experimental`) | `change-status` 2 na antiga + `enroll` na nova | ✅ agendar de novo (`replacedPrevious: true`) |
+| C24 | **Desmarcar** experimental sem remarcar | SoFIA (`desmarcar_experimental`) | `POST /schedule/enroll/change-status` (status 2) | ❌ "em definição"; por ora a recepção cancela |
+| C25 | Erros claros: lotada (com alternativas), horário passado, já agendada, contato é aluna | formulário, SoFIA, Express | o Python adivinha pelo texto em inglês do erro | ✅ códigos (`CAPACITY_FULL`, `PAST_DATE`, `ALREADY_BOOKED`, `CONTACT_NOT_A_LEAD`…). As alternativas saem do `/schedule` |
+| C26 | Desmarcar aula FREE marcada com 2+ dias (AGE-04) | job FREE (a cada 6 h) | API `change-status` 2 (por `run_free_antecedencia.py`) | ✅ **não é necessário**: no Fitily a aula do plano só abre 24 h antes. Nas lojas no Fitily o job fica desligado |
+
+### 2.3 Aluna contratada falando com a SoFIA
+
+| # | Capacidade | Quem usa | No EVO hoje | Fitily |
+|---|---|---|---|---|
+| C27 | Próximas aulas da aluna | SoFIA `consultar_agenda_aluna` | rotas `/api/aluna/buscar` e `/agenda` (**não existem neste repositório**, achado R19) | ❌ |
+| C28 | Contrato da aluna (plano, validade, trancamento, reposições) | SoFIA `consultar_contrato_aluna` | rota `/api/aluna/contrato` (idem) | ⚠️ dá para montar com o `/students`; reposições não aparecem |
+| C29 | Turmas de um dia com vagas | SoFIA `turmas_do_dia` | rota `/api/aluna/turmas` (idem) | ✅ `/schedule` |
+| C30 | Remarcar aula de aluna (reposição) | SoFIA `remarcar_aula` | rota `/api/aluna/remarcar` (idem) | ❌ |
+
+### 2.4 Gerencial e resumos
+
+| # | Capacidade | Quem usa | No EVO hoje | Fitily |
+|---|---|---|---|---|
+| C31 | Contratos vendidos num dia ou período | resumo do dia 19:45 | tela Gerencial › Vendas (evo3) | ✅ `GET /sales` |
+| C32 | Rescisões num dia ou período, com motivo | resumo do dia | tela Gerencial › Cancelamentos (evo3) | ✅ `GET /cancellations` |
+| C33 | Reposições feitas no dia | resumo do dia | tela Grade › Horários, turma por turma (selo "R") | ✅ dentro do `GET /daily-summary` |
+| C34 | Experimentais agendadas para amanhã | resumo do dia | tela de experimentais | ✅ `/trials` ou `/daily-summary` |
+| C35 | Lista de presença de cada turma (quem veio, faltou, reposição; aluna ou lead) | grade de fixas 05:40 (ocupação, presença, por professora), pagamento das professoras | API `activities/schedule/detail` | ❌ |
+| C36 | Grade da semana com professora (incluindo o Circuito de sábado) | aviso do Circuito (qua/sex 16:15), grade de fixas, pagamento | tela Grade › Horários; API `activities/schedule` (`instructor`, `instructorId`) | ❓ o `/schedule` traz a professora e o id dela? |
+
+### 2.5 Financeiro e cobrança
+
+| # | Capacidade | Quem usa | No EVO hoje | Fitily |
+|---|---|---|---|---|
+| C37 | Recebíveis do mês (valor, pago, data, situação) | Grade › financeiro, Metas (faturamento, inadimplência) | API `GET /api/v1/receivables` | 🕐 fase 2 (❓ confirmar) |
+| C38 | Quem está em débito, com valor e vencimento | cobrança 10:20 (regular e "vence hoje") | Segmentação "Com débito" + Boletos (evo3) + saldo devedor (navegador) | 🕐 fase 2 |
+| C39 | Link de cobrança ou boleto | cobrança | botão "Enviar cobrança" (só gera o link, EVO-03) / `urlBoleto` | 🕐 fase 2 (Stone/Pagar.me) |
+| C40 | Bloquear e liberar o app da aluna (COB-03) | bloqueio do app (dentro da cobrança) | tela "Área do aluno": EXCLUIR / CRIAR ACESSO | 🕐 fase 2 |
+| C41 | Contratos com parcelas (forma de pagamento, competência) | pagamento das professoras (só Bueno) | API `GET /api/v3/membermembership` | ❌ / 🕐 |
+
+### 2.6 Outros
+
+| # | Capacidade | Quem usa | No EVO hoje | Fitily |
+|---|---|---|---|---|
+| C42 | Link para abrir a ficha da pessoa no sistema | painel (Funil, botão "EVO ↗") | `EVO_LINK_URL` + `#/app/<rede>/<unidade>/clientes/cadastro/{id}//perfil` | ❓ formato do link da ficha no Fitily |
+| C43 | Id estável da pessoa para cruzar com os contatos | `contatos.json` (`idEvo`), planilha do Google ("ID EVO"), histórico de ativas | `idMember` do EVO | ⚠️ ids novos + `evoId` nos migrados. É preciso guardar os dois durante a transição |
+| C44 | Origens de lead | formulário, SoFIA | campo `notes` do prospect | ✅ `GET /lead-sources` |
+| C45 | Login de robô (usuário, senha, 2FA) | todos os jobs de navegador | EVO-01, EVO-05 | ✅ **some**: o Fitily usa só a chave da API |
+
+### Resumo
+
+- **Dá para virar já na fase 1:** foto das ativas, tags Aluna/Ex-aluna, aniversários, renovação,
+  vence hoje, saída dos grupos, boas-vindas e indicação, ausentes e sentimos sua falta,
+  confirmação, follow-up, no-show, histórico de experimentais, presença (tags), resumo do dia,
+  resumos semanal e mensal, assinaturas (com a mudança do link), agendamento e remarcação de
+  experimental, grade de vagas (até 14 dias), planilha do Google.
+- **Precisa de resposta do desenvolvedor antes:** C02, C15, C17, C19, C20, C21, C36, C42 e a
+  data de nascimento obrigatória (C22).
+- **Fica no EVO ou desligado até a fase 2:** cobrança, bloqueio do app, faturamento e
+  inadimplência (Grade › financeiro e Metas), pagamento das professoras, grade de fixas
+  (ocupação e presença por turma), desmarcar experimental pela SoFIA e as ferramentas de
+  aluna da SoFIA (C27 e C30).
+
+> Consequência para o interruptor: a primeira loja no Fitily vai ter, por um tempo, partes
+> **sem fonte**: cobrança, bloqueio do app, financeiro e grade de fixas. O interruptor precisa
+> poder ser **por área** (ex.: "alunas e experimental = Fitily; cobrança = desligada"), não só
+> um "EVO ou Fitily" para a loja inteira. Decisão do dono.
+
+---
+
+## 3. Mapa detalhado por parte
+
+### 3.1 Robô — jobs agendados (`Experimental/src/scheduler.js`)
+
+Horários padrão de `config.js`; o painel muda em `data/horarios.json`. "Desl." = começa desligado.
+
+| Job | Horário | Como lê o EVO | O que lê | Grava no EVO? | Arquivo gerado | Cap. |
+|---|---|---|---|---|---|---|
+| Foto das alunas ativas (`run_ativas_foto.py`) | 05:25 | API `members`, `members/{id}` | situação, contratos, nome, celular | não | `alunas-ativas-historico.json` | C01–C03 |
+| Grade de fixas (`run_grade_fixas.py`) | 05:40 | API `schedule`, `schedule/detail`, `member-enrollment` + financeiro (`members`, `sales`, `receivables`) | turmas, presença, fixas, TKM, faturamento | não | `grade-fixas*.json`, `grade-financeiro.json`, `grade-enroll.json` | C09, C10, C35–C37 |
+| Histórico de experimentais | 02:20 | tela de experimentais, dia a dia | nome, hora, professora, situação, contrato | não | `experimentais-historico.json` | C11–C13 |
+| Pagamento das professoras (só Bueno) | 03:43 | API `schedule`, `schedule/detail`, `v3/membermembership`, `members`, `member-enrollment` | aulas, professora (`instructorId`), presença, contratos, parcelas | não | `data/pagamento/*.json` | C10, C35, C36, C41 |
+| Grade de vagas → formulário (`push_slots.py`) | a cada 30 min das 7h às 21h; 22h, 1h, 4h | API `schedule` + `schedule/detail` | turmas, ocupação, experimentais por turma | não | envia ao formulário (`slots_pushed.json` lá) | C14–C17 |
+| FREE com antecedência (`run_free_antecedencia.py`) | a cada 6 h (minuto 2) | API `schedule`, `detail`, `members/{id}` | quem do FREE marcou com 2+ dias | **sim: desmarca** (AGE-04) | aviso no grupo | C26 |
+| Confirmação de hoje / amanhã | 08:30 / 15:30 | tela de experimentais + ficha | agendadas, celular | não | — | C11 |
+| Follow-up pós-aula | 10:30 e 16:00 | tela de experimentais (ontem) | presentes, professora, contrato | não | `followups-enviados.json` | C11, C12 |
+| No-show | 11:30 e 19:30 | tela de experimentais (hoje) | faltas, celular | não | `followups-enviados.json` | C11 |
+| Presença → tags (comparecimento) | sábado 16:00 | tela de experimentais (7 dias atrás e 7 à frente) | situação, celular | não | tags em `contatos.json` | C11, C13 |
+| Aniversariantes (grupos) | 08:00 | Segmentação "Aniversariantes" | aniversário, celular, id | não | `aniversariantes-envios.json` | C04 |
+| Aniversário de ex-alunas | 08:03 | Segmentação "Aniversariantes" com status Inativos | idem | não | `aniversario-ex-envios.json` | C04 |
+| Planilha + tags Aluna/Ex-aluna | 14:00 | Segmentação "Aniversariantes" (mês = todos) | todas as ativas: id, nome, aniversário, celular | não | planilha do Google, `contatos.json`, `auto-tag-ultimo.json` | C01, C04 |
+| Aniversariantes do mês (equipe) | dia 28, 05:30 | idem | aniversários | não | — | C04 |
+| Renovação (D-7) | 14:30 | Segmentação "Vencimento de Contrato Semana…" | vencimento exato, celular | não | — | C05 |
+| Contratos a vencer no mês (equipe) | dia 28, 09:07 | idem, mês inteiro | nome, vencimento | não | — | C05 |
+| Ausentes 10+ dias (equipe) | segunda 06:10 | CRM › Faltantes (evo3) + Suspensões | última presença, contrato, trancamentos | não | — | C06, C07 |
+| Sentimos sua falta (desl.) | segunda 10:37 | idem + foto das ativas | idem | não | `sentimos-falta.json` | C06, C07 |
+| Cobrança regular e "vence hoje" | 10:20 | Segmentação "Com débito", Boletos (evo3), perfil, saldo devedor | débitos, valor, vencimento, link | **gera o link** "Enviar cobrança" (EVO-03) | `cobranca-outbox.jsonl` → a SoFIA envia | C38, C39 |
+| Bloqueio do app (dentro da cobrança) | 10:20 | ficha › Área do aluno | login do app | **sim: exclui e recria o acesso** (COB-03) | `bloqueio-app-estado.json` | C40 |
+| Assinaturas (desl.) | seg/qua/sex 10:43 | API `members?status=1`, `v2/members/{id}` | `signedTerms`, link, celular | não | `assinaturas-pendentes.json` | C08 |
+| Boas-vindas / Indicação (desl.) | 10:07 / 11:22 | foto das ativas + API `members` (link de assinatura) | contratos novos | não | `boas-vindas.json` | C02, C08 |
+| Vence hoje (desl.) | 09:17 | foto das ativas | fim do contrato, fila, trancada | não | `vence-hoje.json` | C02, C06 |
+| Saída dos grupos (desl.) | 09:47 | foto das ativas | contrato vencido, rescisão | não | `saidas-grupos.json` | C02 |
+| Circuito (convocação / lembrete) | qua e sex 16:15 | tela Grade › Horários (semana) | professora e horário do Circuito de sábado | não | `circuito.json` | C36 |
+| Resumo do dia | 19:45 | experimentais, Grade › Horários (reposições), Vendas, Cancelamentos, Suspensões | presenças, reposições, contratos, rescisões, trancadas, agendadas de amanhã | não | — | C31–C34, C06 |
+| Resumo semanal / mensal | sex 16:30 / dia do painel | foto das ativas + histórico de experimentais (o mensal pode refazer a foto) | — | não | `resumo-*.json`, `resumo-mensal.png` | C01, C13 |
+
+Jobs que **não** tocam o EVO: confirmação sem resposta, encerramentos (leem só a foto das
+ativas), retomada da SoFIA, envios agendados, presentes por tempo de casa, puxar
+confirmações, indicadores e agendamentos do formulário.
+
+### 3.2 Agendamento em Python e formulário (`Experimental/src/agendamento_evo/`)
+
+| Função / rota | Endpoints do EVO | Grava no EVO | Quem chama |
+|---|---|---|---|
+| `book_experimental` (`orchestrator.py`) | `service`, `prospects` (GET/POST/PATCH/PUT), `schedule`, `schedule/detail`, **`POST sales`**, **`POST schedule/enroll`** | lead, venda do serviço R$ 0, matrícula na turma | `/api/book`, `/api/book-sofia`, fluxo antigo ZEE |
+| `available_slots` | `schedule` (por semana) + `schedule/detail` (por turma) | — | `push_slots.py`, `slots_circuito.py`, `/api/slots` |
+| `count_experimentais` (AGE-03) | `schedule/detail` | — | grade e agendamento |
+| `list_alternatives` (AGE-05) | `schedule` | — | turma lotada |
+| `atividades_do_servico` (Circuito) | `service`, `activities` | — | `slots_circuito.py` |
+| `free_antecedencia.varrer` (AGE-04) | `schedule`, `detail`, `members/{id}` | **`change-status` 2** | job FREE |
+| `montar_grade` + `carregar_financeiro` | `schedule`, `detail`, `member-enrollment`, `members`, `members/{id}`, `sales`, `receivables` | — | grade de fixas |
+| `run_ativas_foto.py` | `members` (paginado), `members/{id}` | — | foto 05:25, painel, resumo mensal |
+| `run_agendamento.py services` | `activities`, `service` | — | instalação de loja (descobrir ids) |
+| `POST /api/book` (formulário público) | `prospects` (e-mail, telefone, CPF), `prospects/services` (AGE-01) + `book_experimental` | sim | site |
+| `POST /api/book-sofia` | `prospects` (por telefone) + `book_experimental` | sim | SoFIA, Express, Conversas |
+| `POST /api/desmarcar-experimental` | `prospects`, `schedule`, `detail`, **`change-status` 2** | sim | SoFIA |
+| `POST /api/remarcar-experimental` | idem + **`enroll`** na nova (volta com `change-status` 0 se falhar) | sim | SoFIA |
+| `GET /api/diag-evo` (pública, achado R4) | `schedule` | — | diagnóstico |
+| `/api/slots`, `/api/slots/push`, `/api/outbox/*`, `/api/ind/*`, `/api/bookings/*` | nenhum (só repassam dados já lidos) | — | robô e formulário |
+
+Os `diag_*.py` e `testar_*.py` são diagnósticos manuais: só leem e não entram na migração.
+`zee_client.py` é o cliente da ZEE (CRM antigo), não do EVO.
+
+### 3.3 Painel
+
+O painel **quase não fala com o EVO direto**: lê os arquivos da seção 5 ou pede um job ao robô
+(`data/rodar-job.json`).
+
+| Tela | De onde vem o dado do EVO | Grava no EVO? |
+|---|---|---|
+| Indicadores › Grade (ocupação, presença, TKM, recebimentos) | `grade-fixas*.json`; botões rodam `run_grade_fixas.py` | não |
+| Indicadores › Alunas ativas, Conferência da tag | `alunas-ativas-historico.json`; botão roda `run_ativas_foto.py` | não |
+| Indicadores › Professoras, Funil (+ link "EVO ↗") | `experimentais-historico.json`, foto das ativas, `contatos.json` (`idEvo`) | não |
+| Indicadores › Formulário | `bookings.json` (coluna "Cadastro no EVO") | não |
+| Metas | foto da grade e do financeiro, foto das ativas | não |
+| Pagamento dos professores (Bueno) | `data/pagamento/*.json`; botão pede o job | não |
+| Saúde (cartão "EVO — login / 2FA", grade do formulário) | `evo-2fa-pedido.json`, `evo-login-recusado.json`, `/api/slots` | não |
+| WhatsApp › Cadastro Express, Conversas › 📅 Agendar | grade: `/api/slots` (Circuito: `slots_circuito.py`); agendar: fila `sofia-agendar-inbox.jsonl` → `/api/book-sofia` | **sim** (lead + experimental) |
+| WhatsApp › Cadastro Express › ids do EVO (só admin) | grava `slimfit-evo.json`, `circuito-servico.txt`, `grade-dias.txt` (AGE-07, AGE-08) | configuração |
+| WhatsApp › Configuração › 2FA e chave do autenticador | `EVO_TOTP_SECRET` no `.env`, `evo-2fa-codigo.json` | não |
+| SoFIA › Credenciais da unidade | `EVO_EMAIL` / `EVO_PASSWORD` no `.env` | não |
+| SoFIA › Máx. experimentais por turma, antecedência | `sofia-exp-limite.txt`, `sofia-antecedencia-horas.txt` | configuração |
+| WhatsApp › Cobrança, bloqueio do app, FREE | configurações dos jobs | **sim, pelo robô** |
+| WhatsApp › Assinaturas › Atualizar | API do EVO direto do painel (`assinaturas.atualizarPendentes`) | não |
+| Tags › Auto-tag, Presença da experimental | pedem os jobs `planilha` e `comparecimento` | não |
+| Perfis › 🏪 Nova loja | pede link, `EVO_DNS`, `EVO_TOKEN`, login, atividade e serviço; confere os 3 segmentos do EVO (NOV-03) | não |
+| SlimClub | tag "0. Aluna" (vinda do EVO pela auto-tag) | não |
+
+### 3.4 SoFIA (`ChatBot/`)
+
+A SoFIA **não fala com o EVO direto**: tudo passa pelo formulário (Flask) com o `SOFIA_TOKEN`.
+
+| Ferramenta / função | Rota chamada | Grava no EVO? | Cap. |
+|---|---|---|---|
+| Saber se é aluna, ex-aluna ou lead | **não consulta o EVO**: lê as tags em `contatos.json` (vindas da auto-tag) | — | C01 |
+| `verificar_disponibilidade`, `consultar_vaga` | `GET /api/slots?days=30` | não | C14–C16 |
+| `solicitar_agendamento` | `POST /api/book-sofia` | **sim** | C18, C20–C22 |
+| `remarcar_experimental` | `POST /api/remarcar-experimental` | **sim** | C23 |
+| `desmarcar_experimental` | `POST /api/desmarcar-experimental` | **sim** | C24 |
+| `consultar_agenda_aluna` | `/api/aluna/buscar` + `/agenda` (**rotas inexistentes**, R19) | não | C27 |
+| `consultar_contrato_aluna` | `/api/aluna/contrato` (idem) | não | C28 |
+| `turmas_do_dia` | `/api/aluna/turmas` (idem) | não | C29 |
+| `remarcar_aula` | `/api/aluna/remarcar` (idem) | **sim** | C30 |
+| Fila do painel (Express e Conversas) | `sofia-agendar-inbox.jsonl` → `/api/book-sofia` | **sim** | C22 |
+| Envio da cobrança | lê `cobranca-outbox.jsonl` (gerado pelo robô) | não | C38, C39 |
+
+Se o EVO falhar: sem grade, a SoFIA não nega horário (`indisponivel_checar`). Erro 5xx no
+agendamento é tentado de novo e depois passa para a secretária. Erro 409 vira "lotada" (com
+alternativas) ou "cadastro duplicado".
+
+---
+
+## 4. Tudo o que **grava** no EVO (o mais delicado da troca)
+
+| Ação | Onde | No Fitily |
+|---|---|---|
+| Cadastrar ou atualizar lead | Python (`get_or_create_prospect`, `update_prospect`) | `POST /leads` / dentro do `trial-bookings` |
+| Vender o serviço da experimental (R$ 0) | Python (`create_sale`) | não existe: vai junto no `trial-bookings` |
+| Matricular na turma (experimental e remarcação) | Python (`enroll_schedule`) | `POST /trial-bookings` |
+| Desmarcar experimental (falta justificada) | Python (`change_session_status` 2) | ❌ fase 2 / em definição |
+| Desmarcar aula FREE (AGE-04) | Python (`free_antecedencia`) | não é necessário |
+| Gerar link de cobrança ("Enviar cobrança") | navegador (`inadimplentes.js`) | 🕐 fase 2 |
+| Excluir e recriar login do app (COB-03) | navegador (`bloqueio-app.js`) | 🕐 fase 2 |
+| Remarcar aula de aluna | SoFIA → rota inexistente | ❌ |
+| Gerar link de assinatura (novo) | — (o EVO só lê o link fixo) | `POST acceptance-link` — **é uma escrita**: cancela o link anterior |
+
+Na loja piloto, toda escrita precisa ir para **um sistema só**. Se a experimental for agendada
+no Fitily, o EVO daquela loja não pode continuar recebendo agendamentos (pelo formulário, pela
+SoFIA ou pelo Express) ao mesmo tempo. Isso dá exatamente o interruptor por loja.
+
+---
+
+## 5. Arquivos que fazem a ponte (o "contrato" interno)
+
+Partes do sistema que leem só estes arquivos. Se o conector do Fitily gravar o mesmo formato,
+elas não mudam. O `demo-dados.js` gera todos eles com dados fictícios e serve de modelo do
+formato.
+
+| Arquivo (`Experimental/data/`) | Quem gera hoje | Quem lê |
+|---|---|---|
+| `alunas-ativas-historico.json` (pessoas `n`, `nc`, `tel`, `iv`, `cs`, `c`, `t`, `f`, `fq`, `cv`; `ultimo.ids`; `dias`; `reconstruido`) | `run_ativas_foto.py` (05:25) | Ativas, Metas, resumos, boas-vindas, vence hoje, saída dos grupos, sentimos falta, encerramentos, auto-tag (Circuito), conferência da tag, professoras |
+| `experimentais-historico.json` (`aulas{dia\|hora\|id: {prof, nome, status, contrato}}`) | job 02:20 e os jobs que leem a tela de experimentais | Professoras, Funil, resumos, áudio da professora |
+| `grade-fixas*.json`, `grade-financeiro.json`, `grade-enroll.json` | `run_grade_fixas.py` (05:40) | Grade, Metas, financeiro |
+| `contatos.json` (tags "0. Aluna"/"0. Ex Aluna", `idEvo`) | auto-tag (dentro da planilha, 14:00) | SoFIA (todas as decisões de aluna/lead), SlimClub, painel |
+| `cobranca-outbox.jsonl` | cobrança (10:20) | SoFIA envia |
+| `assinaturas-pendentes.json` | assinaturas | cartão do painel |
+| `data/pagamento/*.json` | pagamento (03:43) | tela de pagamento |
+| `slots_pushed.json` (no formulário) | `push_slots.py` | formulário, SoFIA, Express |
+
+---
+
+## 6. Configurações e segredos ligados ao EVO (só os nomes)
+
+Viram, no sistema novo, uma chave por loja (algo como `FITILY_KEY`) e o interruptor.
+
+- **API:** `EVO_BASE_URL`, `EVO_DNS`, `EVO_TOKEN`, `EVO_BRANCH_ID`, `EVO_TIMEOUT`, `PAGAMENTO_EVO_INTERVALO_MS`.
+- **Navegador e login:** `EVO_URL`, `EVO_LOGIN_PATH`, `EVO_EXPERIMENTAL_PATH`, `EVO_EMAIL`, `EVO_PASSWORD`, `EVO_TOTP_SECRET`, `EVO_2FA_PAINEL`, `EVO_2FA_ESPERA_MS`, `EVO_FALTANTES_HASH`, `EVO_SUSPENSOES_HASH`, `EVO_LINK_URL`, `EVO_PROFILE_DIR`, `CHROMIUM_PATH`, `HEADLESS`.
+- **Experimental:** `EVO_ACTIVITY`, `EVO_ACTIVITY_ID`, `EVO_SERVICE`, `EVO_SERVICE_ID`, `EVO_SERVICE_VALUE`, `EVO_PAYMENT`, `EVO_CIRCUITO_SERVICE_ID`, `CIRCUITO_SERVICO`, `EVO_MAX_EXPERIMENTAIS`, `EVO_DDI`, `EVO_GENDER`, `EXPERIMENTAL_IGNORAR_ATIVIDADES`, `FORM_DAYS`.
+- **Regras:** `ATIVAS_IGNORAR_CONTRATOS`, `RENOVACAO_DIAS_ANTES`, `INADIMPLENTES_DIAS`, `INADIMPLENTES_BOLETO_JANELA`, `BLOQUEIO_APP_MAX`, `AUSENTES_DIAS`, `TRANC_LOOKBACK_DIAS`, `CIRCUITO_ATIVIDADE`.
+- **Arquivos de configuração no painel:** `slimfit-evo.json`, `circuito-servico.txt`, `grade-dias.txt`, `sofia-exp-limite.txt`, `sofia-antecedencia-horas.txt`, `free-antecedencia*.{json,txt}`.
+- **Coisas que só existem por causa do EVO e somem no Fitily:** os 3 segmentos salvos ("Aniversariantes", "Vencimento de Contrato Semana Atual", "Com débito"), o 2FA, a trava de login (EVO-01), o limite de 40 por minuto (EVO-04) e o escalonamento das lojas (`FORM_SLOTS_MINUTO`).
+
+---
+
+## 7. Diferenças de regra que pedem decisão do dono
+
+1. **Data de nascimento obrigatória para agendar** (Fitily, regra do PAR-Q). Hoje a SoFIA e o
+   Express pedem só nome, celular e e-mail. Na loja piloto, a SoFIA vai precisar **perguntar o
+   nascimento**, e o prompt e a tela do Express mudam.
+2. **Duas pessoas com o mesmo telefone** (mãe e filha): hoje dá para forçar um cadastro novo.
+   O Fitily sempre reaproveita a lead do telefone (C21).
+3. **Uma experimental por pessoa** no formulário (AGE-01) hoje confere e-mail, telefone e CPF.
+   O Fitily só busca por telefone (C19).
+4. **Grade de 14 dias**: o Fitily não passa disso. Lojas com `grade-dias` acima de 14 ficam
+   limitadas (AGE-08).
+5. **Link de assinatura** passa a ser gerado na hora e cancela o anterior: um lembrete
+   reenviado invalida o link do lembrete passado (C08).
+6. **FREE**: o job de desmarcar (AGE-04) deixa de existir nas lojas no Fitily, porque a regra
+   de 24 h fica no próprio Fitily.
+7. **Cancelar experimental pela SoFIA** (C24): até o Fitily definir, a SoFIA passa para a
+   recepção.
+8. **Interruptor por área ou só por loja** (fim da seção 2).
+
+## 8. Perguntas para o desenvolvedor do Fitily
+
+1. O `/students` traz **todos** os contratos antigos de cada aluna (para o histórico de ativas desde o início) ou só os recentes? (C02)
+2. O `/schedule` informa **quantas experimentais** já há em cada aula, a **professora** (nome e id) e o **tipo de aula** (SlimFit ou Circuito)? (C15, C17, C36)
+3. Dá para passar de **14 dias** no `/schedule`? (C14)
+4. Existe busca de lead por **e-mail** ou **CPF**, e o `POST /leads` aceita **CPF**? (C19, C20)
+5. Como cadastrar **duas pessoas com o mesmo telefone**? (C21)
+6. Haverá **lista de presença por aula** (quem veio, faltou, reposição; aluna ou lead) e **turmas fixas por aluna**? Sem isso, a grade de fixas (ocupação e presença por turma e por professora) e o pagamento das professoras ficam no EVO. (C10, C35)
+7. **Recebíveis do mês** (faturamento e inadimplência) entram na fase 2 junto com a cobrança? (C37)
+8. Haverá rotas para a **aluna contratada**: próximas aulas, reposições disponíveis e remarcar aula? (C27–C30)
+9. Qual o formato do **link da ficha** da pessoa no Fitily, para o botão do painel? (C42)
+10. Existe um **ambiente de teste** (chave de uma unidade de mentira) para testar o conector sem mexer na loja real?
+11. Quando a fase 2 tiver webhooks, eles serão assinados (para conferir que vieram do Fitily)?
+
+---
+
+## 9. Achados deste levantamento
+
+Registrados em `docs/rastreabilidade.md` → Achados:
+
+- **R19** A SoFIA chama 5 rotas `/api/aluna/*` (`buscar`, `agenda`, `contrato`, `turmas`, `remarcar`) que **não existem** no formulário deste repositório. Ou estão num formulário fora do Git, ou essas ferramentas da SoFIA falham hoje (aluna perguntando das aulas, contrato ou remarcação).
+- **R20** `renovar-contratos.js` não tira as trancadas (ENV-08) no código. Talvez o segmento do EVO já filtre; falta conferir.
+- **R21** Código parado: `ChatBot/rota_book_sofia.py` (versão antiga de `/api/book-sofia`), `escala-professoras.js` e `listar-contratos-vencendo.js` não são usados. `FORM_SLOTS_BUDGET` e `FORM_EXP_TTL` são lidos do `.env`, mas o valor de lá é ignorado. A fila do Express marca `canal:'express'` também nos agendamentos feitos pela tela Conversas (`origem='painel'`).
+
+---
+
+## 10. Próximo passo sugerido
+
+Antes de escrever a camada "fonte de gestão":
+1. Preencher **quando começa** e **qual a loja piloto** (topo deste documento).
+2. Mandar as **perguntas da seção 8** ao desenvolvedor.
+3. Decidir os itens da **seção 7**.
+
+Com as respostas, o plano da camada: as funções que ela oferece serão as capacidades C01–C45;
+a ordem de construção começa pelos arquivos da seção 5 (que mudam pouca coisa) e deixa o
+agendamento por último.
