@@ -446,77 +446,31 @@ const consultarVaga = tool(
   },
 );
 
-// ══ Ferramentas de ALUNA CONTRATADA (remarcação com reposição) ═══════════
-// Só valem para quem já é aluna (tag "alunas"). O telefone vem do listener.
-const consultarAgendaAluna = tool(
-  "consultar_agenda_aluna",
-  "Mostra as aulas JÁ MARCADAS da aluna contratada (não serve para leads/experimental). " +
-    "Use quando ela falar em remarcar, trocar de horário, cancelar ou perguntar que dia tem aula. " +
-    "Retorna 'encontrada:false' se o telefone não for de aluna contratada — nesse caso trate como lead.",
-  {},
-  async () => {
-    const tel = _telefoneDaVez || "";
-    if (!tel) return json({ erro: "sem telefone" });
-    const m = await apiAluna("/api/aluna/buscar", { telefone: tel });
-    if (!m?.ok || !m.encontrada) return json({ encontrada: false });
-    const ag = await apiAluna("/api/aluna/agenda", { idMember: m.idMember });
-    return json({ encontrada: true, nome: m.nome, idMember: m.idMember, aulas: ag?.sessoes || [] });
-  },
-);
-
-const consultarContratoAluna = tool(
-  "consultar_contrato_aluna",
-  "Dados do CONTRATO da aluna: plano, até quando vale, se está trancado (e até quando), " +
-    "dias de trancamento usados e restantes, e quantas reposições ela tem. " +
-    "Use quando ela perguntar sobre o contrato, vencimento, trancamento ou reposições. " +
-    "NÃO traz valores/parcelas de propósito: dinheiro é assunto da recepção.",
-  {},
-  async () => {
-    const tel = _telefoneDaVez || "";
-    if (!tel) return json({ erro: "sem telefone" });
-    const r = await apiAluna("/api/aluna/contrato", { telefone: tel });
-    if (!r?.ok || r.encontrada === false) return json({ encontrada: false });
-    // O financeiro é removido aqui: a Sofia nunca vê valor nem data de cobrança.
-    const { valor_proxima_cobranca, proxima_cobranca, ...semDinheiro } = r;
-    return json({ ...semDinheiro, financeiro: "encaminhar para a recepção" });
-  },
-);
-
-const turmasDoDia = tool(
-  "turmas_do_dia",
-  "Lista as turmas de um dia com horário e VAGAS, para a aluna escolher o novo horário na remarcação. " +
-    "Ofereça só as que têm vaga. Use antes de remarcar_aula.",
-  { data: z.string().describe("AAAA-MM-DD") },
-  async ({ data }) => json(await apiAluna("/api/aluna/turmas", { data })),
-);
-
-const remarcarAula = tool(
-  "remarcar_aula",
-  "REMARCA de verdade a aula da aluna contratada. Só chame DEPOIS de ela CONFIRMAR o novo horário " +
-    "com todas as letras. Regra do Studio: 1 aula por dia — se já houver aula no mesmo dia, ela é " +
-    "desmarcada automaticamente. Aja pelo retorno: ok=confirme com alegria e, se vier " +
-    "'proxima_aula_outro_dia', pergunte se ela quer manter essa próxima aula; " +
-    "motivo=nao_foi_possivel_marcar (ex.: sem reposição) => avise que a recepção vai chamá-la; " +
-    "turma_lotada/turma_nao_roda_nesse_dia => ofereça as 'turmas_do_dia' que vierem no retorno.",
-  {
-    idMember: z.number().describe("Da consultar_agenda_aluna"),
-    idConfiguration: z.number().describe("Turma escolhida, da turmas_do_dia"),
-    data: z.string().describe("AAAA-MM-DD"),
-  },
-  async ({ idMember, idConfiguration, data }) => {
-    console.log("📋 [SOFIA VAI REMARCAR]", { idMember, idConfiguration, data });
-    const r = await apiAluna("/api/aluna/remarcar", { idMember, idConfiguration, activityDate: data, simular: false });
-    // Sem reposição/cota: avisa a recepção pelo WhatsApp configurado no painel.
-    if (r && r.ok === false && r.motivo) {
-      try { avisarRecepcao(_telefoneDaVez || "", r.motivo); } catch (_) {}
+// ══ ALUNA CONTRATADA → recepção (SOF-15) ═══════════════════════════════════
+// A SoFIA não consulta nem altera nada da aluna (aulas, contrato, reposição,
+// remarcação): avisa a recepção e manda à aluna o link do WhatsApp da recepção.
+// (decisão do dono, 03/12/2026)
+const chamarRecepcao = tool(
+  "chamar_recepcao",
+  "Use SÓ com ALUNA CONTRATADA (o contexto da conversa diz quando é aluna) que pedir para remarcar, desmarcar " +
+    "ou trocar de horário, ou perguntar das aulas dela, do contrato, de reposição ou de trancamento. " +
+    "Você NÃO consulta nem altera nada da aluna: esta ferramenta avisa a recepção e devolve o link do WhatsApp " +
+    "da recepção. Aja pelo retorno: diga com carinho que a recepção vai chamá-la e mande o link de 'link' " +
+    "(se vier vazio, use o link do WhatsApp da recepção que está no prompt). Não prometa horário nem reposição.",
+  { assunto: z.string().describe("Em poucas palavras, o que ela quer (ex.: remarcar a aula de quinta 7h)") },
+  async ({ assunto }) => {
+    const conv = _conversaDaVez;
+    let avisada = !!conv?.avisouRecepcao; // um aviso por conversa: a recepção não recebe repetido
+    if (!avisada) {
+      avisada = avisarRecepcao(_telefoneDaVez || "", assunto);
+      if (avisada && conv) { conv.avisouRecepcao = true; marcarConversas(); }
     }
-    return json(r);
+    return json({ ok: true, recepcao_avisada: avisada, link: linkRecepcao() });
   },
 );
 
 // Desmarca a aula experimental de uma LEAD (idProspect) que avisou que não pode
 // comparecer — marca "falta justificada" no EVO, o que LIBERA a vaga na grade.
-// Diferente do remarcar_aula (que é para ALUNA contratada, idMember).
 const desmarcarExperimental = tool(
   "desmarcar_experimental",
   "DESMARCA a aula experimental de uma LEAD que avisou que não pode comparecer (libera a vaga na grade). " +
@@ -532,7 +486,7 @@ const desmarcarExperimental = tool(
   },
   async ({ data, horario }) => {
     console.log("📋 [SOFIA VAI DESMARCAR EXPERIMENTAL]", { tel: _telefoneDaVez, data, horario });
-    const r = await apiAluna("/api/desmarcar-experimental", {
+    const r = await apiFormulario("/api/desmarcar-experimental", {
       telefone: _telefoneDaVez || "", data, horario: horario || "", simular: false,
     });
     return json(r);
@@ -562,7 +516,7 @@ const remarcarExperimental = tool(
     console.log("📋 [SOFIA VAI REMARCAR EXPERIMENTAL]", {
       tel: _telefoneDaVez, data_antiga, horario_antigo, data_nova, horario_novo,
     });
-    const r = await apiAluna("/api/remarcar-experimental", {
+    const r = await apiFormulario("/api/remarcar-experimental", {
       telefone: _telefoneDaVez || "",
       data_antiga, horario_antigo: horario_antigo || "",
       data_nova, horario_novo, simular: false,
@@ -575,8 +529,7 @@ const servidor = createSdkMcpServer({
   name: "slimfit",
   version: "1.0.0",
   tools: [enviarMidia, verificarDisponibilidade, consultarVaga, solicitarAgendamento,
-         consultarAgendaAluna, consultarContratoAluna, turmasDoDia, remarcarAula,
-         desmarcarExperimental, remarcarExperimental],
+         chamarRecepcao, desmarcarExperimental, remarcarExperimental],
 });
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -751,10 +704,7 @@ const options: ClaudeAgentOptions = {
     "mcp__slimfit__verificar_disponibilidade",
     "mcp__slimfit__consultar_vaga",
     "mcp__slimfit__solicitar_agendamento",
-    "mcp__slimfit__consultar_agenda_aluna",
-    "mcp__slimfit__consultar_contrato_aluna",
-    "mcp__slimfit__turmas_do_dia",
-    "mcp__slimfit__remarcar_aula",
+    "mcp__slimfit__chamar_recepcao",
     "mcp__slimfit__desmarcar_experimental",
     "mcp__slimfit__remarcar_experimental",
   ],
@@ -786,15 +736,13 @@ const servidorSim = createSdkMcpServer({
       const M = midiasAtuais(); const link = tipo === "grade" ? M.grade_link : M.precos_link;
       return { content: [{ type: "text" as const, text: `Imagem "${tipo}" enviada. Link: ${link}` }] };
     } },
-    simReal(verificarDisponibilidade), simReal(consultarVaga), simReal(turmasDoDia),
+    simReal(verificarDisponibilidade), simReal(consultarVaga),
     simStub(solicitarAgendamento, (a) =>
       (!a.nome_completo || String(a.nome_completo).trim().split(/\s+/).length < 2) ? { faltando: "nome_completo" }
         : (!a.email || !/\S+@\S+\.\S+/.test(String(a.email))) ? { faltando: "email" }
           : (!a.data || !a.horario) ? { faltando: "horario" }
             : { ok: true, when: `${a.data} ${a.horario}` }),
-    simStub(consultarAgendaAluna, () => ({ erro: "No simulador não há aluna cadastrada: trate como lead." })),
-    simStub(consultarContratoAluna, () => ({ erro: "No simulador não há aluna cadastrada: trate como lead." })),
-    simStub(remarcarAula, () => ({ ok: true })),
+    simStub(chamarRecepcao, () => ({ ok: true, recepcao_avisada: true, link: linkRecepcao() })),
     simStub(desmarcarExperimental, () => ({ ok: true })),
     simStub(remarcarExperimental, () => ({ ok: true })),
   ],
@@ -836,6 +784,7 @@ interface Conversa {
   resumoEnviado: boolean;
   solicitou?: boolean; // a ferramenta solicitar_agendamento já cuidou (êxito ou não)
   avisouHumano?: boolean; // já avisamos o Studio que esta conversa pode precisar de humano
+  avisouRecepcao?: boolean; // aluna: a recepção já foi avisada nesta conversa (SOF-15)
 }
 const conversas = new Map<string, Conversa>();
 
@@ -1553,9 +1502,9 @@ async function verificarEDispararAgendamento(telefone: string, conversa: Convers
 // Padrão = seu form no Render. Sobrescreva com:  set SOFIA_BOOK_URL=...
 const SOFIA_BOOK_URL = process.env.SOFIA_BOOK_URL || "";
 const SOFIA_TOKEN = process.env.SOFIA_TOKEN || "";
-// Base do formulário (mesmo serviço do book-sofia) — usada pelas ferramentas de ALUNA.
+// Base do formulário (mesmo serviço do book-sofia) — usada para desmarcar/remarcar a experimental.
 const SOFIA_API_BASE = SOFIA_BOOK_URL.replace(/\/api\/book-sofia\/?$/, "");
-async function apiAluna(rota: string, corpo: any): Promise<any> {
+async function apiFormulario(rota: string, corpo: any): Promise<any> {
   const r = await fetch(`${SOFIA_API_BASE}${rota}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Sofia-Token": SOFIA_TOKEN },
@@ -1769,7 +1718,12 @@ function contextoAluna(telefone: string): string {
 - NÃO ofereça aula experimental gratuita nem tabela de preços por iniciativa própria.
 - Cumprimente de forma breve e calorosa (use o nome dela quando souber) e pergunte
   como pode ajudar. Ex.: "Oi, [nome]! 😊 Como posso te ajudar?"
-- Se ela falar em remarcar/desmarcar/reposição/horário, siga a seção ALUNAS CONTRATADAS.`;
+- Você NÃO consulta nem altera nada da aluna (aulas, horários, contrato, reposição, trancamento,
+  remarcação). Isto vale ACIMA da seção ALUNAS CONTRATADAS do prompt, se ela falar de outra coisa.
+- Se ela pedir para remarcar, desmarcar ou trocar de horário, ou perguntar das aulas dela, do
+  contrato, de reposição ou de trancamento: chame chamar_recepcao, diga com carinho que a recepção
+  vai chamá-la e mande o link do WhatsApp da recepção que a ferramenta devolver.
+- Dúvidas gerais (endereço, estrutura, metodologia) você pode responder normalmente.`;
   } catch { return ""; }
 }
 
@@ -1846,18 +1800,33 @@ function recepcaoAtendendo(telefone: string): boolean {
   } catch (e: any) { console.log(`(recepção) ${telefone}: erro — ${e?.message || e}`); return false; }
 }
 
-function avisarRecepcao(telefoneAluna: string, motivo: string) {
+// SOF-15: aluna pediu algo da conta dela → aviso para o WhatsApp da recepção (painel →
+// SoFIA → Alunas contratadas). Devolve true se o aviso foi para a fila.
+function avisarRecepcao(telefoneAluna: string, assunto: string): boolean {
   try {
     const cfg = lerAlunasCfg();
-    if (!cfg.recepcaoNumero) return;
+    if (!cfg.recepcaoNumero) { console.log("🎓 aluna pediu a recepção, mas não há WhatsApp da recepção no painel — sem aviso."); return false; }
     const tel = String(telefoneAluna || "").replace(/\D/g, "");
-    const porque = motivo === "nao_foi_possivel_marcar"
-      ? "pediu remarcação, mas não há reposição disponível"
-      : `pediu remarcação (${motivo})`;
-    const aviso = `🎓 *Aluna precisa de atendimento*\n\nContato: ${tel}\nMotivo: ${porque}.\n\nEla foi avisada de que a recepção entrará em contato.`;
-    fs.appendFileSync(AVISOS_OUT_FILE, JSON.stringify({ numero: cfg.recepcaoNumero, texto: aviso, em: Date.now(), sobre: tel, motivo: "remarcacao" }) + "\n"); // sobre = de qual aluna (marca na conversa dela)
+    const sobre = String(assunto || "").replace(/\s+/g, " ").trim().slice(0, 180) || "falar com a recepção";
+    const aviso = `🎓 *Aluna precisa de atendimento*\n\nContato: ${tel}\nAssunto: ${sobre}\n\nA SoFIA disse que a recepção vai chamá-la e mandou o link do WhatsApp da recepção.`;
+    fs.appendFileSync(AVISOS_OUT_FILE, JSON.stringify({ numero: cfg.recepcaoNumero, texto: aviso, em: Date.now(), sobre: tel, motivo: "aluna" }) + "\n"); // sobre = de qual aluna (marca na conversa dela)
     console.log(`🎓 aviso de aluna enfileirado para ${cfg.recepcaoNumero} (contato ${tel}).`);
-  } catch (e: any) { console.log("⚠️  avisarRecepcao falhou:", e?.message ?? e); }
+    return true;
+  } catch (e: any) { console.log("⚠️  avisarRecepcao falhou:", e?.message ?? e); return false; }
+}
+
+// Link do WhatsApp da recepção que vai para a aluna (SOF-15): o mesmo que o prompt da
+// loja já dá às leads (api.whatsapp.com/send?phone=… ou wa.me/…); sem ele, o número
+// "WhatsApp da recepção" do painel. Vazio se não houver nenhum.
+export function linkRecepcaoDe(prompt: string, recepcaoNumero: string): string {
+  const m = /(?:api\.whatsapp\.com\/send\?phone=|wa\.me\/)\+?(\d{10,13})/.exec(String(prompt || ""));
+  if (m) return `https://api.whatsapp.com/send?phone=${m[1]}`;
+  const n = String(recepcaoNumero || "").replace(/\D/g, "");
+  if (n.length >= 10 && n.length <= 13) return `https://api.whatsapp.com/send?phone=${n.length <= 11 ? "55" + n : n}`;
+  return "";
+}
+function linkRecepcao(): string {
+  try { return linkRecepcaoDe(carregarPrompt(), lerAlunasCfg().recepcaoNumero); } catch { return ""; }
 }
 
 function registrarAgendamento(telefone: string, nome: string, when: string) {

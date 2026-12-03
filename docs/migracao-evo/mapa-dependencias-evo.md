@@ -279,10 +279,7 @@ A SoFIA **não fala com o EVO direto**: tudo passa pelo formulário (Flask) com 
 | `solicitar_agendamento` | `POST /api/book-sofia` | **sim** | C18, C20–C22 |
 | `remarcar_experimental` | `POST /api/remarcar-experimental` | **sim** | C23 |
 | `desmarcar_experimental` | `POST /api/desmarcar-experimental` | **sim** | C24 |
-| `consultar_agenda_aluna` | `/api/aluna/buscar` + `/agenda` (**rotas inexistentes**, R19) | não | C27 |
-| `consultar_contrato_aluna` | `/api/aluna/contrato` (idem) | não | C28 |
-| `turmas_do_dia` | `/api/aluna/turmas` (idem) | não | C29 |
-| `remarcar_aula` | `/api/aluna/remarcar` (idem) | **sim** | C30 |
+| `chamar_recepcao` (aluna pede remarcação, aulas, contrato, reposição) | nenhuma: avisa a recepção e manda o link do WhatsApp dela (SOF-15). As antigas ferramentas de aluna, que chamavam `/api/aluna/*`, saíram | não | — |
 | Fila do painel (Express e Conversas) | `sofia-agendar-inbox.jsonl` → `/api/book-sofia` | **sim** | C22 |
 | Envio da cobrança | lê `cobranca-outbox.jsonl` (gerado pelo robô) | não | C38, C39 |
 
@@ -303,7 +300,7 @@ alternativas) ou "cadastro duplicado".
 | Desmarcar aula FREE (AGE-04) | Python (`free_antecedencia`) | não é necessário |
 | Gerar link de cobrança ("Enviar cobrança") | navegador (`inadimplentes.js`) | 🕐 fase 2 |
 | Excluir e recriar login do app (COB-03) | navegador (`bloqueio-app.js`) | 🕐 fase 2 |
-| Remarcar aula de aluna | SoFIA → rota inexistente | ❌ |
+| Remarcar aula de aluna | saiu da SoFIA (SOF-15) | não precisa |
 | Gerar link de assinatura (novo) | — (o EVO só lê o link fixo) | `POST acceptance-link` — **é uma escrita**: cancela o link anterior |
 
 Na loja piloto, toda escrita precisa ir para **um sistema só**. Se a experimental for agendada
@@ -395,7 +392,7 @@ Situação em 03/12/2026 (respostas do desenvolvedor e decisões do dono):
 
 Registrados em `docs/rastreabilidade.md` → Achados:
 
-- **R19** A SoFIA chama 5 rotas `/api/aluna/*` (`buscar`, `agenda`, `contrato`, `turmas`, `remarcar`) que **não existem** no formulário deste repositório. Ou estão num formulário fora do Git, ou essas ferramentas da SoFIA falham hoje (aluna perguntando das aulas, contrato ou remarcação). Com a decisão de 03/12 (a SoFIA não atende aluna por ora), essas ferramentas podem sair da SoFIA.
+- **R19** A SoFIA chamava 5 rotas `/api/aluna/*` que não existem no formulário deste repositório. **Resolvido**: as ferramentas de aluna saíram da SoFIA (regra SOF-15, decisão do dono de 03/12/2026); agora ela avisa a recepção e manda o link do WhatsApp da recepção.
 - **R20** `renovar-contratos.js` não tira as trancadas (ENV-08) no código. Talvez o segmento do EVO já filtre; falta conferir.
 - **R21** Código parado: `ChatBot/rota_book_sofia.py` (versão antiga de `/api/book-sofia`), `escala-professoras.js` e `listar-contratos-vencendo.js` não são usados. `FORM_SLOTS_BUDGET` e `FORM_EXP_TTL` são lidos do `.env`, mas o valor de lá é ignorado. A fila do Express marca `canal:'express'` também nos agendamentos feitos pela tela Conversas (`origem='painel'`).
 
