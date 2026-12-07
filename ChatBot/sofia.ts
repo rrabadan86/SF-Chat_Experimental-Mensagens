@@ -371,7 +371,9 @@ const verificarDisponibilidade = tool(
 const solicitarAgendamento = tool(
   "solicitar_agendamento",
   "AGENDA a aula experimental no sistema (EVO) DE VERDADE. Chame só DEPOIS de ter " +
-    "horário válido (via verificar_disponibilidade), nome completo e e-mail. Aja conforme " +
+    "horário válido (via verificar_disponibilidade), nome completo e e-mail — e chame NA MESMA " +
+    "resposta em que tiver os três, sem fazer outra pergunta antes (a de indicação vem depois " +
+    "do agendamento; se ela parar de responder, a aula já fica marcada). Aja conforme " +
     "o retorno: ok=agendado (confirme com alegria); lotada=ofereça as 'alternativas' e, " +
     "quando a aluna escolher, chame de novo com o novo horário; erro=peça para falar com a " +
     "secretária; faltando=peça só o dado que faltou (não invente nada).",

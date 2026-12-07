@@ -58,3 +58,19 @@ test('SOF-14 conversa nova: cumprimento do período (horário de Brasília) e ab
   const cd = ts.slice(ts.indexOf('function contextoData('), ts.indexOf('function recepcaoAtendendo('));
   assert.doesNotMatch(cd, /cumprimentoDoPeriodo|toLocaleTimeString/);
 });
+
+// SOF-15: com horário com vaga + nome + e-mail, a SoFIA agenda NA HORA; a pergunta de
+// indicação vem depois do ok. Sorocaba, 06/12/2026: a lead mandou nome e e-mail, a SoFIA
+// perguntou da indicação antes de agendar, a lead não respondeu e a aula nunca foi marcada.
+test('SOF-15 agenda assim que tem horário, nome e e-mail; a indicação vem depois do ok', () => {
+  const ts = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia.ts'), 'utf8');
+  assert.match(ts, /chame NA MESMA " \+\s*"resposta em que tiver os três, sem fazer outra pergunta antes/);
+  for (const arq of ['sofia-prompt.default.txt', 'sofia-prompt.setorbueno.txt']) {
+    const p = fs.readFileSync(path.join(RAIZ, 'ChatBot', arq), 'utf8');
+    const ag = p.indexOf('CHAME solicitar_agendamento (data AAAA-MM-DD e horário HH:MM) NA MESMA resposta');
+    const ind = p.indexOf('Só DEPOIS do ok=true, no fim da confirmação, pergunte com leveza se ela conheceu');
+    assert.ok(ag > 0, arq + ': agenda na mesma resposta');
+    assert.ok(ind > ag, arq + ': a indicação vem depois do agendamento');
+    assert.doesNotMatch(p, /- Depois pergunte se conheceu por indicação/, arq + ': a ordem antiga não pode voltar');
+  }
+});
