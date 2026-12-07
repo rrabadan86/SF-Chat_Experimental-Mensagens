@@ -74,3 +74,29 @@ test('SOF-15 agenda assim que tem horário, nome e e-mail; a indicação vem dep
     assert.doesNotMatch(p, /- Depois pergunte se conheceu por indicação/, arq + ': a ordem antiga não pode voltar');
   }
 });
+
+// SOF-16: a SoFIA não responde às contas do sistema da Meta/WhatsApp. Lago Norte,
+// 07/12/2026: ela respondeu "Oi!" ao número do Facebook (código de confirmação) e o
+// WhatsApp desfez o vínculo dela segundos depois — duas vezes no mesmo dia.
+function funcaoSistema() {
+  const ts = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia.ts'), 'utf8');
+  const ini = ts.indexOf('const NUMEROS_DO_SISTEMA');
+  const fim = ts.indexOf('// Mensagens da conversa que a IA ainda não viu', ini);
+  assert.ok(ini > 0 && fim > ini, 'sofia.ts tem pareceMensagemDoSistema');
+  const js = ts.slice(ini, fim).replace(/export /g, '').replace(/\(telefone: string, texto: string\): boolean/, '(telefone, texto)');
+  return { ts, f: new Function(js + '; return pareceMensagemDoSistema;')() };
+}
+
+test('SOF-16 mensagem do sistema da Meta/WhatsApp: a SoFIA não responde (e lead normal continua sendo respondida)', () => {
+  const { ts, f } = funcaoSistema();
+  assert.strictEqual(f('447710173736', 'qualquer coisa'), true, 'número do Facebook');
+  assert.strictEqual(f('5561999990000', '98480 é seu código de confirmação do Facebook'), true);
+  assert.strictEqual(f('5561999990000', '123456 is your Facebook confirmation code'), true);
+  assert.strictEqual(f('5561999990000', '*Ative as listas automáticas* Agora que você publicou um anúncio, deixe as listas'), true);
+  for (const lead of ['Olá! Vim pelo seu anúncio e gostaria de mais informações!', 'Qual o valor?', 'Meu código postal é 72000', 'Quero agendar às 18:20']) {
+    assert.strictEqual(f('5561999990000', lead), false, lead);
+  }
+  assert.match(ts, /if \(pareceMensagemDoSistema\(telefone, mensagem\)\) \{/, 'responderComMemoria não responde');
+  const li = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia-listener.ts'), 'utf8');
+  assert.match(li, /if \(doSistema\) \{ log\([^)]*\); return; \}/, 'o listener nem agenda a resposta (sem "digitando")');
+});

@@ -26,7 +26,7 @@ import QRCode from "qrcode";
 import qrcodeTerminal from "qrcode-terminal";
 import qrTela from "../Experimental/src/wa-qr-tela.js";
 import aquecimento from "../Experimental/src/sofia-aquecimento.js"; // SOF-12: número em aquecimento + calma depois de conectar // SOF-08: QR pela tela nova de entrada do WhatsApp Web
-import { responderComMemoria, assumirConversa, registrarNaMemoria, drenarMidias, gerarVariacoes, gerarTextoCampanha, deveResponder, janelaSessaoMs, resumirEClassificar, fichaDaLead, simularResposta, pareceMensagemAutomatica, gerarFollowup, classificarIntencaoTags, agendarManual, temTagSemInteresse, definirAvisoContaIA } from "./sofia";
+import { responderComMemoria, assumirConversa, registrarNaMemoria, drenarMidias, gerarVariacoes, gerarTextoCampanha, deveResponder, janelaSessaoMs, resumirEClassificar, fichaDaLead, simularResposta, pareceMensagemAutomatica, pareceMensagemDoSistema, gerarFollowup, classificarIntencaoTags, agendarManual, temTagSemInteresse, definirAvisoContaIA } from "./sofia";
 
 // Pasta dos arquivos da Sofia. Por padrão, a pasta de trabalho (comportamento
 // atual). Se SOFIA_DIR estiver definida, usa ela — permite guardar prompt/estado
@@ -3049,8 +3049,13 @@ async function processarTextoDaAluna(msg: any, texto: string, textoInbox?: strin
   // Mensagem automática de outro negócio (ex.: "agradecemos o seu contato… retornaremos"):
   // aparece no painel com o aviso, mas NÃO aplica tags nem conta no funil (a SoFIA
   // também não responde — veja responderComMemoria).
-  const automatica = pareceMensagemAutomatica(texto);
+  // Conta do SISTEMA da Meta/WhatsApp (código do Facebook, dicas do WhatsApp Business):
+  // responder a ela derrubou o vínculo da SoFIA no Lago Norte (07/12/2026). Fica no
+  // painel, sem tags, sem "digitando" e sem resposta (SOF-16).
+  const doSistema = pareceMensagemDoSistema(telefone || chave, texto) || pareceMensagemDoSistema(chave, texto);
+  const automatica = doSistema || pareceMensagemAutomatica(texto);
   registrarInbox(chave, msg.from, nomeAluna, "aluna", textoInbox || texto, undefined, undefined, automatica ? "automatica" : undefined, citacao); // painel ao vivo
+  if (doSistema) { log(`🛡️ ${chave}: mensagem do sistema da Meta/WhatsApp — sem tags e sem resposta.`); return; }
   if (automatica) log(`🤖 ${chave}: resposta automática de outro WhatsApp — sem tags e sem resposta.`);
   else { try { checarGatilhosAluna(chave, nomeAluna, texto); } catch (e: any) { log("gatilhos: " + (e?.message || e)); } }
   agendarResposta(chave, msg.from, telefone, texto); // debounce + resposta

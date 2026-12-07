@@ -966,6 +966,23 @@ export function pareceMensagemAutomatica(texto: string): boolean {
   return fortes.some((f) => t.includes(f));
 }
 
+// MENSAGEM DO SISTEMA da Meta/WhatsApp (código de confirmação do Facebook, dicas do
+// WhatsApp Business sobre anúncios). Lago Norte, 07/12/2026: a SoFIA respondeu "Oi! Tudo
+// bem?" ao número do Facebook (+44 7710 173736) às 09:57 e às 16:07 e, nas duas vezes,
+// o WhatsApp desfez o vínculo dela segundos depois. Não se responde a essas contas.
+const NUMEROS_DO_SISTEMA = ["447710173736"]; // Facebook/Meta (códigos de confirmação)
+export function pareceMensagemDoSistema(telefone: string, texto: string): boolean {
+  const dig = String(telefone || "").replace(/\D/g, "");
+  if (dig && NUMEROS_DO_SISTEMA.some((n) => dig.endsWith(n))) return true;
+  const t = String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  if (/\b\d{4,8}\b[^.]{0,30}\be seu codigo\b/.test(t)) return true;                       // "98480 é seu código de confirmação do Facebook"
+  if (/\bseu codigo (de )?(confirmacao|verificacao|seguranca|acesso)\b/.test(t) && /\b\d{4,8}\b/.test(t)) return true;
+  if (/\bis your (facebook |instagram |whatsapp |meta )?(confirmation |verification |security |login )?code\b/.test(t)) return true;
+  if (/nao compartilhe (este|esse) codigo/.test(t)) return true;
+  if (/agora que voce publicou um anuncio|ative as listas automaticas/.test(t)) return true; // dicas do WhatsApp Business
+  return false;
+}
+
 // Mensagens da conversa que a IA ainda não viu (campanha, follow-up, recepção, o
 // que ela escreveu enquanto a SoFIA estava calada). Devolve o bloco de contexto
 // para ir junto da mensagem atual e marca tudo como visto.
@@ -1017,6 +1034,12 @@ export async function responderComMemoria(telefone: string, mensagem: string, te
   // Fora desse horário, segue o fluxo normal. (recepcaoAtendendo loga o motivo.)
   if (recepcaoAtendendo(telefone)) {
     registrarNaMemoria(telefone, "aluna", mensagem);
+    return "";
+  }
+  // Conta do SISTEMA (Meta/WhatsApp): responder derrubou o vínculo da SoFIA (SOF-16).
+  if (pareceMensagemDoSistema(telefone, mensagem)) {
+    registrarNaMemoria(telefone, "aluna", mensagem, "automatica");
+    console.log(`🛡️ ${telefone}: mensagem do sistema da Meta/WhatsApp (código ou aviso) — SoFIA não responde.`);
     return "";
   }
   // MENSAGEM AUTOMÁTICA de OUTRO negócio (saudação/ausência do WhatsApp Business):
