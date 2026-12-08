@@ -83,6 +83,12 @@ responde 401, como esperado. As 12 rotas:
   todas de planos "GRUPO 1".
 - `/trials`, `/sales`, `/cancellations` e `/daily-summary` **vazios** nos últimos 30 dias: o
   dia a dia do Park Sul ainda não passa pelo Fitily. Sem exemplos reais desses formatos ainda.
+- **A migração dos dados do Park Sul para o Fitily ainda está em andamento** e termina no
+  próximo sábado (dono, 08/12/2026): os números baixos acima vêm disso. Conferir de novo depois.
+- **Origem da lead no Fitily** (`leadSourceId`, obrigatório no cadastro) serve só aos relatórios
+  do Fitily; a origem que o painel usa (funil, indicadores) continua no nosso sistema. O dono
+  escolhe no painel qual origem do Fitily vale para SoFIA, formulário e Express, e pode trocar
+  depois (decisão do dono, 08/12/2026).
 
 O que a especificação mostra além do PDF:
 - O `/schedule` **não** traz o id da professora nem quantas experimentais há na aula (como o
