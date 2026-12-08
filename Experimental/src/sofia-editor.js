@@ -501,7 +501,7 @@ function enfileirarResposta(chave, jid, texto, fotoArquivo, porNome) {
 
 // Agendamento MANUAL (atendente pelo painel): enfileira o pedido; o listener agenda
 // no EVO (mesma rota da SoFIA) e grava o resultado por id. Devolve o id p/ consulta.
-function enfileirarAgendamento({ chave, telefone, nome, email, when, por, origem, acaoDuplicado, tipo } = {}) {
+function enfileirarAgendamento({ chave, telefone, nome, email, when, por, origem, acaoDuplicado, tipo, nascimento } = {}) {
   const id = String(Date.now()) + Math.random().toString(16).slice(2, 8);
   const linha = JSON.stringify({
     id,
@@ -514,6 +514,8 @@ function enfileirarAgendamento({ chave, telefone, nome, email, when, por, origem
     // decisão do usuário quando há cadastro de outra pessoa com o mesmo contato
     // (mãe x filha): "" (checar), "sobrescrever" ou "novo".
     acaoDuplicado: String(acaoDuplicado || '').trim(),
+    // data de nascimento AAAA-MM-DD (opcional; o Fitily exige para lead nova — FIT-06)
+    nascimento: /^\d{4}-\d{2}-\d{2}$/.test(String(nascimento || '')) ? String(nascimento) : '',
     // "circuito" = experimental do Circuito Slim (turmas de circuito + serviço próprio); vazio = SlimFit.
     tipo: tipo === 'circuito' ? 'circuito' : '', em: Date.now(),
   }) + '\n';

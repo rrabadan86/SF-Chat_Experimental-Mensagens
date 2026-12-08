@@ -461,15 +461,23 @@ Viram, no sistema novo, uma chave por loja (algo como `FITILY_KEY`) e o interrup
 1. **Data de nascimento obrigatória para agendar** (Fitily, regra do PAR-Q). Hoje a SoFIA e o
    Express pedem só nome, celular e e-mail. Na loja piloto, a SoFIA vai precisar **perguntar o
    nascimento**, e o prompt e a tela do Express mudam.
+   **Construído na etapa 2B (falta o OK do dono)**: a SoFIA pergunta o nascimento só quando o
+   Fitily pedir (lead nova); o Express ganhou o campo "Nascimento" (opcional no EVO).
 2. **Duas pessoas com o mesmo telefone** (mãe e filha): hoje dá para forçar um cadastro novo.
    No Fitily não. Combinado: se o telefone já é de outra pessoa (outro nome), a SoFIA pede o
    telefone da própria pessoa ou passa para a recepção; o Express mostra o aviso (C21).
+   **Construído na 2B (FIT-06)**: nome diferente não marca; a SoFIA pede para falar com a
+   recepção; o Express pergunta "mesma pessoa?" e, se for outra, explica que precisa do
+   telefone dela. Conferido no Fitily de testes: sem essa trava, o Fitily trocava a aula da
+   outra pessoa sem avisar.
 3. **Uma experimental por pessoa** no formulário (AGE-01) hoje confere e-mail, telefone e CPF.
    O Fitily só busca por telefone (C19) e **não** recusa quem já fez experimental antes.
    **Decidido: o formulário continua pedindo o CPF, só para a nossa conferência**: o CPF não
    vai para o Fitily; o nosso sistema compara com quem já agendou pelo formulário antes (pega
    quem tenta de novo pelo formulário, não quem agendou pela recepção). Ajustar a AGE-01 quando
    o agendamento pelo Fitily for construído (decisão do dono, 08/12/2026).
+   **Construído na 2B (FIT-06)**: confere o nosso log de agendamentos (formulário, SoFIA e
+   Express: CPF, e-mail, telefone) e, pelo telefone, se o Fitily já tem a lead em experimental.
 4. **Grade de 14 dias**: **decidido** — 14 dias passa a ser o padrão da franquia (decisão do
    dono, 03/12/2026). Hoje a AGE-08 deixa cada loja escolher de 1 a 30: ajustar a regra quando
    a camada "fonte de gestão" for construída.
@@ -478,7 +486,8 @@ Viram, no sistema novo, uma chave por loja (algo como `FITILY_KEY`) e o interrup
 6. **FREE**: o job de desmarcar (AGE-04) deixa de existir nas lojas no Fitily, porque a regra
    de 24 h fica no próprio Fitily.
 7. **Cancelar experimental pela SoFIA** (C24): até o Fitily definir, a SoFIA passa para a
-   recepção.
+   recepção. **Construído na 2B**: a SoFIA avisa o WhatsApp da recepção. Remarcar funciona
+   (o Fitily troca a aula antiga pela nova).
 8. **Interruptor por área ou só por loja** (fim da seção 2).
 9. **Cobrança sem link** até a fase 2: na loja no Fitily, o robô já sabe quem deve. Três
    caminhos: (a) cobrança desligada até a fase 2; (b) mandar a mensagem **sem link**, pedindo
@@ -518,6 +527,25 @@ Registrados em `docs/rastreabilidade.md` → Achados:
 - **R21** Código parado: `ChatBot/rota_book_sofia.py` (versão antiga de `/api/book-sofia`), `escala-professoras.js` e `listar-contratos-vencendo.js` não são usados. `FORM_SLOTS_BUDGET` e `FORM_EXP_TTL` são lidos do `.env`, mas o valor de lá é ignorado. A fila do Express marca `canal:'express'` também nos agendamentos feitos pela tela Conversas (`origem='painel'`).
 
 ---
+
+## Etapa 2B — agendamento pelo Fitily (construído em 08/12/2026, desligado até a virada)
+
+Arquivo novo `Experimental/src/agendamento_evo/evo_agendamento/fitily.py` (regra FIT-06). O
+formulário, a SoFIA e o Express continuam chamando as mesmas rotas; quando a loja virar
+(`VIRADA_LIBERADA` + `data/fonte-gestao.json` em `fitily`), a grade e a marcação vêm do Fitily.
+
+Conferido no Fitily de testes (`fitily-api-dev.fly.dev`, unidade "Centro"):
+- grade SlimFit e Circuito, com vagas e o limite de experimentais por turma (pelo `/trials`);
+- lead nova marcada com e-mail, nascimento e a origem do canal;
+- sem nascimento → o Fitily recusa ("Informe e-mail e data de nascimento para agendar");
+- remarcar a mesma pessoa → o Fitily troca a aula antiga pela nova;
+- mesmo telefone com outro nome → o nosso sistema **não** marca (o Fitily trocaria a aula dela);
+- ex-aluna → não marca (o Fitily recusa ex-aluna em experimental; a recepção marca);
+- horário sem turma → devolve os horários com vaga.
+
+Para a virada: a chave de produção da loja precisa ter **permissão de gravação** (o Fitily
+recusa POST com chave só de leitura) e as **origens** de SoFIA, formulário e Express escolhidas
+no painel.
 
 ## 10. Próximo passo sugerido
 

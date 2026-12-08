@@ -2353,8 +2353,9 @@ const server = http.createServer(protegido((req, res) => {
       if (!chave) return res.end(JSON.stringify({ ok: false, erro: 'sem conversa' }));
       if (!nome || !when) return res.end(JSON.stringify({ ok: false, erro: 'preencha nome e data/horário' }));
       if (!email || email.indexOf('@') < 1) return res.end(JSON.stringify({ ok: false, erro: 'e-mail é obrigatório (o EVO exige para cadastrar)' })); // o EVO passou a exigir e-mail no cadastro do prospect
+      const nascimento = /^\d{4}-\d{2}-\d{2}$/.test(String(d.nascimento || '').trim()) ? String(d.nascimento).trim() : ''; // o Fitily exige (FIT-06)
       try {
-        const id = sofia.enfileirarAgendamento({ chave, telefone: chave, nome, email, when, por: quem, origem, acaoDuplicado, tipo: origem && d.tipo === 'circuito' ? 'circuito' : '' });
+        const id = sofia.enfileirarAgendamento({ chave, telefone: chave, nome, email, when, por: quem, origem, acaoDuplicado, tipo: origem && d.tipo === 'circuito' ? 'circuito' : '', nascimento });
         try { auditoria.registrar(quem, 'conversa.agendar', chave, when); } catch (_) {}
         res.end(JSON.stringify({ ok: true, id }));
       } catch (e) { res.end(JSON.stringify({ ok: false, erro: e.message })); }

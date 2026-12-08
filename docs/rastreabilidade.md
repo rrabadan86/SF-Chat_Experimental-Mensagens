@@ -25,17 +25,17 @@ o teste que a garante e a cobertura.
 | Painel | 12 | 5 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
 | SoFIA | 17 | 1 | 13 | 3 | 0 |
-| EVO e aula experimental | 18 | 10 | 1 | 7 | 0 |
+| EVO e aula experimental | 19 | 10 | 2 | 7 | 0 |
 | Indicadores e tags | 12 | 11 | 0 | 1 | 0 |
 | Dados e segredos | 8 | 5 | 1 | 0 | 2 |
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 11 | 2 | 5 | 1 | 3 |
 | Testes | 10 | 5 | 0 | 0 | 5 |
-| **Total** | 131 | 60 | 32 | 25 | 14 |
+| **Total** | 132 | 60 | 33 | 25 | 14 |
 
-Regras de código (sem as de processo): **92 de 117** com teste (60 inteiras, 32 em parte); **25** sem teste.
+Regras de código (sem as de processo): **93 de 118** com teste (60 inteiras, 33 em parte); **25** sem teste.
 
-Testes: 215 no total, 175 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 222 no total, 182 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -144,10 +144,11 @@ Testes: 215 no total, 175 ligados a uma regra. Os outros 40 conferem funções q
 | AGE-07 | Atividade e serviço da experimental (SlimFit e Circuito) editados no painel; valem antes do `.env` | `painel-whatsapp.js`, `painel-mensagens.js`, `agendamento_evo/evo_agendamento/config.py` | `servicos-evo.test.js` › AGE-07 atividade e serviço<br>`test_offline.py` › test_slimfit_evo_painel_vale_antes_do_env<br>`test_offline.py` › test_push_slots_nao_envia_grade_vazia | ✅ |
 | AGE-08 | Grade da experimental: 14 dias à frente por padrão, editável por loja (1 a 30) | `agendamento_evo/evo_agendamento/config.py`, `agendamento_evo/formulario_web/app.py`, `agendamento_evo/push_slots.py`, `painel-whatsapp.js` | `servicos-evo.test.js` › AGE-08 dias à frente<br>`test_offline.py` › test_grade_dias_painel_env_padrao | ✅ |
 | FIT-01 | Fitily: ligação só de leitura (GET); chave salva pelo admin, nunca mostrada | `fitily-api.js`, `painel-fitily.js`, `painel-mensagens.js` | `fitily.test.js` › FIT-01 a ligação<br>`fitily.test.js` › FIT-01 sem chave | ✅ |
-| FIT-02 | Unidade continua no EVO até a virada ser liberada | `fonte-gestao.js` | `fitily.test.js` › FIT-02 a unidade | ✅ |
+| FIT-02 | Unidade continua no EVO até a virada ser liberada | `fonte-gestao.js`, `agendamento_evo/evo_agendamento/fitily.py` | `fitily.test.js` › FIT-02 a unidade<br>`test_offline.py` › test_fit02_virada_python_igual_ao_painel | ✅ |
 | FIT-03 | Fitily: até 4 pedidos/s, nova tentativa no 429/5xx, blocos de 62 dias, todas as páginas | `fitily-api.js` | `fitily.test.js` › FIT-03 limite | ✅ |
 | FIT-04 | Comparação EVO × Fitily só lê; ativas pelo critério do EVO, casadas pelo número do EVO | `fitily-comparar.js`, `scheduler.js`, `painel-fitily.js` | `fitily.test.js` › FIT-04 comparação:<br>`fitily.test.js` › FIT-04 comparação nunca | ✅ |
 | FIT-05 | Origem das leads no Fitily: uma por canal, só da lista do Fitily | `fonte-gestao.js`, `painel-fitily.js` | `fitily.test.js` › FIT-05 origem | ✅ |
+| FIT-06 | Experimental pelo Fitily: mesma grade/retorno; só POST /trial-bookings; telefone de outra pessoa, aluna ou ex-aluna não marca; nascimento; AGE-01 pelo nosso log | `agendamento_evo/evo_agendamento/fitily.py`, `agendamento_evo/evo_agendamento/orchestrator.py`, `agendamento_evo/formulario_web/app.py`, `ChatBot/sofia.ts`, `painel-whatsapp.js` | `test_offline.py` › test_fit06_grade_do_fitily_no_formato_do_evo<br>`test_offline.py` › test_fit06_marcar_lead_nova_com_origem_do_canal<br>`test_offline.py` › test_fit06_telefone_de_outra_pessoa_aluna_e_ex_aluna_nao_marca<br>`test_offline.py` › test_fit06_respostas_do_fitily<br>`test_offline.py` › test_fit06_age01_no_fitily_pelo_nosso_log<br>`test_offline.py` › test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada | parcial: rotas do Flask sem teste (o CI não tem Flask); conferido no Fitily de testes |
 
 ## Indicadores e tags (`indicadores.md`)
 
