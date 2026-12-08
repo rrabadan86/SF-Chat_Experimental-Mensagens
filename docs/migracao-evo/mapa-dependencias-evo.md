@@ -25,7 +25,7 @@ atualize aqui.
 | O que cobre (fase 1) | Alunas com contratos e trancamentos, aulas experimentais, vendas, cancelamentos, resumo do dia, link de assinatura, leads, grade com vagas, agendamento de experimental e **mensalidades (pagas, em aberto e vencidas)** |
 | O que fica para a fase 2 | **Link** de pagamento (boleto, Pix, cartão, com Stone/Pagar.me), bloqueio do app, webhooks, cancelar experimental sem remarcar |
 | Ambiente de teste | Em preparação pelo desenvolvedor: vai mandar credenciais de uma unidade com dados fictícios. A especificação lista um servidor `dev` em `https://fitily-api-dev.fly.dev` (❓ é ele o ambiente de teste?) |
-| Quando começa | O **Park Sul** já roda o EVO e o Fitily juntos; o EVO dele será **desligado em ~20 dias** (por volta de 28/12/2026, informado pelo dono em 08/12/2026). Até lá: modo comparação (lê os dois e mostra as diferenças) e virada para o Fitily. Depois disso não há volta para o EVO nessa loja |
+| Quando começa | **Todas as lojas perdem o EVO em ~40 dias** (por volta de 17/01/2027). O **Park Sul** já começou a migração: roda o EVO e o Fitily juntos e o EVO dele será **desligado em ~20 dias** (por volta de 28/12/2026). Informado pelo dono em 08/12/2026. A chave da API do Park Sul já foi criada. Até lá: modo comparação (lê os dois e mostra as diferenças) e virada para o Fitily. Depois disso não há volta para o EVO nessa loja |
 | Loja piloto | **Park Sul** (decisão do dono, 08/12/2026) |
 
 Pontos da API do Fitily que importam para o desenho:
@@ -442,7 +442,11 @@ Viram, no sistema novo, uma chave por loja (algo como `FITILY_KEY`) e o interrup
    No Fitily não. Combinado: se o telefone já é de outra pessoa (outro nome), a SoFIA pede o
    telefone da própria pessoa ou passa para a recepção; o Express mostra o aviso (C21).
 3. **Uma experimental por pessoa** no formulário (AGE-01) hoje confere e-mail, telefone e CPF.
-   O Fitily só busca por telefone (C19).
+   O Fitily só busca por telefone (C19) e **não** recusa quem já fez experimental antes.
+   **Decidido: o formulário continua pedindo o CPF, só para a nossa conferência**: o CPF não
+   vai para o Fitily; o nosso sistema compara com quem já agendou pelo formulário antes (pega
+   quem tenta de novo pelo formulário, não quem agendou pela recepção). Ajustar a AGE-01 quando
+   o agendamento pelo Fitily for construído (decisão do dono, 08/12/2026).
 4. **Grade de 14 dias**: **decidido** — 14 dias passa a ser o padrão da franquia (decisão do
    dono, 03/12/2026). Hoje a AGE-08 deixa cada loja escolher de 1 a 30: ajustar a regra quando
    a camada "fonte de gestão" for construída.
