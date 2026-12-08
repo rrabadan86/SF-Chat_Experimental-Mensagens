@@ -67,6 +67,23 @@ responde 401, como esperado. As 12 rotas:
 | `POST /trial-bookings` | agendar (ou remarcar) a experimental | envia `sessionId` + `leadId` **ou** `lead{...}`, e `notes` (opcional); volta `leadReused`, `replacedPrevious`, `booking` (com `instructorId` e `instructorName`) |
 | `POST /contracts/{contractId}/acceptance-link` | link novo de assinatura (72 h; cancela o anterior) | volta `url`, `expiresAt` |
 
+**Conferido com a chave real do Park Sul (08/12/2026, só leitura, só estrutura e contagens):**
+- Todas as rotas de leitura respondem (200) e com os campos da especificação. A chave fica
+  guardada no ambiente do Claude (formulário seguro), nunca no chat nem no Git.
+- **Circuito = `classTypeCode` `CIRCUITO`** ("Circuito Slim", 25 vagas); aula comum = `SLIMFIT`
+  (8 vagas). 32 aulas em 7 dias.
+- Origens de lead: Migração EVO, Google, Instagram, Indicação, Passou na frente. **Não há**
+  origem para SoFIA, formulário ou Express (pedir ao desenvolvedor ou escolher entre essas).
+- `/students`: 225 pessoas (21 `ativa`, 204 `ex_aluna`), todas com telefone e nascimento,
+  todas vindas do EVO (`evoKind=member`). ❓ **21 ativas parece pouco**: conferir com o EVO do
+  Park Sul (o modo comparação mostra a diferença).
+- Contratos: assinatura `not_required` (616) ou `not_requested` (17); nenhum `pending`, nenhum
+  `renewalOf` preenchido ainda. `lastAttendanceDate` vazio em parte das alunas.
+- `/charges`: 26 mensalidades nos últimos 30 dias e próximos 10 (20 vencidas, 6 a vencer),
+  todas de planos "GRUPO 1". A resposta tem um campo `today` que não está na especificação.
+- `/trials`, `/sales`, `/cancellations` e `/daily-summary` **vazios** nos últimos 30 dias: o
+  dia a dia do Park Sul ainda não passa pelo Fitily. Sem exemplos reais desses formatos ainda.
+
 O que a especificação mostra além do PDF:
 - O `/schedule` **não** traz o id da professora nem quantas experimentais há na aula (como o
   desenvolvedor disse em 04/12). Mas a resposta do agendamento traz `instructorId`: o id existe
