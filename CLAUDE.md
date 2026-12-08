@@ -40,7 +40,7 @@ data)" marca regra que é escolha do negócio — **não mude sem perguntar**.
 | `.claude/rules/painel.md` — rotas, perfis, telas | PAI |
 | `.claude/rules/visual.md` — padrão visual e peças de tela | VIS |
 | `.claude/rules/sofia.md` — SoFIA | SOF |
-| `.claude/rules/evo.md` — EVO e aula experimental | EVO, AGE |
+| `.claude/rules/evo.md` — EVO, aula experimental e migração para o Fitily | EVO, AGE, FIT |
 | `.claude/rules/indicadores.md` — números, metas, tags | IND, TAG |
 | `.claude/rules/dados-e-segredos.md` — `data/`, `.env`, trava | DAD |
 | `.claude/rules/demo.md` — demonstração | DEM |

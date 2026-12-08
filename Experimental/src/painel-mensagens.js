@@ -3040,6 +3040,57 @@ const server = http.createServer(protegido((req, res) => {
     });
   }
 
+  // ── Sistema de gestão: migração EVO → Fitily (etapa 1, só leitura) — só admin ──
+  // Tela, chave da API (grava FITILY_API_KEY no Experimental/.env; nunca devolve a
+  // chave), teste de conexão, comparação EVO × Fitily e origem das leads (FIT-01..04).
+  if (url === '/wa/fitily' || url.startsWith('/wa/fitily/')) {
+    if (!sess.admin) return negarAcesso(res, sess);
+    const fapi = require('./fitily-api'), fonteG = require('./fonte-gestao');
+    const json = (o) => { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+    // Lê a lista de origens e a grade da semana: confere a chave e guarda as origens para a tela.
+    const testar = async () => {
+      const hoje = hojeSP(), ate = new Date(new Date(hoje + 'T12:00:00Z').getTime() + 6 * 864e5).toISOString().slice(0, 10);
+      const origens = await fapi.origens();
+      fonteG.guardarListaOrigens(origens);
+      const aulas = await fapi.aulas(hoje, ate);
+      return `conectou no Fitily: ${origens.length} origens de lead e ${aulas.length} aulas nos próximos 7 dias.`;
+    };
+    if (req.method === 'GET' && url === '/wa/fitily') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(require('./painel-fitily').pagina());
+    }
+    if (req.method === 'POST' && url === '/wa/fitily/chave') {
+      return lerCorpo(req, 1e4, corpo => {
+        let bruto = ''; try { bruto = String((JSON.parse(corpo || '{}') || {}).chave || '').trim().replace(/^["']|["']$/g, ''); } catch (_) {}
+        if (!fapi.pareceChave(bruto)) return json({ ok: false, campo: 'fiChave', erro: 'Isso não parece a chave do Fitily. Ela começa com "ffk_" e não tem espaços. Copie de novo em Ferramentas → Integrações.' });
+        if (!gravarEnvVar('FITILY_API_KEY', bruto, EXPERIMENTAL_ENV_FILE)) return json({ ok: false, campo: 'fiChave', erro: gravarEnvVar.ultimoErro || 'Não consegui salvar a chave.' });
+        process.env.FITILY_API_KEY = bruto;
+        try { auditoria.registrar(sess.usuario, 'fitily.chave', 'FITILY_API_KEY', 'chave do Fitily salva pelo painel'); } catch (_) {}
+        testar().then(resumo => json({ ok: true, resumo }))
+          .catch(e => json({ ok: false, campo: 'fiChave', erro: 'A chave foi salva, mas o teste falhou: ' + ((e && e.message) || e) }));
+      });
+    }
+    if (req.method === 'POST' && url === '/wa/fitily/testar') {
+      try { req.resume(); } catch (_) {}
+      return testar().then(resumo => json({ ok: true, resumo })).catch(e => json({ ok: false, erro: (e && e.message) || String(e) }));
+    }
+    if (req.method === 'POST' && url === '/wa/fitily/comparar') {
+      try { req.resume(); } catch (_) {}
+      return require('./fitily-comparar').rodar().then(r => {
+        try { auditoria.registrar(sess.usuario, 'fitily.comparar', 'Comparação EVO × Fitily', r.ok ? 'ok' : String(r.erro || '')); } catch (_) {}
+        json(r.ok ? { ok: true } : { ok: false, erro: r.erro || 'A comparação não deu certo.' });
+      }).catch(e => json({ ok: false, erro: (e && e.message) || String(e) }));
+    }
+    if (req.method === 'POST' && url === '/wa/fitily/origens') {
+      return lerCorpo(req, 1e4, corpo => {
+        let o = {}; try { o = JSON.parse(corpo || '{}') || {}; } catch (_) {}
+        const r = fonteG.salvarOrigens(o);
+        if (r.ok) { try { auditoria.registrar(sess.usuario, 'fitily.origens', 'Origem das leads no Fitily', JSON.stringify(r.origens)); } catch (_) {} }
+        return json(r);
+      });
+    }
+  }
+
   // Handshake por arquivo com o robô: o robô grava "evo-2fa-pedido.json" quando
   // precisa de um código (ex.: o EVO mandou por e-mail) e lê "evo-2fa-codigo.json"
   // que o painel grava aqui. Mesmos nomes usados em src/evo-totp.js.

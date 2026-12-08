@@ -7,6 +7,9 @@ paths:
   - "Experimental/src/experimentais-hist.js"
   - "Experimental/src/historico-experimentais.js"
   - "ChatBot/rota_book_sofia.py"
+  - "Experimental/src/fitily-*.js"
+  - "Experimental/src/fonte-gestao.js"
+  - "Experimental/src/painel-fitily.js"
 ---
 
 # EVO e agendamento da aula experimental
@@ -35,3 +38,12 @@ Flask de `agendamento_evo/formulario_web/app.py`.
 - **AGE-06** Rotas internas exigem token (`FORM_OUTBOX_TOKEN`, `FORM_SLOTS_TOKEN`, `SOFIA_TOKEN`). Públicas: as páginas, `/api/slots`, `/api/book` e, por ora, `/api/diag-evo` (achado R4 em `docs/rastreabilidade.md`).
 
 Teste antes de commit: `cd Experimental/src/agendamento_evo && python3 -m tests.test_offline` (EVO simulado, sem rede).
+
+## Migração para o Fitily (sistema de gestão da franquia)
+Mapa do que depende do EVO e rota correspondente no Fitily: `docs/migracao-evo/mapa-dependencias-evo.md`.
+Especificação da API: `docs/migracao-evo/fitily-openapi.json`.
+- **FIT-01** A ligação com o Fitily (`fitily-api.js`) **só lê** (GET) nesta etapa. A chave (`FITILY_API_KEY`) é salva pelo admin em WhatsApp → Configuração → 🔄 Sistema de gestão, grava no `Experimental/.env`, é relida a cada uso e a tela nunca a mostra (só "configurada").
+- **FIT-02** Toda unidade usa o **EVO** até a virada ser liberada (`fonte-gestao.sistema()`); o Fitily só é comparado. Virada loja por loja, começando pelo Park Sul. (decisão do dono, 08/12/2026)
+- **FIT-03** No máximo 4 pedidos por segundo ao Fitily (a API aceita 5), um de cada vez; limite (429), erro de rede ou 5xx tentam de novo até 3 vezes; períodos em blocos de até **62 dias**; alunas lidas página por página até o fim.
+- **FIT-04** Comparação EVO × Fitily (06:20 e botão "Comparar agora"): só lê e grava `data/fitily-comparacao.json`; **nunca envia mensagem** nem grava no Fitily ou no EVO. Ativas pelo mesmo critério da foto do EVO (ativa ou trancada, com contrato valendo hoje; Circuito e VIP fora), casadas pelo número do cadastro do EVO (`evoId`). Se der erro, a tela mostra o erro e a comparação anterior.
+- **FIT-05** Origem das leads no Fitily: o admin escolhe uma por canal (SoFIA, formulário, Cadastro Express), só entre as da lista lida do Fitily. Serve só aos relatórios do Fitily; o funil do painel continua com as nossas origens. (decisão do dono, 08/12/2026)

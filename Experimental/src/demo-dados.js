@@ -530,4 +530,17 @@ for (const [off, g] of Object.entries(gradeSemanas)) gravar(path.join(DATA, Numb
 gravar(path.join(DATA, 'metas.json'), { meses: { [hoje.slice(0, 7)]: { ativas: 140, entradas: 26, agendamentos: 45, recebido: 80000, ocupacao: 70 } }, investimento: { [hoje.slice(0, 7)]: 1800 } });
 gravar(path.join(DATA, 'jobs-disparos.json'), { desde: new Date(AGORA - 30 * 86400e3).toISOString(), boot: new Date(AGORA - 3 * 86400e3).toISOString(), registrados, disparos, falhas: {} });
 
+// Migração EVO → Fitily (WhatsApp → Configuração → Sistema de gestão): comparação fictícia.
+gravar(path.join(DATA, 'fonte-gestao.json'), { sistema: 'evo', origens: { sofia: 'o2', formulario: 'o2', express: 'o4' },
+  origensLista: [{ id: 'o1', label: 'Migração EVO' }, { id: 'o2', label: 'Instagram' }, { id: 'o3', label: 'Google' }, { id: 'o4', label: 'Passou na frente' }, { id: 'o5', label: 'Indicação' }], origensEm: AGORA - 3600e3 });
+gravar(path.join(DATA, 'fitily-comparacao.json'), { ok: true, em: AGORA - 2 * 3600e3, duracaoMs: 3400, hoje,
+  alunas: { evo: { total: idsAtivos.length, dia: hoje }, fitily: { total: idsAtivos.length - 2, pessoas: idsAtivos.length + 180, porStatus: { ativa: idsAtivos.length - 6, trancada: 4, ex_aluna: 182 } }, emAmbos: idsAtivos.length - 3,
+    soEvo: [{ id: '90101', nome: 'Patrícia Moreira Lima', fitily: 'ex-aluna' }, { id: '90102', nome: 'Renata Alves Costa', fitily: 'ativa, sem contrato SlimFit valendo hoje' }, { id: '90103', nome: 'Juliana Prado', fitily: 'não está no Fitily' }],
+    soFitily: [{ id: '', nome: 'Camila Duarte Rocha', plano: 'SLIMFIT 2X FIXA C.C. - GRUPO 1', evo: 'cadastrada só no Fitily' }] },
+  experimentais: { de: dia(-14), ate: dia(-1), evo: 18, fitily: 16, emAmbos: 15,
+    soEvo: [{ dia: dia(-3), hora: '07:00', nome: 'Larissa Gomes', situacao: 'veio' }, { dia: dia(-2), hora: '18:00', nome: 'Bianca Teles', situacao: 'faltou' }, { dia: dia(-1), hora: '09:30', nome: 'Aline Fontes', situacao: 'veio' }],
+    soFitily: [{ dia: dia(-5), hora: '19:00', nome: 'Marina Lopes', situacao: 'veio' }],
+    situacaoDiferente: [{ dia: dia(-4), hora: '08:00', nome: 'Daniela Souza', evo: 'veio', fitily: 'agendada' }] },
+  cobrancas: { de: dia(-60), ate: dia(10), vencidas: 12, vencidasCents: 1135200, aVencer: 9, aVencerCents: 847800, pagas: 0, pagasCents: 0 },
+  aulas: { de: hoje, ate: dia(6), total: 32, circuito: 1 } });
 console.log(`demo-dados: ${Object.keys(conversas).length} conversas · ${Object.keys(contatos).length} contatos · ${Object.keys(aulas).length} experimentais · ${idsAtivos.length} alunas ativas · ${atividade.length} envios no log · ${indicadores.length} eventos do formulário.`);

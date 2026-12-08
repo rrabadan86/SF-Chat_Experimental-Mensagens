@@ -1590,6 +1590,17 @@ async function main() {
   log('📅 Job CONFIRMAÇÃO EXPERIMENTAL agendado: a cada 15 min');
   console.log('   → Lê confirmacoes_outbox.jsonl e envia pelo WhatsApp do Studio (8550-8065)');
 
+  // ─── Migração EVO → Fitily: comparação diária (06:20, depois da foto das ativas) ─
+  // SÓ LÊ o Fitily (FIT-01/FIT-04): não envia mensagem nem mexe no WhatsApp, então
+  // roda fora do runJob. Sem a chave do Fitily no .env, não faz nada.
+  cron.schedule('20 6 * * *', async () => {
+    try {
+      if (!require('./fitily-api').chave()) return;
+      const r = await require('./fitily-comparar').rodar();
+      log(r.ok ? `🔄 Fitily × EVO: ativas ${r.alunas.evo.total} × ${r.alunas.fitily.total} (nas duas: ${r.alunas.emAmbos}); experimentais ${r.experimentais.evo} × ${r.experimentais.fitily}` : `🔄 Fitily × EVO: comparação não deu certo — ${r.erro}`);
+    } catch (err) { logError('Comparação EVO × Fitily', err); }
+  }, { timezone: 'America/Sao_Paulo' });
+
   // ─── Ponte com a nuvem: puxa as confirmações do FORMULÁRIO a cada 1 min ─────
   // Substitui o script Python (puxar_confirmacoes.py) e a janela de terminal
   // separada. É LEVE (só HTTP + gravar no arquivo, NÃO mexe no WhatsApp), então
