@@ -461,8 +461,8 @@ Viram, no sistema novo, uma chave por loja (algo como `FITILY_KEY`) e o interrup
 1. **Data de nascimento obrigatória para agendar** (Fitily, regra do PAR-Q). Hoje a SoFIA e o
    Express pedem só nome, celular e e-mail. Na loja piloto, a SoFIA vai precisar **perguntar o
    nascimento**, e o prompt e a tela do Express mudam.
-   **Construído na etapa 2B (falta o OK do dono)**: a SoFIA pergunta o nascimento só quando o
-   Fitily pedir (lead nova); o Express ganhou o campo "Nascimento" (opcional no EVO).
+   **Decidido e construído na 2B**: a SoFIA pergunta o nascimento só quando o Fitily pedir
+   (lead nova); o Express ganhou o campo "Nascimento" (opcional no EVO) (decisão do dono, 08/12/2026).
 2. **Duas pessoas com o mesmo telefone** (mãe e filha): hoje dá para forçar um cadastro novo.
    No Fitily não. Combinado: se o telefone já é de outra pessoa (outro nome), a SoFIA pede o
    telefone da própria pessoa ou passa para a recepção; o Express mostra o aviso (C21).
@@ -543,7 +543,7 @@ Conferido no Fitily de testes (`fitily-api-dev.fly.dev`, unidade "Centro"):
 - ex-aluna → não marca (o Fitily recusa ex-aluna em experimental; a recepção marca);
 - horário sem turma → devolve os horários com vaga.
 
-Para a virada: a chave de produção da loja precisa ter **permissão de gravação** (o Fitily
+Para a virada: a chave de produção da loja precisa ter **permissão de gravação** (a do Park Sul tem, confirmado pelo dono em 08/12/2026) (o Fitily
 recusa POST com chave só de leitura) e as **origens** de SoFIA, formulário e Express escolhidas
 no painel.
 
