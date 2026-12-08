@@ -1,4 +1,4 @@
-// SOF-15: a SoFIA não mexe na conta da aluna contratada — avisa a recepção e manda o
+// SOF-17: a SoFIA não mexe na conta da aluna contratada — avisa a recepção e manda o
 // link do WhatsApp da recepção (ferramenta chamar_recepcao em ChatBot/sofia.ts).
 // Conferido pelo texto do código e dos prompts padrão (o que a IA responde só se vê na conversa).
 const test = require('node:test');
@@ -18,7 +18,7 @@ function linkRecepcaoDe() {
   return new Function(js + '; return linkRecepcaoDe;')();
 }
 
-test('SOF-15 aluna: a SoFIA não tem mais as ferramentas que mexem na conta da aluna, e tem chamar_recepcao', () => {
+test('SOF-17 aluna: a SoFIA não tem mais as ferramentas que mexem na conta da aluna, e tem chamar_recepcao', () => {
   const ts = ler('ChatBot', 'sofia.ts');
   for (const n of RETIRADAS) assert.ok(!ts.includes(n), `sofia.ts não pode citar ${n}`);
   assert.ok(!ts.includes('/api/aluna/'), 'nenhuma chamada às rotas /api/aluna/*');
@@ -35,7 +35,7 @@ test('SOF-15 aluna: a SoFIA não tem mais as ferramentas que mexem na conta da a
   assert.match(ctx, /chame chamar_recepcao/);
 });
 
-test('SOF-15 aluna: o link vai para o WhatsApp da recepção do prompt; sem ele, o número do painel', () => {
+test('SOF-17 aluna: o link vai para o WhatsApp da recepção do prompt; sem ele, o número do painel', () => {
   const f = linkRecepcaoDe();
   const prompt = 'fale com a secretária https://api.whatsapp.com/send?phone=556285508065 que ela finaliza';
   assert.strictEqual(f(prompt, '62999998888'), 'https://api.whatsapp.com/send?phone=556285508065');
@@ -47,7 +47,7 @@ test('SOF-15 aluna: o link vai para o WhatsApp da recepção do prompt; sem ele,
   assert.strictEqual(f('', '123'), '', 'número curto demais não vira link');
 });
 
-test('SOF-15 aluna: prompts padrão e painel sem as ferramentas retiradas', () => {
+test('SOF-17 aluna: prompts padrão e painel sem as ferramentas retiradas', () => {
   for (const arq of ['sofia-prompt.default.txt', 'sofia-prompt.setorbueno.txt']) {
     const p = ler('ChatBot', arq);
     for (const n of RETIRADAS) assert.ok(!p.includes(n), `${arq} não pode citar ${n}`);

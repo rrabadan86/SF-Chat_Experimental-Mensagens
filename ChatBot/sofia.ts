@@ -371,7 +371,9 @@ const verificarDisponibilidade = tool(
 const solicitarAgendamento = tool(
   "solicitar_agendamento",
   "AGENDA a aula experimental no sistema (EVO) DE VERDADE. Chame só DEPOIS de ter " +
-    "horário válido (via verificar_disponibilidade), nome completo e e-mail. Aja conforme " +
+    "horário válido (via verificar_disponibilidade), nome completo e e-mail — e chame NA MESMA " +
+    "resposta em que tiver os três, sem fazer outra pergunta antes (a de indicação vem depois " +
+    "do agendamento; se ela parar de responder, a aula já fica marcada). Aja conforme " +
     "o retorno: ok=agendado (confirme com alegria); lotada=ofereça as 'alternativas' e, " +
     "quando a aluna escolher, chame de novo com o novo horário; erro=peça para falar com a " +
     "secretária; faltando=peça só o dado que faltou (não invente nada).",
@@ -446,7 +448,7 @@ const consultarVaga = tool(
   },
 );
 
-// ══ ALUNA CONTRATADA → recepção (SOF-15) ═══════════════════════════════════
+// ══ ALUNA CONTRATADA → recepção (SOF-17) ═══════════════════════════════════
 // A SoFIA não consulta nem altera nada da aluna (aulas, contrato, reposição,
 // remarcação): avisa a recepção e manda à aluna o link do WhatsApp da recepção.
 // (decisão do dono, 03/12/2026)
@@ -784,7 +786,7 @@ interface Conversa {
   resumoEnviado: boolean;
   solicitou?: boolean; // a ferramenta solicitar_agendamento já cuidou (êxito ou não)
   avisouHumano?: boolean; // já avisamos o Studio que esta conversa pode precisar de humano
-  avisouRecepcao?: boolean; // aluna: a recepção já foi avisada nesta conversa (SOF-15)
+  avisouRecepcao?: boolean; // aluna: a recepção já foi avisada nesta conversa (SOF-17)
 }
 const conversas = new Map<string, Conversa>();
 
@@ -913,6 +915,23 @@ export function pareceMensagemAutomatica(texto: string): boolean {
   return fortes.some((f) => t.includes(f));
 }
 
+// MENSAGEM DO SISTEMA da Meta/WhatsApp (código de confirmação do Facebook, dicas do
+// WhatsApp Business sobre anúncios). Lago Norte, 07/12/2026: a SoFIA respondeu "Oi! Tudo
+// bem?" ao número do Facebook (+44 7710 173736) às 09:57 e às 16:07 e, nas duas vezes,
+// o WhatsApp desfez o vínculo dela segundos depois. Não se responde a essas contas.
+const NUMEROS_DO_SISTEMA = ["447710173736"]; // Facebook/Meta (códigos de confirmação)
+export function pareceMensagemDoSistema(telefone: string, texto: string): boolean {
+  const dig = String(telefone || "").replace(/\D/g, "");
+  if (dig && NUMEROS_DO_SISTEMA.some((n) => dig.endsWith(n))) return true;
+  const t = String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  if (/\b\d{4,8}\b[^.]{0,30}\be seu codigo\b/.test(t)) return true;                       // "98480 é seu código de confirmação do Facebook"
+  if (/\bseu codigo (de )?(confirmacao|verificacao|seguranca|acesso)\b/.test(t) && /\b\d{4,8}\b/.test(t)) return true;
+  if (/\bis your (facebook |instagram |whatsapp |meta )?(confirmation |verification |security |login )?code\b/.test(t)) return true;
+  if (/nao compartilhe (este|esse) codigo/.test(t)) return true;
+  if (/agora que voce publicou um anuncio|ative as listas automaticas/.test(t)) return true; // dicas do WhatsApp Business
+  return false;
+}
+
 // Mensagens da conversa que a IA ainda não viu (campanha, follow-up, recepção, o
 // que ela escreveu enquanto a SoFIA estava calada). Devolve o bloco de contexto
 // para ir junto da mensagem atual e marca tudo como visto.
@@ -964,6 +983,12 @@ export async function responderComMemoria(telefone: string, mensagem: string, te
   // Fora desse horário, segue o fluxo normal. (recepcaoAtendendo loga o motivo.)
   if (recepcaoAtendendo(telefone)) {
     registrarNaMemoria(telefone, "aluna", mensagem);
+    return "";
+  }
+  // Conta do SISTEMA (Meta/WhatsApp): responder derrubou o vínculo da SoFIA (SOF-16).
+  if (pareceMensagemDoSistema(telefone, mensagem)) {
+    registrarNaMemoria(telefone, "aluna", mensagem, "automatica");
+    console.log(`🛡️ ${telefone}: mensagem do sistema da Meta/WhatsApp (código ou aviso) — SoFIA não responde.`);
     return "";
   }
   // MENSAGEM AUTOMÁTICA de OUTRO negócio (saudação/ausência do WhatsApp Business):
@@ -1800,7 +1825,7 @@ function recepcaoAtendendo(telefone: string): boolean {
   } catch (e: any) { console.log(`(recepção) ${telefone}: erro — ${e?.message || e}`); return false; }
 }
 
-// SOF-15: aluna pediu algo da conta dela → aviso para o WhatsApp da recepção (painel →
+// SOF-17: aluna pediu algo da conta dela → aviso para o WhatsApp da recepção (painel →
 // SoFIA → Alunas contratadas). Devolve true se o aviso foi para a fila.
 function avisarRecepcao(telefoneAluna: string, assunto: string): boolean {
   try {
@@ -1815,7 +1840,7 @@ function avisarRecepcao(telefoneAluna: string, assunto: string): boolean {
   } catch (e: any) { console.log("⚠️  avisarRecepcao falhou:", e?.message ?? e); return false; }
 }
 
-// Link do WhatsApp da recepção que vai para a aluna (SOF-15): o mesmo que o prompt da
+// Link do WhatsApp da recepção que vai para a aluna (SOF-17): o mesmo que o prompt da
 // loja já dá às leads (api.whatsapp.com/send?phone=… ou wa.me/…); sem ele, o número
 // "WhatsApp da recepção" do painel. Vazio se não houver nenhum.
 export function linkRecepcaoDe(prompt: string, recepcaoNumero: string): string {
