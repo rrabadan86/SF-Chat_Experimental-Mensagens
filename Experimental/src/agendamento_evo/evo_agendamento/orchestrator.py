@@ -276,12 +276,20 @@ def book_experimental(
     reuse_por: str = None,         # "phone" = reaproveita só por telefone (ignora e-mail/CPF)
     evo: EvoClient = None,
     circuito: bool = False,        # experimental do CIRCUITO SLIM: turmas de circuito + serviço próprio
+    canal: str = "sofia",          # Fitily: origem da lead (sofia | formulario | express — FIT-05)
+    mesma_pessoa: bool = False,    # Fitily: operador confirmou que o telefone é da mesma pessoa
 ) -> BookingResult:
     """Fluxo real do Studio: cadastro -> venda do serviço -> matrícula na turma.
 
     Se a turma do horário estiver cheia (ou não existir turma nesse horário),
     levanta TurmaLotadaError com horários alternativos que têm vaga.
+
+    Unidade que já virou para o Fitily (FIT-02): marca no Fitily (fitily.marcar, FIT-06).
     """
+    from . import fitily
+    if fitily.ativo():
+        return fitily.marcar(name, when, email=email, phone=phone, birthday=birthday, canal=canal,
+                             circuito=circuito, mesma_pessoa=mesma_pessoa)
     evo = evo or EvoClient()
 
     # "segunda às 8h15" / "amanhã 07:00" / "dia 17 às 8h" -> data real (yyyy-MM-dd HH:mm)
@@ -505,6 +513,9 @@ def available_slots(evo=None, days=10, activity=None, id_activity=None, branch_i
     A grade é CACHEADA por `FORM_SLOTS_TTL` segundos (padrão 120): assim, várias
     visitas/refreshes do formulário no mesmo intervalo NÃO refazem dezenas de
     chamadas ao EVO (era o que estourava o limite de 40 req/min → HTTP 429)."""
+    from . import fitily
+    if fitily.ativo():                       # unidade no Fitily (FIT-02): grade de lá, mesmo formato
+        return fitily.slots(days=days, circuito=circuito, now=now)
     cache_key = (days, activity, id_activity, branch_id, max_ocupacao, circuito)
     if use_cache and _SLOTS_TTL > 0:
         hit = _SLOTS_CACHE.get(cache_key)

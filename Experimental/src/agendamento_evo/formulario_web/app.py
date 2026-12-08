@@ -24,6 +24,7 @@ from flask import Flask, jsonify, make_response, redirect, request, send_from_di
 
 from evo_agendamento import EvoClient, TurmaLotadaError, available_slots, book_experimental
 from evo_agendamento import config
+from evo_agendamento import fitily
 from evo_agendamento.orchestrator import _confirm_message, turma_fechada
 from evo_agendamento.util import br_phone_with_9, only_digits, session_has_room_normal
 from evo_agendamento.evo_client import _evo_cellphone_variants, _prospect_bate_telefone
@@ -272,6 +273,15 @@ def _ja_tem_experimental(evo, id_prospect):
         if "experimental" in (s.get("nameService") or "").lower():
             return True
     return False
+
+
+def _ja_fez_experimental_fitily(cpf, email, telefone):
+    """AGE-01 na unidade do Fitily (FIT-06): o log do painel + os agendamentos ainda não puxados."""
+    try:
+        pendentes = _booking_read_all()
+    except Exception:
+        pendentes = []
+    return fitily.ja_fez_experimental(cpf, email, telefone, pendentes)
 
 
 # =============================== validações ==================================
@@ -736,14 +746,19 @@ def api_book():
     id_config = dados.get("idConfiguration")
     activity_date = dados.get("activityDate")   # "yyyy-MM-dd HH:mm"
 
-    evo = EvoClient()
+    no_fitily = fitily.ativo()            # unidade que já virou (FIT-02)
+    evo = None if no_fitily else EvoClient()
 
     # limite: 1 aula experimental por pessoa. Se já foi vendido o serviço da
     # experimental para esse e-mail, telefone OU CPF, bloqueia (sem cadastrar nem vender).
     try:
-        idp = evo.find_prospect_id(email=limpo["email"], phone=limpo["telefone"], document=limpo["cpf"])
-        if idp and _ja_tem_experimental(evo, idp):
-            return jsonify({"ok": False, "bloqueio": "ja_tem_experimental", "erro": BLOCK_MSG}), 409
+        if no_fitily:
+            if _ja_fez_experimental_fitily(limpo["cpf"], limpo["email"], limpo["telefone"]):
+                return jsonify({"ok": False, "bloqueio": "ja_tem_experimental", "erro": BLOCK_MSG}), 409
+        else:
+            idp = evo.find_prospect_id(email=limpo["email"], phone=limpo["telefone"], document=limpo["cpf"])
+            if idp and _ja_tem_experimental(evo, idp):
+                return jsonify({"ok": False, "bloqueio": "ja_tem_experimental", "erro": BLOCK_MSG}), 409
     except Exception:
         app.logger.exception("Falha ao checar experimental existente (libero o agendamento)")
 
@@ -757,10 +772,16 @@ def api_book():
             name=limpo["nome"], when=activity_date, email=limpo["email"],
             phone=limpo["telefone"], document=limpo["cpf"], birthday=limpo["nascimento"],
             max_ocupacao=FORM_MAX_OCUPACAO,
-            evo=evo,
+            evo=evo, canal="formulario",
         )
     except TurmaLotadaError:
         return jsonify({"ok": False, "erro": "Esse horário acabou de lotar. Escolha outro, por favor."}), 409
+    except fitily.FitilyRecusa as e:
+        # Página pública: não mostra o nome de quem já tem o telefone (FIT-06).
+        msg = ("Esse telefone já está cadastrado para outra pessoa. Use o seu telefone ou fale com a recepção."
+               if e.motivo == "outra_pessoa" else
+               "Você já está cadastrada na unidade. Fale com a recepção para marcar a sua aula.")
+        return jsonify({"ok": False, "bloqueio": e.motivo, "erro": msg}), 409
     except Exception as e:
         app.logger.exception("Falha no agendamento")
         return jsonify({"ok": False, "erro": f"Não consegui concluir o agendamento: {e}"}), 500
@@ -939,6 +960,12 @@ def api_desmarcar_experimental():
         simular = str(simular).lower() not in ("false", "0", "nao", "não")
     if not telefone or not data:
         return jsonify({"ok": False, "erro": "telefone e data (yyyy-MM-dd) obrigatórios"}), 400
+    if fitily.ativo():
+        # O Fitily não tem (ainda) como desmarcar pela integração: a recepção desmarca (FIT-06).
+        return jsonify({"ok": False, "motivo": "desmarcar_pela_recepcao",
+                        "nota": "No sistema desta unidade a SoFIA não desmarca: a recepção foi avisada e "
+                                "desmarca. Diga isso à lead com carinho e, se ela quiser outro dia, use "
+                                "remarcar_experimental (a troca de horário funciona)."}), 200
 
     evo = EvoClient()
     try:
@@ -998,6 +1025,8 @@ def api_remarcar_experimental():
     if not telefone or not data_antiga or not data_nova or not horario_novo:
         return jsonify({"ok": False, "erro": "telefone, data_antiga, data_nova e "
                                              "horario_novo (HH:MM) obrigatórios"}), 400
+    if fitily.ativo():
+        return _remarcar_fitily(telefone, data_nova, horario_novo, simular)
 
     evo = EvoClient()
     try:
@@ -1068,6 +1097,47 @@ def api_remarcar_experimental():
                     "idProspect": id_prospect, "de": achado, "para": nova,
                     "outbox_sobrescritas": outbox_sobrescritas,
                     "outbox_nova": outbox_nova, "evo_enroll": r_enroll}), 200
+
+
+def _remarcar_fitily(telefone, data_nova, horario_novo, simular):
+    """Remarcar no Fitily = marcar de novo a MESMA lead (o Fitily troca a aula antiga
+    pela nova numa operação só; se a nova não der, a antiga continua). FIT-06."""
+    try:
+        c = fitily.contato(telefone)
+    except fitily.FitilyErro as e:
+        return jsonify({"ok": False, "erro": f"falha ao consultar o Fitily: {e}"}), 200
+    if c.get("kind") != "lead" or not c.get("id"):
+        return jsonify({"ok": False, "motivo": "prospect_nao_encontrado"}), 200
+    quando = f"{data_nova} {horario_novo[:5]}"
+    if simular:
+        try:
+            aula = fitily._sessao_do_horario(datetime.strptime(quando, "%Y-%m-%d %H:%M"), False)
+        except (ValueError, fitily.FitilyErro) as e:
+            return jsonify({"ok": False, "erro": f"{e}"}), 200
+        if not aula:
+            return jsonify({"ok": False, "motivo": "turma_nova_nao_encontrada", "idProspect": c["id"]}), 200
+        if not aula["disponivel"]:
+            return jsonify({"ok": False, "motivo": "turma_nova_lotada", "idProspect": c["id"]}), 200
+        return jsonify({"ok": True, "simulado": True, "idProspect": c["id"],
+                        "marcar": {"idConfiguration": aula["idConfiguration"], "activityDate": data_nova,
+                                   "horario": aula["time"]}}), 200
+    try:
+        res = fitily.marcar(c.get("name") or "", quando, phone=telefone, canal="sofia", mesma_pessoa=True)
+    except TurmaLotadaError as e:
+        motivo = "turma_nova_nao_encontrada" if "não há turma" in (e.reason or "") else "turma_nova_lotada"
+        return jsonify({"ok": False, "motivo": motivo, "idProspect": c["id"],
+                        "alternativas": [a.get("when") for a in (e.alternatives or [])][:5]}), 200
+    except fitily.FitilyErro as e:
+        return jsonify({"ok": False, "motivo": "falha_ao_marcar_nova", "erro": f"{e}", "idProspect": c["id"]}), 200
+    outbox_sobrescritas, outbox_nova = 0, False
+    try:
+        outbox_sobrescritas, outbox_nova = _outbox_remarcado(telefone, res.when)
+    except Exception:
+        app.logger.exception("remarcar/Fitily: falha ao ajustar a confirmação na fila")
+    return jsonify({"ok": True, "remarcado": True, "desmarcado": True, "idProspect": c["id"],
+                    "para": {"idConfiguration": res.id_configuration, "activityDate": data_nova,
+                             "horario": res.when[-5:]},
+                    "outbox_sobrescritas": outbox_sobrescritas, "outbox_nova": outbox_nova}), 200
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -1144,6 +1214,70 @@ def _dup_por_telefone(evo, phone):
     return None
 
 
+def _book_sofia_fitily(nome, email, telefone, when, nascimento, origem, acao, circuito):
+    """/api/book-sofia na unidade que já virou para o Fitily (FIT-02, FIT-06).
+
+    No Fitily um telefone é UMA pessoa: marcar de novo com ele troca a aula dela.
+    - Operador (Express/painel): telefone já de uma lead → 409 cadastro_existente (a tela
+      pergunta). "sobrescrever" = é a mesma pessoa (marca nela); "novo" = outra pessoa →
+      só marca se o primeiro nome bater (senão recusa: use o telefone dela).
+    - SoFIA sozinha: marca na lead do telefone só se o primeiro nome bater.
+    Aluna e ex-aluna: recusa (a recepção marca). Falta nascimento/e-mail: 422 faltando."""
+    operador = origem in ("express", "painel")
+    if operador and acao not in ("sobrescrever", "novo"):
+        try:
+            c = fitily.contato(telefone)
+        except fitily.FitilyErro as e:
+            return jsonify({"ok": False, "erro": f"não consegui consultar o Fitily: {e}"}), 502
+        if c.get("kind") == "lead":
+            return jsonify({"ok": False, "motivo": "cadastro_existente", "existente": {
+                "idProspect": c.get("id"), "nome": c.get("name") or "", "email": "",
+                "telefone": br_phone_with_9(telefone)}}), 409
+    try:
+        res = book_experimental(name=nome, when=when, email=email, phone=telefone,
+                                birthday=nascimento or None, circuito=circuito,
+                                canal="express" if operador else "sofia",
+                                mesma_pessoa=(operador and acao == "sobrescrever"))
+    except TurmaLotadaError as e:
+        app.logger.warning("book-sofia/Fitily (%s): não agendou %s — %s", origem or "sofia", when, e)
+        return jsonify({"ok": False, "motivo": "sem_vaga", "detalhe": str(e),
+                        "alternativas": [a.get("when") for a in (e.alternatives or [])][:5]}), 409
+    except fitily.FitilyFaltaDado as e:
+        return jsonify({"ok": False, "motivo": "faltando", "campos": e.campos, "erro": str(e)}), 422
+    except fitily.FitilyRecusa as e:
+        return jsonify({"ok": False, "motivo": "recusado_fitily", "recusa": e.motivo, "erro": str(e),
+                        "existente": e.existente}), 409
+    except Exception as e:
+        # Nunca 5xx aqui: quem chama repete o 5xx, e repetir o POST pode marcar de novo.
+        app.logger.exception("book-sofia/Fitily: falha no agendamento")
+        return jsonify({"ok": False, "erro": f"não consegui agendar no Fitily: {e}"}), 422
+
+    try:
+        _booking_append({
+            "nome": nome, "cpf": "", "telefone": br_phone_with_9(telefone),
+            "email": email, "nascimento": nascimento,
+            "when": res.when, "activity": res.activity, "origem": "sofia",
+            "idProspect": res.id_prospect, "cadastro_novo": res.prospect_created,
+            "atualizacao": res.prospect_updated, "sistema": "fitily",
+        })
+    except Exception:
+        app.logger.exception("Sofia/Fitily: agendou mas falhou ao registrar o log")
+    try:
+        _outbox_append({
+            "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "contactId": "sofia-" + (telefone or ""),
+            "name": nome, "phone": br_phone_with_9(telefone),
+            "when": res.when, "message": _confirm_message(nome, res.when), "status": "pending",
+            **({"origem": origem} if origem else {}),
+        })
+    except Exception:
+        app.logger.exception("Sofia/Fitily: agendou mas falhou ao enfileirar a confirmação")
+    resp = {"ok": True, "when": res.when, "idProspect": res.id_prospect, "activity": res.activity}
+    if (res.prospect_updated or {}).get("substituiu_aula_anterior"):
+        resp["aviso"] = "Agendado. Ela tinha outra aula experimental marcada no Fitily: ficou só esta nova."
+    return jsonify(resp)
+
+
 @app.post("/api/book-sofia")
 def api_book_sofia():
     # 1) Autenticação simples por token compartilhado (só a Sofia conhece).
@@ -1173,12 +1307,19 @@ def api_book_sofia():
         return jsonify({"ok": False, "erro": "email obrigatório"}), 400
     if not when:
         return jsonify({"ok": False, "erro": "horário não informado"}), 400
+    # Data de nascimento (opcional; o Fitily exige para lead nova — FIT-06).
+    nascimento = (dados.get("nascimento") or "").strip()[:10]
+    if nascimento and not re.match(r"^\d{4}-\d{2}-\d{2}$", nascimento):
+        return jsonify({"ok": False, "erro": "data de nascimento inválida (use AAAA-MM-DD)"}), 400
 
     # 2b) Cadastro de OUTRA pessoa com o mesmo e-mail/telefone? (clássico: mãe x
     #     filha). Só age quando o NOME difere do cadastro encontrado. A tela decide
     #     via "acao_duplicado": "sobrescrever" (reusa/atualiza o existente) ou
     #     "novo" (cria um cadastro à parte).
     acao = (dados.get("acao_duplicado") or "").strip().lower()
+    OPERADOR = {"express", "painel"}
+    if fitily.ativo():
+        return _book_sofia_fitily(nome, email, telefone, when, nascimento, origem, acao, circuito)
     evo = EvoClient()
     # Critério de duplicado = TELEFONE (regra do Studio). Dois fluxos:
     #  • OPERADOR no painel (Cadastro Express e widget da conversa): se já existe
@@ -1186,7 +1327,6 @@ def api_book_sofia():
     #    "sobrescrever" (atualiza o existente) ou "novo" (cria à parte).
     #  • SoFIA SOZINHA na conversa (sem operador, origem vazia/"sofia"): NUNCA
     #    sobrescreve — sempre cria um cadastro novo.
-    OPERADOR = {"express", "painel"}
     if origem in OPERADOR:
         if acao not in ("sobrescrever", "novo"):
             dup = _dup_por_telefone(evo, telefone)

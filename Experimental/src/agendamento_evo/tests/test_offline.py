@@ -514,6 +514,284 @@ def test_clean_ignores_inline_comment():
     print("test_clean_ignores_inline_comment OK")
 
 
+# ───────────────────────── Fitily (etapa 2B da migração) ─────────────────────────
+class _FitResp:
+    def __init__(self, status, payload):
+        self.status_code, self._p, self.headers = status, payload, {}
+
+    def json(self):
+        return self._p
+
+
+class _FitSessao:
+    """Fitily de mentira: responde por (método, rota) e guarda os pedidos."""
+
+    def __init__(self, rotas):
+        self.rotas, self.pedidos = rotas, []
+
+    def request(self, metodo, url, params=None, json=None, headers=None, timeout=None):
+        rota = url.split("/v1/integrations", 1)[1]
+        self.pedidos.append({"metodo": metodo, "rota": rota, "params": params, "json": json})
+        r = self.rotas.get((metodo, rota))
+        if r is None:
+            raise AssertionError(f"Pedido inesperado ao Fitily: {metodo} {rota}")
+        st, payload = r(params, json) if callable(r) else r
+        return _FitResp(st, payload)
+
+
+def _fit_preparar(tmp, sistema="fitily"):
+    from evo_agendamento import fitily, config
+    import json as _j
+    fitily.INTERVALO = 0
+    fitily.ENV_ROBO = os.path.join(tmp, ".env-nao-existe")
+    fitily.FONTE_FILE = os.path.join(tmp, "fonte-gestao.json")
+    fitily.BOOKINGS_FILE = os.path.join(tmp, "bookings.json")
+    os.environ["FITILY_API_KEY"] = "ffk_exemplo1"
+    with open(fitily.FONTE_FILE, "w", encoding="utf-8") as f:
+        _j.dump({"sistema": sistema, "origens": {"sofia": "instagram", "formulario": "site", "express": "walk-in"}}, f)
+    config.max_experimentais = lambda: 2
+    config.antecedencia_horas = lambda: 4
+    return fitily
+
+
+def _fit_aula(data, hora, livres=5, tipo="SLIMFIT", sid=None, **extra):
+    return dict({"sessionId": sid or f"{data}#{hora}", "date": data, "startTime": hora, "classTypeCode": tipo,
+                 "classTypeName": "SlimFit" if tipo == "SLIMFIT" else "Circuito", "capacity": 8,
+                 "freeSeats": livres, "started": False, "bookable": True}, **extra)
+
+
+def _fit_rotas(aulas, trials=(), contato=None, post=None):
+    return {
+        ("GET", "/schedule"): (200, {"items": list(aulas)}),
+        ("GET", "/trials"): (200, {"items": list(trials)}),
+        ("GET", "/contacts"): (200, contato or {"kind": "none", "id": None, "name": None, "status": None,
+                                                "personStatus": None}),
+        ("POST", "/trial-bookings"): post or (lambda q, b: (201, {"leadId": "L1", "leadReused": False,
+                                                                 "replacedPrevious": False,
+                                                                 "booking": {"sessionId": b["sessionId"]}})),
+    }
+
+
+def test_fit02_virada_python_igual_ao_painel():
+    """FIT-02: a trava da virada é a mesma no Python e no fonte-gestao.js; travada, vale o EVO."""
+    import re, tempfile, shutil
+    from evo_agendamento import fitily
+    js = open(os.path.join(os.path.dirname(__file__), "..", "..", "fonte-gestao.js"), encoding="utf-8").read()
+    m = re.search(r"const VIRADA_LIBERADA = (true|false)", js)
+    assert m and (m.group(1) == "true") == fitily.VIRADA_LIBERADA
+    tmp = tempfile.mkdtemp(prefix="sf-")
+    try:
+        fitily = _fit_preparar(tmp)
+        antes = fitily.VIRADA_LIBERADA
+        fitily.VIRADA_LIBERADA = False
+        assert fitily.sistema() == "evo" and not fitily.ativo()   # arquivo diz fitily, mas a trava manda
+        fitily.VIRADA_LIBERADA = True
+        assert fitily.ativo()
+        fitily.VIRADA_LIBERADA = antes
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("test_fit02_virada_python_igual_ao_painel OK")
+
+
+def test_fit06_grade_do_fitily_no_formato_do_evo():
+    """FIT-06: grade do Fitily no formato da do EVO — só a turma pedida, antecedência, lotada,
+    limite de experimentais (AGE-03, só SlimFit) e leitura de 14 em 14 dias (FIT-03)."""
+    import tempfile, shutil
+    tmp = tempfile.mkdtemp(prefix="sf-")
+    try:
+        fitily = _fit_preparar(tmp)
+        aulas = [_fit_aula("2030-01-10", "06:00"),                   # antes da antecedência (agora 05:00)
+                 _fit_aula("2030-01-10", "12:00"),
+                 _fit_aula("2030-01-10", "18:00", livres=0),         # lotada
+                 _fit_aula("2030-01-11", "07:00"),                   # 2 experimentais = limite
+                 _fit_aula("2030-01-11", "19:00", tipo="CIRCUITO")]
+        trials = [{"sessionId": "2030-01-11#07:00", "status": "booked"}] * 2 + \
+                 [{"sessionId": "2030-01-10#12:00", "status": "cancelled"}]
+        ses = _FitSessao(_fit_rotas(aulas, trials))
+        g = fitily.slots(days=20, now=datetime(2030, 1, 10, 5, 0), sessao=ses)
+        assert [x["activityDate"] for x in g] == ["2030-01-10 12:00", "2030-01-10 18:00", "2030-01-11 07:00"]
+        assert [x["disponivel"] for x in g] == [True, False, False]
+        assert g[0]["idConfiguration"] == "2030-01-10#12:00" and g[0]["freeSpots"] == 5 and g[0]["ocupation"] == 3
+        assert g[0]["experimentais"] == 0 and g[2]["experimentais"] == 2
+        blocos = [(p["params"]["from"], p["params"]["to"]) for p in ses.pedidos if p["rota"] == "/schedule"]
+        assert blocos == [("2030-01-10", "2030-01-23"), ("2030-01-24", "2030-01-29")]
+        assert all(p["metodo"] == "GET" for p in ses.pedidos)
+        c = fitily.slots(days=3, circuito=True, now=datetime(2030, 1, 10, 5, 0), sessao=_FitSessao(_fit_rotas(aulas)))
+        assert [x["activityDate"] for x in c] == ["2030-01-11 19:00"] and c[0]["experimentais"] is None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("test_fit06_grade_do_fitily_no_formato_do_evo OK")
+
+
+def test_fit06_marcar_lead_nova_com_origem_do_canal():
+    """FIT-06/FIT-05: lead nova vai com a origem do canal, e-mail e nascimento; volta como BookingResult."""
+    import tempfile, shutil
+    tmp = tempfile.mkdtemp(prefix="sf-")
+    try:
+        fitily = _fit_preparar(tmp)
+        ses = _FitSessao(_fit_rotas([_fit_aula("2030-01-10", "12:00")]))
+        r = fitily.marcar("Ana Maria Souza", "2030-01-10 12:00", email="Ana@Ex.com", phone="(61) 99999-0001",
+                          birthday="1990-05-10", canal="formulario", sessao=ses)
+        assert r.id_prospect == "L1" and r.prospect_created and r.when == "2030-01-10 12:00" and r.enrolled
+        post = [p for p in ses.pedidos if p["metodo"] == "POST"]
+        assert len(post) == 1 and post[0]["rota"] == "/trial-bookings"
+        b = post[0]["json"]
+        assert b["sessionId"] == "2030-01-10#12:00"
+        assert b["lead"] == {"name": "Ana Maria Souza", "phone": "61999990001", "leadSourceId": "site",
+                             "email": "ana@ex.com", "birthDate": "1990-05-10"}
+        # Sem a origem do canal escolhida no painel: não marca.
+        import json as _j
+        _j.dump({"sistema": "fitily", "origens": {}}, open(fitily.FONTE_FILE, "w"))
+        ses2 = _FitSessao(_fit_rotas([_fit_aula("2030-01-10", "12:00")]))
+        try:
+            fitily.marcar("Ana Maria", "2030-01-10 12:00", phone="61999990001", canal="sofia", sessao=ses2)
+            raise AssertionError("devia recusar sem origem")
+        except fitily.FitilyErro as e:
+            assert "origem" in str(e)
+        assert not [p for p in ses2.pedidos if p["metodo"] == "POST"]
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("test_fit06_marcar_lead_nova_com_origem_do_canal OK")
+
+
+def test_fit06_telefone_de_outra_pessoa_aluna_e_ex_aluna_nao_marca():
+    """FIT-06: no Fitily um telefone é uma pessoa — nome diferente, aluna e ex-aluna não marcam
+    (nenhum POST); mesma pessoa (ou o operador confirmou) marca na lead existente."""
+    import tempfile, shutil
+    tmp = tempfile.mkdtemp(prefix="sf-")
+    try:
+        fitily = _fit_preparar(tmp)
+        aulas = [_fit_aula("2030-01-10", "12:00")]
+        mae = {"kind": "lead", "id": "LM", "name": "Márcia Lima", "status": "experimental", "personStatus": None}
+        for contato, motivo in ((mae, "outra_pessoa"),
+                                ({"kind": "aluna", "id": "A", "name": "Beatriz", "status": None, "personStatus": "ativa"}, "aluna"),
+                                ({"kind": "ex_aluna", "id": "E", "name": "Beatriz", "status": None, "personStatus": "ex_aluna"}, "ex_aluna")):
+            ses = _FitSessao(_fit_rotas(aulas, contato=contato))
+            try:
+                fitily.marcar("Beatriz Lima", "2030-01-10 12:00", phone="61999990002", sessao=ses)
+                raise AssertionError("devia recusar: " + motivo)
+            except fitily.FitilyRecusa as e:
+                assert e.motivo == motivo, (e.motivo, motivo)
+            assert not [p for p in ses.pedidos if p["metodo"] == "POST"]
+        # mesma pessoa (primeiro nome igual, sem acento) → marca na lead dela
+        ses = _FitSessao(_fit_rotas(aulas, contato=mae))
+        fitily.marcar("Marcia Lima Souza", "2030-01-10 12:00", phone="61999990002", sessao=ses)
+        assert [p["json"].get("leadId") for p in ses.pedidos if p["metodo"] == "POST"] == ["LM"]
+        # operador confirmou "mesma pessoa" com outro nome → marca na lead existente
+        ses = _FitSessao(_fit_rotas(aulas, contato=mae))
+        fitily.marcar("Beatriz Lima", "2030-01-10 12:00", phone="61999990002", mesma_pessoa=True, sessao=ses)
+        assert [p["json"].get("leadId") for p in ses.pedidos if p["metodo"] == "POST"] == ["LM"]
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("test_fit06_telefone_de_outra_pessoa_aluna_e_ex_aluna_nao_marca OK")
+
+
+def test_fit06_respostas_do_fitily():
+    """FIT-06: turma inexistente/lotada → TurmaLotadaError com alternativas (AGE-05); falta
+    nascimento → FitilyFaltaDado; 429 tenta de novo (FIT-03); erro de rede no POST não repete."""
+    import tempfile, shutil
+    import requests as _rq
+    from evo_agendamento import TurmaLotadaError
+    tmp = tempfile.mkdtemp(prefix="sf-")
+    try:
+        fitily = _fit_preparar(tmp)
+        fitily.agora_brasilia = lambda: datetime(2030, 1, 10, 5, 0)
+        aulas = [_fit_aula("2030-01-10", "12:00"), _fit_aula("2030-01-10", "18:00", livres=0)]
+        for hora in ("03:17", "18:00"):
+            ses = _FitSessao(_fit_rotas(aulas))
+            try:
+                fitily.marcar("Ana Souza", f"2030-01-10 {hora}", phone="61999990003", sessao=ses)
+                raise AssertionError("devia dar lotada")
+            except TurmaLotadaError as e:
+                assert [a["when"] for a in e.alternatives] == ["2030-01-10 12:00"]
+            assert not [p for p in ses.pedidos if p["metodo"] == "POST"]
+        falta = lambda q, b: (422, {"error": {"code": "BOOKING_CONTACT_REQUIRED",
+                                              "message": "Informe e-mail e data de nascimento para agendar."}})
+        try:
+            fitily.marcar("Ana Souza", "2030-01-10 12:00", email="a@ex.com", phone="61999990003",
+                          sessao=_FitSessao(_fit_rotas(aulas, post=falta)))
+            raise AssertionError("devia faltar nascimento")
+        except fitily.FitilyFaltaDado as e:
+            assert e.campos == ["nascimento"]
+        n = {"post": 0}
+        def limite(q, b):
+            n["post"] += 1
+            return (429, {}) if n["post"] == 1 else (201, {"leadId": "L9", "leadReused": True, "booking": {}})
+        fitily.time.sleep = lambda s: None
+        r = fitily.marcar("Ana Souza", "2030-01-10 12:00", phone="61999990003",
+                          sessao=_FitSessao(_fit_rotas(aulas, post=limite)))
+        assert n["post"] == 2 and r.id_prospect == "L9" and not r.prospect_created
+        def rede(q, b):
+            n["post"] += 1
+            raise _rq.ConnectionError("caiu")
+        n["post"] = 0
+        try:
+            fitily.marcar("Ana Souza", "2030-01-10 12:00", phone="61999990003",
+                          sessao=_FitSessao(_fit_rotas(aulas, post=rede)))
+            raise AssertionError("devia dar erro de rede")
+        except fitily.FitilyErro:
+            pass
+        assert n["post"] == 1
+    finally:
+        fitily.agora_brasilia = __import__("evo_agendamento.util", fromlist=["x"]).agora_brasilia
+        fitily.time.sleep = __import__("time").sleep
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("test_fit06_respostas_do_fitily OK")
+
+
+def test_fit06_age01_no_fitily_pelo_nosso_log():
+    """FIT-06/AGE-01: na unidade do Fitily, uma experimental por pessoa é conferida no nosso log
+    (CPF, e-mail ou telefone) e, pelo telefone, no Fitily (lead já em experimental)."""
+    import tempfile, shutil, json as _j
+    tmp = tempfile.mkdtemp(prefix="sf-")
+    try:
+        fitily = _fit_preparar(tmp)
+        _j.dump([{"cpf": "529.982.247-25", "email": "x@ex.com", "telefone": "5561999990004"}],
+                open(fitily.BOOKINGS_FILE, "w"))
+        nada = _FitSessao(_fit_rotas([]))
+        assert fitily.ja_fez_experimental("52998224725", "", "", sessao=nada)
+        assert fitily.ja_fez_experimental("", "X@ex.com", "", sessao=nada)
+        assert fitily.ja_fez_experimental("", "", "(61) 99999-0004", sessao=nada)
+        assert fitily.ja_fez_experimental("", "", "", [{"email": "p@ex.com"}], sessao=nada) is False
+        assert fitily.ja_fez_experimental("", "p@ex.com", "", [{"email": "p@ex.com"}], sessao=nada)
+        exp = _FitSessao(_fit_rotas([], contato={"kind": "lead", "id": "L", "name": "Ana", "status": "experimental",
+                                                  "personStatus": None}))
+        assert fitily.ja_fez_experimental("", "", "61999990005", sessao=exp)
+        assert not fitily.ja_fez_experimental("", "", "61999990005", sessao=_FitSessao(_fit_rotas([])))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("test_fit06_age01_no_fitily_pelo_nosso_log OK")
+
+
+def test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada():
+    """FIT-02/FIT-06: book_experimental e available_slots vão para o Fitily só com a virada liberada."""
+    import tempfile, shutil
+    from evo_agendamento import orchestrator
+    tmp = tempfile.mkdtemp(prefix="sf-")
+    try:
+        fitily = _fit_preparar(tmp)
+        chamadas = []
+        orig_m, orig_s, antes = fitily.marcar, fitily.slots, fitily.VIRADA_LIBERADA
+        fitily.marcar = lambda *a, **k: chamadas.append(("marcar", k.get("canal"), k.get("mesma_pessoa"))) or "R"
+        fitily.slots = lambda **k: chamadas.append(("slots", k.get("circuito"))) or []
+        fitily.VIRADA_LIBERADA = True
+        assert orchestrator.book_experimental("Ana Souza", "2030-01-10 12:00", phone="61999990006",
+                                              canal="express", mesma_pessoa=True) == "R"
+        assert orchestrator.available_slots(days=3, circuito=True) == []
+        assert chamadas == [("marcar", "express", True), ("slots", True)]
+        fitily.VIRADA_LIBERADA = False
+        evo, calls = _client_with({})
+        try:
+            orchestrator.available_slots(evo=evo, days=1, use_cache=False)
+        except AssertionError:
+            pass                                         # foi ao EVO (chamada inesperada no fake)
+        assert len(chamadas) == 2
+    finally:
+        fitily.marcar, fitily.slots, fitily.VIRADA_LIBERADA = orig_m, orig_s, antes
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada OK")
+
+
 if __name__ == "__main__":
     test_util()
     test_parse_when_ptbr()
@@ -532,4 +810,11 @@ if __name__ == "__main__":
     test_clean_ignores_inline_comment()
     test_slimfit_evo_painel_vale_antes_do_env()
     test_push_slots_nao_envia_grade_vazia()
+    test_fit02_virada_python_igual_ao_painel()
+    test_fit06_grade_do_fitily_no_formato_do_evo()
+    test_fit06_marcar_lead_nova_com_origem_do_canal()
+    test_fit06_telefone_de_outra_pessoa_aluna_e_ex_aluna_nao_marca()
+    test_fit06_respostas_do_fitily()
+    test_fit06_age01_no_fitily_pelo_nosso_log()
+    test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada()
     print("\nTodos os testes offline passaram. ✅")
