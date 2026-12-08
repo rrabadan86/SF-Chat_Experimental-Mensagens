@@ -25,7 +25,7 @@ atualize aqui.
 | O que cobre (fase 1) | Alunas com contratos e trancamentos, aulas experimentais, vendas, cancelamentos, resumo do dia, link de assinatura, leads, grade com vagas, agendamento de experimental e **mensalidades (pagas, em aberto e vencidas)** |
 | O que fica para a fase 2 | **Link** de pagamento (boleto, Pix, cartão, com Stone/Pagar.me), bloqueio do app, webhooks, cancelar experimental sem remarcar |
 | Ambiente de teste | Em preparação pelo desenvolvedor: vai mandar credenciais de uma unidade com dados fictícios. A especificação lista um servidor `dev` em `https://fitily-api-dev.fly.dev` (❓ é ele o ambiente de teste?) |
-| Quando começa | **a preencher** |
+| Quando começa | O **Lago Sul** já roda o EVO e o Fitily juntos; o EVO dele será **desligado em ~20 dias** (por volta de 28/12/2026, informado pelo dono em 08/12/2026). ❓ Só o Lago Sul (1 e 2) ou a rede toda? |
 | Loja piloto | **Park Sul** (decisão do dono, 08/12/2026) |
 
 Pontos da API do Fitily que importam para o desenho:
@@ -468,7 +468,7 @@ Situação em 03/12/2026 (respostas do desenvolvedor e decisões do dono):
 | 1 | O `/students` traz todos os contratos antigos? (C02) | ✅ respondida: todos, do mais recente para o mais antigo. Trancamentos: só atuais, futuros e dos últimos 90 dias |
 | 2 | O `/schedule` informa quantas experimentais há em cada aula, a professora (nome e id) e o tipo de aula? (C15, C17, C36) | ⚠️ em parte (04/12/2026): tipo e nome da professora ✅. Id da professora e contagem de experimentais ainda não; o desenvolvedor ofereceu incluir os dois no `/schedule` — pedir. Até lá, contagem pelo `/trials` |
 | 3 | Dá para passar de 14 dias? (C14) | ✅ não precisa: 14 dias será o padrão da franquia |
-| 4 | Busca por e-mail ou CPF; `POST /leads` aceita CPF? (C19, C20) | ⏳ pendente (o Fitily já identifica por telefone ou e-mail; falta o CPF) |
+| 4 | Busca por e-mail ou CPF; `POST /leads` aceita CPF? (C19, C20) | ⏳ o Fitily **não** recusa quem já fez experimental antes, "por enquanto" (dono, 08/12/2026). Sem CPF, a AGE-01 fica só no telefone. Dono pensa em tirar o CPF do formulário: decisão pendente |
 | 5 | Duas pessoas com o mesmo telefone? (C21) | ✅ respondida: conferir com `/contacts?phone=` antes; outro nome → pedir o telefone da pessoa ou recepção |
 | 6 | Lista de presença por aula e turmas fixas por aluna? (C10, C35) | 🔜 vai informar (decisão do dono: princípio da franquia). Falta sair na documentação |
 | 7 | Recebíveis do mês (C37) | ✅ respondida (`/charges`) |
