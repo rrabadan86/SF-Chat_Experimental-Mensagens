@@ -25,7 +25,7 @@ atualize aqui.
 | O que cobre (fase 1) | Alunas com contratos e trancamentos, aulas experimentais, vendas, cancelamentos, resumo do dia, link de assinatura, leads, grade com vagas, agendamento de experimental e **mensalidades (pagas, em aberto e vencidas)** |
 | O que fica para a fase 2 | **Link** de pagamento (boleto, Pix, cartão, com Stone/Pagar.me), bloqueio do app, webhooks, cancelar experimental sem remarcar |
 | Ambiente de teste | Em preparação pelo desenvolvedor: vai mandar credenciais de uma unidade com dados fictícios. A especificação lista um servidor `dev` em `https://fitily-api-dev.fly.dev` (❓ é ele o ambiente de teste?) |
-| Quando começa | O **Lago Sul** já roda o EVO e o Fitily juntos; o EVO dele será **desligado em ~20 dias** (por volta de 28/12/2026, informado pelo dono em 08/12/2026). ❓ Só o Lago Sul (1 e 2) ou a rede toda? |
+| Quando começa | O **Park Sul** já roda o EVO e o Fitily juntos; o EVO dele será **desligado em ~20 dias** (por volta de 28/12/2026, informado pelo dono em 08/12/2026). Até lá: modo comparação (lê os dois e mostra as diferenças) e virada para o Fitily. Depois disso não há volta para o EVO nessa loja |
 | Loja piloto | **Park Sul** (decisão do dono, 08/12/2026) |
 
 Pontos da API do Fitily que importam para o desenho:
