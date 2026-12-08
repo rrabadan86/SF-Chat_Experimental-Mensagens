@@ -80,7 +80,7 @@ responde 401, como esperado. As 12 rotas:
 - Contratos: assinatura `not_required` (616) ou `not_requested` (17); nenhum `pending`, nenhum
   `renewalOf` preenchido ainda. `lastAttendanceDate` vazio em parte das alunas.
 - `/charges`: 26 mensalidades nos últimos 30 dias e próximos 10 (20 vencidas, 6 a vencer),
-  todas de planos "GRUPO 1". A resposta tem um campo `today` que não está na especificação.
+  todas de planos "GRUPO 1".
 - `/trials`, `/sales`, `/cancellations` e `/daily-summary` **vazios** nos últimos 30 dias: o
   dia a dia do Park Sul ainda não passa pelo Fitily. Sem exemplos reais desses formatos ainda.
 
