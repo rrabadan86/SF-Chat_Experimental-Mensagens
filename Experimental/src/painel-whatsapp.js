@@ -288,6 +288,7 @@ function paginaMensagens(aviso, erro) {
     </details>
     ${aviso ? `<div class="aviso${erro ? ' err' : ''}">${esc(aviso)}</div>` : ''}
     ${barraTeste()}
+    ${require('./painel-fitily').cardLink()}
     ${card2FA()}
     <form id="fh" method="POST" action="/horarios/salvar" onsubmit="var b=document.getElementById('btnH');if(b){b.disabled=true;b.textContent='Salvando e reiniciando o robô…';}"></form>
     <details class="acc-sec" id="fotosPac" data-nosec="1" style="margin-top:8px">
