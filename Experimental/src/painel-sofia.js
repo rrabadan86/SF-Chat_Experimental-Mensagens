@@ -2526,7 +2526,7 @@ function paginaSofia(aviso, erro) {
     <details class="acc-sec">
       <summary class="sec-t" style="cursor:pointer;padding:4px 0">🎓 Alunas contratadas <small style="font-weight:400;color:var(--cinza)">— horário da recepção e aviso de atendimento</small></summary>
       <div class="card">
-        <p class="quando" style="margin:0 0 12px">Regras para quem tem <b>qualquer uma</b> das etiquetas marcadas abaixo (${tagsTxt}) — quem já é <b>aluna/ex-aluna</b>, não é lead. <b>Dentro do horário da recepção</b> a SoFIA fica <b>calada</b> para essas pessoas — quem responde é a recepcionista. <b>Fora desse horário</b>, a SoFIA cobre (remarcação, dúvidas). Se a aluna pedir remarcação e <b>não houver reposição disponível</b>, a SoFIA avisa a aluna e manda um WhatsApp para o número abaixo. <small>Dica: para a SoFIA <b>nunca</b> responder essas etiquetas (24h), use a janela <b>00:02 às 00:01</b>.</small></p>
+        <p class="quando" style="margin:0 0 12px">Regras para quem tem <b>qualquer uma</b> das etiquetas marcadas abaixo (${tagsTxt}) — quem já é <b>aluna/ex-aluna</b>, não é lead. <b>Dentro do horário da recepção</b> a SoFIA fica <b>calada</b> para essas pessoas — quem responde é a recepcionista. <b>Fora desse horário</b>, a SoFIA responde dúvidas gerais, mas <b>não mexe na conta da aluna</b>: se ela pedir para remarcar ou perguntar das aulas, do contrato ou de reposição, a SoFIA diz que a recepção vai chamá-la, manda o <b>link do WhatsApp da recepção</b> e avisa o número abaixo. <small>Dica: para a SoFIA <b>nunca</b> responder essas etiquetas (24h), use a janela <b>00:02 às 00:01</b>.</small></p>
         <form method="POST" action="/sofia/alunas">
           <label class="chk"><input type="checkbox" name="ativo"${alu.ativo ? ' checked' : ''}> <b>Ligado</b> — aplicar estas regras para as etiquetas marcadas abaixo</label>
           <div class="cfg-grid" style="margin-top:14px">
@@ -2539,7 +2539,7 @@ function paginaSofia(aviso, erro) {
               <div class="cfg-in"><input type="time" name="janelaIni" value="${esc(alu.janelaIni)}"><span class="suf">às</span><input type="time" name="janelaFim" value="${esc(alu.janelaFim)}"></div>
             </div>
             <div>
-              <label>WhatsApp da recepção ${infoI('Recebe o aviso <b>"a aluna precisa de atendimento"</b> quando a SoFIA não consegue resolver sozinha (ex.: remarcação sem reposição disponível). Com DDD.')}</label>
+              <label>WhatsApp da recepção ${infoI('Recebe o aviso <b>"a aluna precisa de atendimento"</b> quando uma aluna pede remarcação, aulas, contrato ou reposição (um aviso por conversa). Se o prompt não tiver o link do WhatsApp da recepção, é este número que vai para a aluna. Com DDD.')}</label>
               <div class="cfg-in"><input type="text" name="recepcaoNumero" value="${esc(alu.recepcaoNumero || '')}" placeholder="62999998888" style="width:100%"></div>
             </div>
           </div>
@@ -2760,7 +2760,7 @@ function paginaSofia(aviso, erro) {
           <script>
           (function(){
             var sessao='s'+Date.now().toString(36), ocupado=false;
-            var FER={verificar_disponibilidade:'🗓️ conferiu o horário',consultar_vaga:'👥 consultou a vaga',turmas_do_dia:'📋 viu as turmas do dia',solicitar_agendamento:'📅 agendaria a aula (simulado — nada foi agendado)',remarcar_aula:'🔁 remarcaria a aula (simulado)',desmarcar_experimental:'❌ desmarcaria a experimental (simulado)',remarcar_experimental:'🔁 remarcaria a experimental (simulado)',consultar_agenda_aluna:'🔎 tentou ver a agenda da aluna',consultar_contrato_aluna:'🔎 tentou ver o contrato da aluna','enviar_midia:grade':'🖼️ enviaria a imagem da grade','enviar_midia:precos':'🖼️ enviaria a tabela de preços'};
+            var FER={verificar_disponibilidade:'🗓️ conferiu o horário',consultar_vaga:'👥 consultou a vaga',solicitar_agendamento:'📅 agendaria a aula (simulado — nada foi agendado)',desmarcar_experimental:'❌ desmarcaria a experimental (simulado)',remarcar_experimental:'🔁 remarcaria a experimental (simulado)',chamar_recepcao:'🎓 avisaria a recepção e mandaria o link dela (simulado)','enviar_midia:grade':'🖼️ enviaria a imagem da grade','enviar_midia:precos':'🖼️ enviaria a tabela de preços'};
             var esc=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};
             function bolha(quem,html){var c=document.getElementById('simChat');var v=c.querySelector('.sim-vazio');if(v)v.remove();var d=document.createElement('div');d.className='sim-b sim-'+quem;d.innerHTML=html;c.appendChild(d);c.scrollTop=c.scrollHeight;return d;}
             function fim(el,cls,txt){ocupado=false;document.getElementById('simBtn').disabled=false;el.className='sim-b '+cls;el.textContent=txt;}
