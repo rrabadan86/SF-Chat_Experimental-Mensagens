@@ -171,6 +171,7 @@ async function montar({ hoje = hojeSP(), opc = {}, env = process.env, apiMod = a
   });
 
   await passo('cobranca', async () => {
+    if (!require('./fitily-cobranca').LIGADA) { avisos.push('Cobrança: desligada na loja Fitily (a baixa dos pagamentos é manual, então o robô cobraria quem já pagou). Nada é cobrado pelo robô até você decidir como ligar.'); return; }
     const dias = diasCobranca != null ? diasCobranca : require('./inadimplentes-config').lerDias();
     for (const r of await require('./fitily-cobranca').lerInadimplentes({ diasMin: dias, opc, hoje })) {
       add('cobranca', r.nome, `venceu ${r.vencimentoFmt} · ${r.diasAtraso} dias · R$ ${r.valor.toFixed(2).replace('.', ',')}`, r.celular);

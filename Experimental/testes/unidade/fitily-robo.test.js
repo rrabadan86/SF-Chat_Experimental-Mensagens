@@ -116,6 +116,18 @@ test('FIT-07 cobrança: só parcela não paga vencida há X+ dias, soma por pess
     vencimentoFmt: '05/11/2026', diasAtraso: 34, valor: 350.5, link: '' });
 });
 
+test('FIT-07 cobrança desligada na loja Fitily: o robô não lê nem enfileira (baixa manual)', async () => {
+  assert.strictEqual(cobranca.LIGADA, false);
+  const ant = fonte.sistema, antLer = cobranca.lerInadimplentes;
+  let leu = false;
+  try {
+    fonte.sistema = () => 'fitily';
+    cobranca.lerInadimplentes = async () => { leu = true; return []; };
+    const r = await require(path.join(SRC, 'inadimplentes')).runInadimplentes({ dry: true });
+    assert.strictEqual(r.enfileirados, 0); assert.strictEqual(leu, false);
+  } finally { fonte.sistema = ant; cobranca.lerInadimplentes = antLer; }
+});
+
 test('FIT-07 ensaio nunca envia: só GET no Fitily, não enfileira e grava só o próprio arquivo', comChave(async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-ensaio-'));
   const metodos = [];
@@ -134,7 +146,8 @@ test('FIT-07 ensaio nunca envia: só GET no Fitily, não enfileira e grava só o
   assert.ok(r.ok, JSON.stringify(r.erros));
   assert.ok(metodos.length > 0 && metodos.every(m => m === 'GET'));
   assert.strictEqual(r.totais.expHoje, 1); assert.strictEqual(r.totais.aniversario, 2); assert.strictEqual(r.totais.aniversarioEx, 1);
-  assert.strictEqual(r.totais.cobranca, 1); assert.strictEqual(r.totais.boasVindas, 1);
+  assert.strictEqual(r.totais.boasVindas, 1);
+  assert.strictEqual(r.totais.cobranca, 0, 'cobrança desligada na loja Fitily'); assert.ok(r.avisos.some(a => /Cobrança: desligada/.test(a)));
   assert.strictEqual(r.totais.resumoDia, 0); assert.strictEqual(r.totais.circuito, 0);
   assert.strictEqual(r.totais.vencerMes, 0, 'trancada e quem já renovou não entram'); assert.strictEqual(r.totais.anivMes, 0);
   for (const [k] of ensaio.ENVIOS) assert.ok(k in r.totais, 'todo envio tem total: ' + k);

@@ -529,6 +529,7 @@ async function lerInadimplentes({ aoTerminar = null } = {}) {
 // débito segue em aberto, no máximo 1x por dia (dedup por idCliente+dia).
 async function runInadimplentes({ dry = false, modo = 'todos' } = {}) {
   if (require('./fonte-robo').ehFitily()) { // loja no Fitily (FIT-07): só saldo devedor, sem link nem bloqueio do app
+    if (!require('./fitily-cobranca').LIGADA) { console.log('   ⏭️  Loja no Fitily: a cobrança pelo robô está desligada (a baixa dos pagamentos é manual no Fitily — decisão do dono, 09/12/2026).'); return { enfileirados: 0, skipped: 0, failed: 0, details: [] }; }
     if (modo === 'hoje') { console.log('   ⏭️  Loja no Fitily: o aviso "boleto vence hoje" precisa do link do boleto, que o Fitily não dá — não sai.'); return { enfileirados: 0, skipped: 0, failed: 0, details: [] }; }
     const lista = await require('./fitily-cobranca').lerInadimplentes({ diasMin: cfg.lerDias() });
     return enfileirar(lista, { dry, modo });
