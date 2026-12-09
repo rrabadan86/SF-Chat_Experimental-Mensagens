@@ -1121,7 +1121,7 @@ async function reinicializar() {
   reconectando = true;
   try {
     log('♻️  Frame do WhatsApp morto — reinicializando o cliente...');
-    try { if (client) await client.destroy(); } catch (_) { /* já morto */ }
+    try { if (client) await fecharClienteMorto(client); } catch (_) { /* já morto */ }
     pronto = false;
     initPromise = null;
     gruposCache.clear();
@@ -1140,6 +1140,26 @@ async function reinicializar() {
     reconectando = false;
   }
 }
+
+// ENV-09: a página do WhatsApp Web recarregou (atualização do WhatsApp ou logout) e a
+// biblioteca, ao se religar, tropeça em "Failed to add page binding with name
+// onQRChangedEvent: ... already exists!". O erro escapa como rejeição solta e o cliente
+// fica parado: sem QR, sem conectar, sem enviar. (Bueno, 09/12/2026: às 06:02 — nenhum
+// envio da manhã saiu até alguém reiniciar o robô.) Agora o robô recria o cliente na hora
+// (com a sessão salva; sem sessão, o QR aparece no painel), no máximo 1 vez a cada 10 min.
+function ehErroDeReligar(e) {
+  return /Failed to add page binding|window\[['"]on\w+['"]\] already exists/i.test(String((e && e.message) || e || ''));
+}
+let ultimoReligar = 0;
+function religarSeTravou(e, agora = Date.now()) {
+  if (!client || !ehErroDeReligar(e)) return false;
+  if (agora - ultimoReligar < 10 * 60 * 1000) return false;
+  ultimoReligar = agora;
+  log('♻️  A página do WhatsApp recarregou e a biblioteca não se religou (' + ((e && e.message) || e) + ') — recriando o cliente.');
+  setTimeout(() => { reinicializar().catch(() => {}); }, 3000);
+  return true;
+}
+process.on('unhandledRejection', (e) => { try { religarSeTravou(e); } catch (_) {} });
 
 /**
  * Watchdog do WhatsApp: a cada ~15 min confere o estado (getState). Se o frame
@@ -1207,7 +1227,7 @@ module.exports = {
   codigoVencido, sendTexto, sendMidia, sendGrupo, acharGrupo, listarGrupos, normGrupo, escolherGrupo, erroGrupoNaoAchado,
   getCommonGroups, removerDoGrupo, sendGrupoComMencao, sendGrupoMidia, sendGrupoMidiaComMencao,
   iniciarKeepAlive, destroy, toChatId, MessageMedia, conferirResposta,
-  avaliarKeepAlive, garantirPecas,
+  avaliarKeepAlive, garantirPecas, ehErroDeReligar,
 };
 
 // ── Standalone: escanear o QR pela 1ª vez e deixar a sessão salva ────────────

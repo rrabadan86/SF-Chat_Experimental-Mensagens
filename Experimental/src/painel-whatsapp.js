@@ -1466,6 +1466,20 @@ function paginaHoje(dia) {
       <div class="d"><span class="who">${who}</span> <span class="ctx">· ${esc(e.contexto)}</span>${pvNode}${reenviar}${refazer}</div></div>`;
   }).join('');
 
+  // PAI-13: os envios automáticos que falharam ou não rodaram (a mesma lista da Saúde)
+  // aparecem no topo do Log de hoje — o Log não mostrava quem nem chegou a rodar.
+  let problemasAuto = '';
+  if (ehHoje) {
+    try {
+      const ea = require('./envios-auto').envioProblemas({ esc });
+      if (ea && ea.problemas.length) {
+        problemasAuto = `<div class="sec-t">Envios automáticos com problema (${ea.problemas.length})</div>
+    <div class="card sd-card"><div class="sd-top"><span class="sd-muted">${ea.resumo}</span><span class="sd-pill sd-${ea.cor}">${ea.pill}</span></div>
+      ${[...ea.problemas, ea.nota].map(l => `<div class="sd-line">${l}</div>`).join('')}</div>`;
+      }
+    } catch (_) { problemasAuto = ''; }
+  }
+
   const corpo = `<div class="wrap">
     <style>
       .pvmore{margin-top:2px}
@@ -1500,6 +1514,7 @@ function paginaHoje(dia) {
       <div class="stat err"><div class="n">${r.falhas}</div><div class="l">⚠️ falhas</div></div>
     </div>
     <div class="ui-secoes">
+    ${problemasAuto}
     <div class="sec-t">Por tipo de envio</div>
     <div class="card">
       ${jobs || '<div class="vazio">Nenhum envio registrado ' + (ehHoje ? 'hoje' : 'neste dia') + ' ainda.</div>'}
@@ -1555,7 +1570,7 @@ function paginaHoje(dia) {
         })();
       }).catch(function(){ st.textContent='❌ erro de rede'; b.disabled=false; hjOcupado=false; });
   }
-  </script>${ehHoje ? '<script>setInterval(function(){ if(!hjOcupado && !document.querySelector(\'.hj-re[open]\')) location.reload(); },60000)</script>' : ''}`;
+  </script>${ehHoje ? '<script>setInterval(function(){ if(!hjOcupado && !document.querySelector(\'.hj-re[open]\') && !document.querySelector(\'.sd-rodar-msg:not(:empty)\')) location.reload(); },60000)</script>' : ''}`;
   return chrome({ tab: 'Log', h1: 'Log — o que o robô fez', p: ehHoje ? 'Todos os envios de <b>hoje</b>, em tempo quase real.' : `Envios do dia <b>${esc(fmtData(d))}</b>.` }, 'msg', corpo);
 }
 
