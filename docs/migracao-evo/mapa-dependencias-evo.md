@@ -554,12 +554,13 @@ Regra FIT-07. `fonte-robo.js` escolhe o leitor (EVO ou Fitily) e cada job lê na
 - resumo do dia: `/daily-summary`; trancadas: `suspensions` de `/students`; Circuito de sábado: `/schedule`;
 - aniversários, planilha/tags, renovação (do dia e do mês), ausentes: `fitily-alunas.js` (`/students`);
 - foto das alunas ativas: `run_ativas_foto.py` com `fitily.membros_como_evo` (boas-vindas, indicação, vence hoje e saída dos grupos usam essa foto);
-- cobrança: `fitily-cobranca.js` (`/charges`), toda como "saldo devedor" (sem link).
+- cobrança: `fitily-cobranca.js` (`/charges`), toda como "saldo devedor" (sem link);
+- contrato sem assinatura: `fitily-assinatura.js` — gera o link (`POST /contracts/{id}/acceptance-link`, que cancela o anterior) só para contrato novo depois da virada, uma vez, e reaproveita enquanto vale; link da recepção em aberto não é tocado (decisão do dono, 09/12/2026).
 
 Não rodam na loja Fitily (sem rota de leitura ou só com gravação): boleto vence hoje (sem link),
-contrato sem assinatura (`POST /contracts/{id}/acceptance-link`), bloqueio do app, antecedência do
+bloqueio do app, antecedência do
 FREE, grade de fixas (e os números que ela dá: ocupação, TKM, faturamento) e pagamento dos professores.
-Grade do Circuito no Cadastro Express (`slots_circuito.py`) ainda lê o EVO.
+Grade do Circuito no Cadastro Express (`slots_circuito.py`): vem do Fitily (a conferência do serviço no EVO é pulada).
 
 Conferido no Fitily de testes: experimentais, aniversários, renovação, ausentes/trancadas, cobrança,
 foto das ativas e o ensaio (botão em Sistema de gestão).

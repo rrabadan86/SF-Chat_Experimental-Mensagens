@@ -127,3 +127,51 @@ test('FIT-07 ensaio nunca envia: só GET no Fitily, não enfileira e grava só o
   assert.doesNotMatch(fonteEnsaio, /wa-client|enfileirar|sendMessage|registrarDia|outbox/i);
   fs.rmSync(dir, { recursive: true, force: true });
 }));
+
+test('FIT-07 assinatura no Fitily: só contrato novo; gera o link uma vez e reaproveita; não mexe no link da recepção', comChave(async () => {
+  const { ambienteIsolado, semEsperas } = require('../ajuda');
+  const amb = ambienteIsolado(); const volta = semEsperas();
+  process.env.NODE_ENV = 'test'; process.env.SF_AGORA = '2026-12-09T10:07:00-03:00';
+  try {
+    amb.req('fonte-gestao').sistema = () => 'fitily';
+    const wa = amb.whatsappFalso();
+    const contrato = (id, st) => ({ contractId: id, planName: 'SLIMFIT 3X', startDate: '2026-12-01', endDate: '2027-11-30', acceptance: { status: st } });
+    const alunas = [
+      { ...pessoa('F1', 501, 'Ana Lima', '+5561999990001'), personStatus: 'ativa', contracts: [contrato('c1', 'not_requested')] },
+      { ...pessoa('F2', null, 'Bia Nova', '+5561999990002'), personStatus: 'ativa', contracts: [contrato('c2', 'pending')] },
+    ];
+    const metodos = [];
+    const fetchFn = async (url, o) => {
+      metodos.push(o.method + ' ' + url.replace(/^https:\/\/fitily\.invalido\/v1\/integrations/, '').replace(/\?.*/, ''));
+      if (o.method === 'POST') return { ok: true, status: 200, json: async () => ({ url: 'https://assinar.exemplo/' + url.split('/').slice(-2, -1)[0], expiresAt: '2026-12-12T00:00:00Z' }) };
+      return resposta({ items: alunas, nextCursor: null });
+    };
+    const as = amb.req('assinaturas');
+    // 1ª leitura depois da virada: os contratos que já existiam (vieram do EVO) ficam de fora.
+    await as.runAssinaturas({ log: () => {}, opc: { fetchFn } });
+    assert.strictEqual(wa.enviados.length, 0);
+    assert.ok(!metodos.some(m => m.startsWith('POST')), 'contrato migrado não gera link');
+    // Contratos novos: c3 ninguém pediu (o robô gera), c4 a recepção já mandou (não mexe).
+    alunas[0].contracts.push(contrato('c3', 'not_requested'));
+    alunas[1].contracts.push(contrato('c4', 'pending'));
+    await as.runAssinaturas({ log: () => {}, opc: { fetchFn } });
+    assert.deepStrictEqual(wa.enviados.map(e => [e.tel, e.chave]), [['5561999990001', 'assinatura_contrato']]);
+    assert.match(wa.enviados[0].texto, /https:\/\/assinar\.exemplo\/c3/);
+    assert.deepStrictEqual(metodos.filter(m => m.startsWith('POST')), ['POST /contracts/c3/acceptance-link']);
+    const bia = as.candidatas().lista.find(x => x.contrato === 'c4');
+    assert.match(bia.motivo, /recepção já mandou o link/);
+    // Mesmo dia: não repete (ALU-07). Dia seguinte: reaproveita o link (não gera outro, que cancelaria o 1º).
+    await as.runAssinaturas({ log: () => {}, opc: { fetchFn } });
+    assert.strictEqual(wa.enviados.length, 1);
+    process.env.SF_AGORA = '2026-12-10T10:07:00-03:00';
+    alunas[0].contracts[1].acceptance.status = 'pending';
+    await as.runAssinaturas({ log: () => {}, opc: { fetchFn } });
+    assert.strictEqual(wa.enviados.length, 2);
+    assert.strictEqual(metodos.filter(m => m.startsWith('POST')).length, 1, 'reaproveitou o link que o robô gerou');
+    // Simulação (dry) nunca grava no Fitily.
+    process.env.SF_AGORA = '2026-12-11T10:07:00-03:00';
+    const antes = metodos.length;
+    await as.runAssinaturas({ dry: true, log: () => {}, opc: { fetchFn } });
+    assert.ok(!metodos.slice(antes).some(m => m.startsWith('POST')));
+  } finally { delete process.env.SF_AGORA; volta(); amb.limpar(); }
+}));
