@@ -1874,11 +1874,17 @@ function linkRecepcao(): string {
   try { return linkRecepcaoDe(carregarPrompt(), lerAlunasCfg().recepcaoNumero); } catch { return ""; }
 }
 
-function registrarAgendamento(telefone: string, nome: string, when: string) {
+// IND-02: o canal do agendamento é o de onde ele veio. O Cadastro Express entra na mesma
+// fila que a SoFIA também consome; quando era a SoFIA que agendava, ele saía como "SoFIA"
+// no Funil e a recepção era avisada do cadastro que ela mesma fez (Lago Norte, 09/12/2026).
+export function canalDoAgendamento(origem: string): string {
+  return String(origem || "").trim().toLowerCase() === "express" ? "express" : "sofia";
+}
+function registrarAgendamento(telefone: string, nome: string, when: string, canal: string = "sofia") {
   try {
     const tel = String(telefone || "").replace(/\D/g, "");
     if (!tel) return;
-    fs.appendFileSync(AGENDOU_FILE, JSON.stringify({ telefone: tel, nome: nome || "", when: when || "", canal: "sofia", em: Date.now() }) + "\n", "utf8");
+    fs.appendFileSync(AGENDOU_FILE, JSON.stringify({ telefone: tel, nome: nome || "", when: when || "", canal, em: Date.now() }) + "\n", "utf8");
   } catch (e: any) { console.log("⚠️  registrarAgendamento falhou:", e?.message ?? e); }
 }
 
@@ -1918,7 +1924,7 @@ async function bookNoEvo(telefone: string, nome: string, email: string, when: st
 
   if (resp.ok && data.ok) {
     console.log(`✅ AGENDADO NO EVO: ${nome} em ${data.when} (idProspect=${data.idProspect})`);
-    registrarAgendamento(telefone, nome, data.when); // avisa o painel (auto-tag + notificação)
+    registrarAgendamento(telefone, nome, data.when, canalDoAgendamento(origem)); // avisa o painel (auto-tag + notificação; Express sem aviso)
     return data.aviso ? { ok: true, when: data.when, aviso: String(data.aviso) } : { ok: true, when: data.when };
   }
   // Cadastro de OUTRA pessoa com o mesmo telefone (mãe x filha): a tela do painel

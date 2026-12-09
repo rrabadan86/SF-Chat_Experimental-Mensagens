@@ -35,7 +35,7 @@ o teste que a garante e a cobertura.
 
 Regras de código (sem as de processo): **95 de 120** com teste (61 inteiras, 34 em parte); **25** sem teste.
 
-Testes: 238 no total, 198 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 239 no total, 199 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -157,7 +157,7 @@ Testes: 238 no total, 198 ligados a uma regra. Os outros 40 conferem funções q
 | Código | Regra | Onde | Teste | Cobertura |
 |---|---|---|---|---|
 | IND-01 | Ativa = contrato vigente; trancada conta; tolerância de 7 dias | `ativas-dados.js`, `indicadores.js` | `indicadores-formulas.test.js` › IND-01 alunas ativas: mês em andamento<br>`indicadores-formulas.test.js` › IND-01 alunas ativas: quem venceu | ✅ |
-| IND-02 | Agendamento anotado na hora; o mesmo em 2 h conta uma vez | `agendou-registro.js` | `funil-agendamentos.test.js` › IND-02 funil: etiqueta trocada<br>`funil-agendamentos.test.js` › IND-02 funil: quem tem mais de 30<br>`funil-agendamentos.test.js` › IND-02 funil: agendamento conta mesmo sem<br>`funil-agendamentos.test.js` › IND-02 funil: o mesmo agendamento<br>`funil-agendamentos.test.js` › IND-02 IND-04 funil: agendamento antigo | ✅ |
+| IND-02 | Agendamento anotado na hora; o mesmo em 2 h conta uma vez | `agendou-registro.js`, `ChatBot/sofia.ts` | `funil-agendamentos.test.js` › IND-02 funil: etiqueta trocada<br>`funil-agendamentos.test.js` › IND-02 funil: quem tem mais de 30<br>`funil-agendamentos.test.js` › IND-02 funil: agendamento conta mesmo sem<br>`funil-agendamentos.test.js` › IND-02 funil: o mesmo agendamento<br>`funil-agendamentos.test.js` › IND-02 IND-04 funil: agendamento antigo<br>`funil-agendamentos.test.js` › IND-02 Cadastro Express conta como Express | ✅ |
 | IND-03 | Comparecimento = fez ÷ (fez + faltou) | `indicadores.js` | `indicadores-formulas.test.js` › IND-03 IND-04 funil: comparecimento | ✅ |
 | IND-04 | "Conversaram" = quem escreveu no período; remarcação no 1º agendamento | `indicadores.js` | `indicadores-formulas.test.js` › IND-03 IND-04 funil: comparecimento<br>`funil-agendamentos.test.js` › IND-02 IND-04 funil: agendamento antigo | ✅ |
 | IND-05 | Quem tem "Conversas da SoFIA" vê o Funil | `painel-base.js`, `painel-mensagens.js` | `perfis.test.js` › PAI-01..04 cada perfil | ✅ |

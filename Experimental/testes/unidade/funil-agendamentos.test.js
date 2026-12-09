@@ -130,3 +130,30 @@ test('IND-06 metas: mês fechado sem funil recebe o funil quando o histórico pa
     assert.strictEqual(metas.completar('2026-09', { funil: { agendaram: 5 } }), false, 'mês que nunca fechou não é criado aqui');
   } finally { amb.limpar(); }
 });
+
+// Lago Norte, 09/12/2026: cadastro feito no Express apareceu no Funil como "SoFIA" e a
+// recepção foi avisada — a SoFIA, que também consome a fila do Express, anotava "sofia".
+test('IND-02 Cadastro Express conta como Express mesmo quando a SoFIA executa o agendamento; botão da conversa conta como SoFIA', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const assert = require('node:assert');
+  const ts = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', 'ChatBot', 'sofia.ts'), 'utf8');
+  const m = /export function canalDoAgendamento\(origem: string\): string \{([\s\S]*?)\n\}/.exec(ts);
+  assert.ok(m, 'sofia.ts tem canalDoAgendamento');
+  const canal = new Function('origem', m[1]);
+  assert.strictEqual(canal('express'), 'express');
+  assert.strictEqual(canal(' Express '), 'express');
+  assert.strictEqual(canal(''), 'sofia', 'a própria SoFIA');
+  assert.strictEqual(canal('painel'), 'sofia', 'atendente pela conversa: como antes');
+  assert.match(ts, /registrarAgendamento\(telefone, nome, data\.when, canalDoAgendamento\(origem\)\)/);
+  // o painel não avisa a recepção de agendamento do Express
+  const auto = fs.readFileSync(path.resolve(__dirname, '..', '..', 'src', 'painel-automacao.js'), 'utf8');
+  assert.match(auto, /const pularAviso = String\(canal \|\| ''\)\.toLowerCase\(\) === 'express';/);
+  // o painel, quando é ele que executa o pedido, segue a mesma regra (botão da conversa = SoFIA)
+  const mp = /function canalDoPedido\(origem\) \{ return ([^}]*) \}/.exec(auto);
+  assert.ok(mp, 'painel-automacao.js tem canalDoPedido');
+  const canalPainel = new Function('origem', 'return ' + mp[1]);
+  assert.strictEqual(canalPainel('express'), 'express');
+  assert.strictEqual(canalPainel('painel'), 'sofia', 'botão 📅 Agendar dentro da conversa conta como SoFIA');
+  assert.match(auto, /canal: canalDoPedido\(op\.origem\)/);
+});

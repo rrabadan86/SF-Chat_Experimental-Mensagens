@@ -25,7 +25,7 @@ O resumo no WhatsApp e as telas usam os mesmos módulos (`ativas-dados.js`, `age
 - **IND-01** Ativa = contrato vigente; **trancada conta como ativa**; quem renova até **7 dias** depois do vencimento continua ativa (tolerância). (decisão do dono, 23/11/2026)
 
 ## Funil
-- **IND-02** Agendamento é anotado **na hora** em `agendou-registro.js` (SoFIA, Formulário, Express), sem depender de etiqueta; o mesmo agendamento visto em vários lugares em até **2 h** conta uma vez.
+- **IND-02** Agendamento é anotado **na hora** em `agendou-registro.js` (SoFIA, Formulário, Express), sem depender de etiqueta; o mesmo agendamento visto em vários lugares em até **2 h** conta uma vez. O canal é o de onde ele veio: **Cadastro Express conta como Express** (e não avisa a recepção) mesmo quando é a SoFIA que executa o agendamento; o botão **📅 Agendar dentro da conversa** conta como **SoFIA** (`canalDoAgendamento` em `sofia.ts`, `canalDoPedido` em `painel-automacao.js`). (decisão do dono, 09/12/2026)
 - **IND-03** Comparecimento = fez ÷ (fez + faltou) — quem ainda vai fazer não entra.
 - **IND-04** "Conversaram" = quem escreveu no período. Remarcação conta no período do **primeiro** agendamento.
 - **IND-05** Quem tem "Conversas da SoFIA" também vê o Funil (`podeFunil`). (decisão do dono, 23/11/2026)
