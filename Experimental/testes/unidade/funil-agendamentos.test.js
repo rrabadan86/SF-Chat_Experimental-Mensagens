@@ -133,7 +133,7 @@ test('IND-06 metas: mês fechado sem funil recebe o funil quando o histórico pa
 
 // Lago Norte, 09/12/2026: cadastro feito no Express apareceu no Funil como "SoFIA" e a
 // recepção foi avisada — a SoFIA, que também consome a fila do Express, anotava "sofia".
-test('IND-02 Cadastro Express conta como Express mesmo quando a SoFIA executa o agendamento', () => {
+test('IND-02 Cadastro Express conta como Express mesmo quando a SoFIA executa o agendamento; botão da conversa conta como SoFIA', () => {
   const fs = require('fs');
   const path = require('path');
   const assert = require('node:assert');
@@ -149,4 +149,11 @@ test('IND-02 Cadastro Express conta como Express mesmo quando a SoFIA executa o 
   // o painel não avisa a recepção de agendamento do Express
   const auto = fs.readFileSync(path.resolve(__dirname, '..', '..', 'src', 'painel-automacao.js'), 'utf8');
   assert.match(auto, /const pularAviso = String\(canal \|\| ''\)\.toLowerCase\(\) === 'express';/);
+  // o painel, quando é ele que executa o pedido, segue a mesma regra (botão da conversa = SoFIA)
+  const mp = /function canalDoPedido\(origem\) \{ return ([^}]*) \}/.exec(auto);
+  assert.ok(mp, 'painel-automacao.js tem canalDoPedido');
+  const canalPainel = new Function('origem', 'return ' + mp[1]);
+  assert.strictEqual(canalPainel('express'), 'express');
+  assert.strictEqual(canalPainel('painel'), 'sofia', 'botão 📅 Agendar dentro da conversa conta como SoFIA');
+  assert.match(auto, /canal: canalDoPedido\(op\.origem\)/);
 });

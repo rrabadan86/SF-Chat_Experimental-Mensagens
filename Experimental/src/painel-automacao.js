@@ -404,6 +404,8 @@ function bookConfig() {
 }
 // (estado "_bookInFlight" → painel-estado.js)
 // (estado "_circSlots" → painel-estado.js)
+// Canal do agendamento pedido pelo painel (mesma regra de canalDoAgendamento em ChatBot/sofia.ts).
+function canalDoPedido(origem) { return String(origem || '').trim().toLowerCase() === 'express' ? 'express' : 'sofia'; }
 async function processarExpressInbox() {
   if (E._bookInFlight) return;
   let pend = [];
@@ -430,7 +432,9 @@ async function processarExpressInbox() {
         if (r.ok && data && data.ok) {
           res = { ok: true, when: data.when || op.when };
           if (data.aviso) res.aviso = String(data.aviso);   // ex.: EVO não separou (mesmo e-mail)
-          try { sofia.registrarAgendou({ telefone, nome, when: res.when, canal: 'express' }); } catch (_) {}
+          // IND-02: Cadastro Express → Express; botão 📅 Agendar dentro da conversa (origem
+          // "painel") → SoFIA, como quando a própria SoFIA agenda (decisão do dono, 09/12/2026).
+          try { sofia.registrarAgendou({ telefone, nome, when: res.when, canal: canalDoPedido(op.origem) }); } catch (_) {}
         } else if (r.status === 409 && data && data.motivo === 'cadastro_existente' && data.existente) {
           // Cadastro de OUTRA pessoa com o mesmo e-mail/telefone (mãe x filha):
           // a tela decide sobrescrever ou criar novo, e reenvia com acao_duplicado.
