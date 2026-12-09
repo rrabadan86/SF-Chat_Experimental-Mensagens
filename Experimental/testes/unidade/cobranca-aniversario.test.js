@@ -64,3 +64,22 @@ test('ALU-09 aniversário: não manda quando o celular do cadastro é de OUTRA a
     assert.strictEqual(a.celularPeloNome('Natália'), null, 'só com nome completo');
   } finally { amb.limpar(); }
 });
+
+// Bueno, 09/12/2026: o EVO passou a recusar a busca ampla de boletos sem o token
+// anti-falsificação (erro 500) e só os boletos dos últimos 30 dias entravam na cobrança.
+test('COB-02 busca ampla de boletos leva o token do EVO (cabeçalho da tela ou campo da página)', () => {
+  const { tokenDosCabecalhos, comToken } = require(path.resolve(__dirname, '..', '..', 'src', 'inadimplentes.js'));
+  const cab = tokenDosCabecalhos({ accept: '*/*', requestverificationtoken: 'TOK-CAB' });
+  assert.deepStrictEqual(cab, { nome: 'requestverificationtoken', valor: 'TOK-CAB' });
+  assert.strictEqual(tokenDosCabecalhos({ accept: '*/*' }), null);
+  const r1 = comToken('page=1&pageSize=1000', cab, '');
+  assert.strictEqual(r1.headers.requestverificationtoken, 'TOK-CAB');
+  assert.strictEqual(r1.body, 'page=1&pageSize=1000');
+  const r2 = comToken('page=1', null, 'TOK/PAG+');
+  assert.strictEqual(r2.headers.RequestVerificationToken, 'TOK/PAG+');
+  assert.match(r2.body, /&__RequestVerificationToken=TOK%2FPAG%2B$/);
+  const r3 = comToken('page=1&__RequestVerificationToken=x', null, 'y');
+  assert.strictEqual(r3.body, 'page=1&__RequestVerificationToken=x', 'não duplica o campo');
+  const r4 = comToken('page=1', null, '');
+  assert.strictEqual(Object.keys(r4.headers).length, 2, 'sem token: só os cabeçalhos de antes');
+});

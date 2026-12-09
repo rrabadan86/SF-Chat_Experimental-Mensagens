@@ -102,6 +102,22 @@ function corpoAmplo(corpo, janela) {
   } catch (_) { return null; }
 }
 // Só nomes dos campos e as datas (para o log; sem dados de aluna).
+// O EVO passou a exigir o token anti-falsificação na busca de boletos (Bueno, 09/12/2026:
+// "The required anti-forgery form field \"__RequestVerificationToken\" is not present" → só
+// a carga padrão de 30 dias e os boletos mais antigos ficavam sem cobrança). A tela manda o
+// token num cabeçalho; repetimos o mesmo cabeçalho e, se a página tiver o campo, ele no corpo.
+function tokenDosCabecalhos(h) {
+  for (const [k, v] of Object.entries(h || {})) if (/verificationtoken|xsrf|csrf/i.test(k) && v) return { nome: k, valor: String(v) };
+  return null;
+}
+function comToken(corpo, tokenCab, tokenPagina) {
+  const headers = { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' };
+  if (tokenCab) headers[tokenCab.nome] = tokenCab.valor;
+  else if (tokenPagina) headers.RequestVerificationToken = tokenPagina;
+  let body = corpo;
+  if (tokenPagina && !/(^|&)__RequestVerificationToken=/.test(body)) body += '&__RequestVerificationToken=' + encodeURIComponent(tokenPagina);
+  return { headers, body };
+}
 function resumoCorpo(corpo) {
   try { return [...new URLSearchParams(corpo).entries()].map(([k, v]) => /\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2}|^(true|false|\d{1,4})$/.test(v) ? `${k}=${v}` : k).join('&').slice(0, 400); } catch (_) { return '?'; }
 }
@@ -162,8 +178,14 @@ async function lerInadimplentes({ aoTerminar = null } = {}) {
   let boletosCliente = null;   // boletos (com urlBoleto) do cliente em foco
   let telefoneAtual = null;    // telefone do cliente em foco (para boleto)
   let corpoBoletosTela = null; // corpo da CarregarListaBoletos que a PRÓPRIA tela enviou (modelo p/ a busca ampla)
+  let tokenBoletosTela = null; // cabeçalho anti-falsificação que a tela mandou junto
   page.on('request', (req) => {
-    try { if (!corpoBoletosTela && req.method() === 'POST' && /CarregarListaBoletos/i.test(req.url())) corpoBoletosTela = req.postData() || null; } catch (_) {}
+    try {
+      if (req.method() === 'POST' && /CarregarListaBoletos/i.test(req.url())) {
+        if (!corpoBoletosTela) corpoBoletosTela = req.postData() || null;
+        tokenBoletosTela = tokenDosCabecalhos(req.headers()) || tokenBoletosTela;
+      }
+    } catch (_) {}
   });
   page.on('response', async (res) => {
     try {
@@ -392,21 +414,25 @@ async function lerInadimplentes({ aoTerminar = null } = {}) {
         // em quando → o corpo fixo passou a dar erro 500), só trocando período e tamanho.
         const doModelo = corpoBoletosTela ? corpoAmplo(corpoBoletosTela, JANELA) : null;
         if (corpoBoletosTela) console.log(`   · modelo da tela: ${resumoCorpo(corpoBoletosTela)}`);
-        const tentativas = doModelo && doModelo !== corpoBoletosTela ? [doModelo, fixo] : [fixo];
+        const tentativas = doModelo && doModelo !== corpoBoletosTela && doModelo !== fixo ? [doModelo, fixo] : [fixo];
+        const tokenPagina = await frame.evaluate(() => {
+          const el = document.querySelector('input[name="__RequestVerificationToken"]') || document.querySelector('meta[name="__RequestVerificationToken"], meta[name="RequestVerificationToken"]');
+          return el ? (el.value || el.getAttribute('content') || '') : '';
+        }).catch(() => '');
+        console.log(`   · token do EVO: ${tokenBoletosTela ? 'cabeçalho da tela' : tokenPagina ? 'campo da página' : 'não achei'}`);
         let ampla = false;
         for (const body of tentativas) {
         if (ampla) break;
-        const resp = await frame.evaluate(async (body) => {
+        const req = comToken(body, tokenBoletosTela, tokenPagina);
+        const resp = await frame.evaluate(async (req) => {
           try {
             const r = await fetch('/Financeiro/Boletos/CarregarListaBoletos', {
-              method: 'POST', credentials: 'include',
-              headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' },
-              body,
+              method: 'POST', credentials: 'include', headers: req.headers, body: req.body,
             });
             const t = await r.text();
             return { ok: r.ok, status: r.status, text: t.slice(0, 8_000_000) };
           } catch (e) { return { ok: false, error: String(e) }; }
-        }, body);
+        }, req);
         if (resp && resp.ok && resp.text) {
           const d = JSON.parse(resp.text);
           const l = Array.isArray(d) ? d : (d.Data || d.data || d.$values || []);
@@ -624,7 +650,7 @@ function enfileirar(lista, { dry = false, modo = 'todos' } = {}) {
   return res;
 }
 
-module.exports = { lerInadimplentes, runInadimplentes, enfileirar, diasDeAtraso, ehRecorrente, fmtData, OUTBOX_FILE };
+module.exports = { lerInadimplentes, runInadimplentes, enfileirar, diasDeAtraso, ehRecorrente, fmtData, OUTBOX_FILE, tokenDosCabecalhos, comToken };
 
 // ─── CLI ────────────────────────────────────────────────────────────────────
 if (require.main === module) {

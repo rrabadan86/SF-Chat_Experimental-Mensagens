@@ -35,7 +35,7 @@ o teste que a garante e a cobertura.
 
 Regras de código (sem as de processo): **95 de 120** com teste (61 inteiras, 34 em parte); **25** sem teste.
 
-Testes: 237 no total, 197 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 238 no total, 198 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -69,7 +69,7 @@ Testes: 237 no total, 197 ligados a uma regra. Os outros 40 conferem funções q
 | ALU-08 | Quem não renovou sai dos grupos | `saidas-grupos.js` | — | ❌ |
 | ALU-09 | Aniversário: coluna certa; não manda se o celular é de outra aluna | `aniversariantes.js`, `evo-tabela-aniversario.js` | `cobranca-aniversario.test.js` › ALU-09 aniversário<br>`aniversario-tabela.test.js` › EVO-02 ALU-09 lê a data | ✅ |
 | COB-01 | Cobrança no máximo 1×/dia; só marca com envio confirmado | `inadimplentes.js` | `cobranca-aniversario.test.js` › COB-01 cobrança | ✅ |
-| COB-02 | Boleto vencido há 2+ dias e aviso no dia do vencimento | `inadimplentes.js`, `inadimplentes-config.js` | `cobranca-aniversario.test.js` › COB-02 cobrança | parcial: o prazo de 2+ dias ajustável no painel sem teste |
+| COB-02 | Boleto vencido há 2+ dias e aviso no dia do vencimento | `inadimplentes.js`, `inadimplentes-config.js` | `cobranca-aniversario.test.js` › COB-02 cobrança<br>`cobranca-aniversario.test.js` › COB-02 busca ampla de boletos | parcial: o prazo de 2+ dias ajustável no painel sem teste |
 | COB-03 | Bloqueio do app com pendência há 11+ dias | `bloqueio-app.js` | — | ❌ |
 | GRP-01 | Resumo da semana "Rodar de novo" vale como o envio do dia | `resumo-semanal.js` | `resumo-semana-refazer.test.js` › GRP-01 resumo da semana: rodar de novo<br>`resumo-semana-refazer.test.js` › GRP-01 ENV-02 resumo da semana: se o WhatsApp falhar<br>`resumo-semana-refazer.test.js` › GRP-01 o Log oferece | ✅ |
 | GRP-02 | Circuito: convocatória quarta e lembrete sexta, só com Circuito no sábado | `enviar-circuito.js` | — | ❌ |
