@@ -35,7 +35,7 @@ o teste que a garante e a cobertura.
 
 Regras de código (sem as de processo): **95 de 120** com teste (61 inteiras, 34 em parte); **25** sem teste.
 
-Testes: 239 no total, 199 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 241 no total, 201 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -91,7 +91,7 @@ Testes: 239 no total, 199 ligados a uma regra. Os outros 40 conferem funções q
 | PAI-10 | Demonstração: nenhum POST executa | `painel-mensagens.js`, `demo-guard.js` | — | ❌ |
 | PAI-11 | Tela nova entra em `TELAS` de `telas.js` | `testes/tela/telas.js` | — | processo |
 | PAI-12 | Usuário criado/redefinido cria a própria senha no primeiro acesso | `usuarios.js`, `painel-mensagens.js`, `painel-publicas.js` | `trocar-senha.test.js` › PAI-12 primeiro acesso | ✅ |
-| PAI-13 | Log de envios de hoje mostra os envios automáticos com problema (mesma lista da Saúde) | `envios-auto.js`, `painel-whatsapp.js`, `painel-indicadores.js` | `envios-auto.test.js` › PAI-13 envios automáticos com problema | ✅ |
+| PAI-13 | Log de envios de hoje mostra os envios automáticos com problema (mesma lista da Saúde) | `envios-auto.js`, `painel-whatsapp.js`, `painel-indicadores.js` | `envios-auto.test.js` › PAI-13 envios automáticos com problema<br>`envios-auto.test.js` › PAI-13 todo ▶️ Rodar agora | ✅ |
 
 ## Padrão visual (`visual.md`)
 
@@ -121,7 +121,7 @@ Testes: 239 no total, 199 ligados a uma regra. Os outros 40 conferem funções q
 | SOF-10 | A IA só recebe as ferramentas da SoFIA (`tools: []`) | `ChatBot/sofia.ts` | `ia-conta.test.js` › SOF-10 SoFIA | parcial: conferido pelo texto do código |
 | SOF-11 | Modelos da IA pelo painel; Haiku 5.5 só extração e sem pensamento | `sofia-editor.js`, `painel-sofia.js`, `ChatBot/sofia.ts` | `ia-modelos.test.js` › SOF-11 modelos<br>`ia-modelos.test.js` › SOF-11 SoFIA | parcial: o TypeScript é conferido pelo texto do código |
 | SOF-13 | Já fez experimental: sem perguntar da aula antiga, convite para a aula para relembrar (gratuita) | `ChatBot/sofia.ts`, `painel-sofia.js` | `sofia-historico.test.js` › SOF-13 já fez experimental | parcial: conferido pelo texto do código (o que a IA responde só se vê na conversa) |
-| SOF-14 | Conversa nova: cumprimento do período e abertura antes do agendamento | `ChatBot/sofia.ts` | `sofia-historico.test.js` › SOF-14 conversa nova | parcial: conferido pelo código (o que a IA responde só se vê na conversa) |
+| SOF-14 | Conversa nova: cumprimento do período e abertura antes do agendamento | `ChatBot/sofia.ts` | `sofia-historico.test.js` › SOF-14 conversa nova<br>`sofia-historico.test.js` › SOF-14 se a IA pular a abertura | parcial: conferido pelo código (o que a IA responde só se vê na conversa) |
 | SOF-15 | Agenda na mesma resposta com horário + nome + e-mail; indicação depois do ok | `ChatBot/sofia.ts`, `ChatBot/sofia-prompt.default.txt`, `ChatBot/sofia-prompt.setorbueno.txt` | `sofia-historico.test.js` › SOF-15 agenda assim que tem | parcial: conferido pelo texto (o que a IA faz só se vê na conversa) |
 | SOF-16 | Não responde a contas do sistema da Meta/WhatsApp (código do Facebook, avisos de anúncio) | `ChatBot/sofia.ts`, `ChatBot/sofia-listener.ts` | `sofia-historico.test.js` › SOF-16 mensagem do sistema | ✅ |
 | SOF-17 | Aluna: a SoFIA não mexe na conta dela; avisa a recepção e manda o link do WhatsApp da recepção | `ChatBot/sofia.ts`, prompts padrão, `painel-sofia.js` | `sofia-alunas.test.js` › SOF-17 aluna: a SoFIA não tem mais<br>`sofia-alunas.test.js` › SOF-17 aluna: o link vai para<br>`sofia-alunas.test.js` › SOF-17 aluna: prompts padrão | parcial: conferido pelo código e pelo texto dos prompts (o que a IA responde só se vê na conversa) |

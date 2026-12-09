@@ -38,3 +38,17 @@ test('PAI-13 envios automáticos com problema: a mesma lista na Saúde e no Log 
   assert.strictEqual(ok.problemas.length, 0);
   assert.strictEqual(ok.nota, '');
 });
+
+test('PAI-13 todo ▶️ Rodar agora da Saúde e do Log aponta para um job que o painel aceita e o robô sabe rodar (Circuito incluído)', () => {
+  const { RODAR } = require(path.resolve(__dirname, '..', '..', 'src', 'envios-auto.js'));
+  const { JOBS_DO_LOG } = require(path.resolve(__dirname, '..', '..', 'src', 'painel-whatsapp.js'));
+  const aceitos = new Set(JOBS_DO_LOG.map(j => j[1]));
+  const sched = fs.readFileSync(path.resolve(__dirname, '..', '..', 'src', 'scheduler.js'), 'utf8');
+  const ini = sched.indexOf('const EXEC = {', sched.indexOf('function iniciarRodarJobWatcher'));
+  const exec = sched.slice(ini, sched.indexOf('\n  };', ini));
+  for (const [chave, [job]] of Object.entries(RODAR)) {
+    assert.ok(aceitos.has(job), `${chave} → ${job}: o painel aceita`);
+    assert.match(exec, new RegExp('\\b' + job + ':'), `${chave} → ${job}: o robô sabe rodar`);
+  }
+  assert.ok(RODAR.circuitoConvoca && RODAR.circuitoLembrete, 'Circuito tem o botão');
+});

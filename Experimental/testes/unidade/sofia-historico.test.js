@@ -100,3 +100,22 @@ test('SOF-16 mensagem do sistema da Meta/WhatsApp: a SoFIA não responde (e lead
   const li = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia-listener.ts'), 'utf8');
   assert.match(li, /if \(doSistema\) \{ log\([^)]*\); return; \}/, 'o listener nem agenda a resposta (sem "digitando")');
 });
+
+// Bueno, 09/12/2026 (17:55): de novo "Gostaria de agendar uma aula gratuita!" e a 1ª resposta
+// foi só a grade — a IA ignorou o lembrete. Agora a SoFIA garante a abertura no código.
+test('SOF-14 se a IA pular a abertura na 1ª resposta, a SoFIA põe o cumprimento e as boas-vindas na frente', () => {
+  const ts = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia.ts'), 'utf8');
+  const m = /export function garantirAbertura\(resposta: string, cumprimento: string, prompt: string\): string \{([\s\S]*?)\n\}/.exec(ts);
+  assert.ok(m, 'sofia.ts tem garantirAbertura');
+  const f = new Function('resposta', 'cumprimento', 'prompt', m[1]);
+  const prompt = 'Ex.:\n  "Boa noite! 😊 Tudo bem com você?\n  Seja muito bem-vinda ao SlimFit *Goiânia* do Setor Bueno! Sou a Sofia 💛"\n';
+  const r = f('Aqui está a nossa grade de horários 👇 https://x/grade\n\nQual dia e horário ficam melhores pra você? 😊', 'Boa tarde', prompt);
+  assert.match(r, /^Boa tarde! 😊 Tudo bem com você\?\nSeja muito bem-vinda ao SlimFit \*Goiânia\* do Setor Bueno! Sou a Sofia 💛\n\nAqui está a nossa grade/);
+  const ok = 'Boa tarde! 😊 Tudo bem com você?\nSeja muito bem-vinda…\n\nAqui está a grade';
+  assert.strictEqual(f(ok, 'Boa tarde', prompt), ok, 'com abertura: não mexe');
+  assert.match(f('Oi', 'Bom dia', 'sem exemplo'), /Seja muito bem-vinda ao SlimFit! Sou a Sofia 💛/);
+  assert.strictEqual(f('', 'Bom dia', prompt), '', 'resposta vazia continua vazia');
+  // só quando o lembrete da abertura foi pedido; e o log diz por que não foi
+  assert.match(ts, /if \(abertura\) \{\n    const antes = resposta;\n    resposta = garantirAbertura\(resposta, cumprimentoDoPeriodo\(\)\.cumprimento, promptBase\);/);
+  assert.match(ts, /\(abertura\) \$\{telefone\}: 1ª resposta da sessão — abertura:/);
+});

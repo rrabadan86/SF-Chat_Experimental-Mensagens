@@ -23,6 +23,7 @@ const RODAR = {
   encerramentoManha: ['encerramento', true], encerramentoTarde: ['encerramento', true], noShowEncerraManha: ['encerramento', true], noShowEncerraTarde: ['encerramento', true], retomadaEncerra: ['encerramento', true],
   semResposta1: ['semResposta', true], semResposta2: ['semResposta', true], semRespostaEquipe1: ['semRespostaEquipe', true], semRespostaEquipe2: ['semRespostaEquipe', true],
   slotsPushDia: ['slotsPush', true], slotsPushNoite: ['slotsPush', true], gradeFixas: ['gradeFixas', true], ativasFoto: ['ativasFoto', true],
+  circuitoConvoca: ['circuitoConvoca', false], circuitoLembrete: ['circuitoLembrete', false],
   histExperimentais: ['historicoExperimentais', true], planilhaAniv: ['planilha', true], retomadaSofia: ['retomada', true], boasVindas: ['boasVindas', true], indicacao30: ['indicacao', true],
 };
 

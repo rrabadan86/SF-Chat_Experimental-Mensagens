@@ -790,6 +790,9 @@ function iniciarRodarJobWatcher() {
     planilha:          { nome: 'Leitura das alunas ativas — tags Aluna/Ex-aluna + planilha [manual]', fn: () => require('./planilha-aniversarios').runPlanilhaAniversarios(), timeoutMs: 20 * 60 * 1000 },
     // abre a ficha de cada devedora no EVO (pode passar dos 5 min padrão)
     inadimplentes:     { nome: 'Cobrança de inadimplentes [manual]', fn: () => require('./inadimplentes').runInadimplentes({ dry: false }), timeoutMs: 20 * 60 * 1000 },
+    // Circuito (GRP-02): a própria rotina confere na grade se há Circuito no sábado.
+    circuitoConvoca:   { nome: 'Circuito — convocatória [manual]', fn: () => require('./enviar-circuito').runCircuitoConvocacao(), timeoutMs: 15 * 60 * 1000 },
+    circuitoLembrete:  { nome: 'Circuito — lembrete [manual]', fn: () => require('./enviar-circuito').runCircuitoLembrete(), timeoutMs: 15 * 60 * 1000 },
     historicoExperimentais: { nome: 'Histórico de experimentais (professoras) [manual]', fn: () => require('./historico-experimentais').runHistoricoExperimentais(), timeoutMs: 45 * 60 * 1000 },
     // "Enviar agora" do resumo mensal (Indicadores → Alunas ativas): manda nos grupos sem marcar o mês como enviado
     resumoSemanal:     { nome: 'Resumo da semana no WhatsApp [manual]', fn: (pedido) => require('./resumo-semanal').enviar({ ate: pedido && pedido.ate, teste: true, log }), timeoutMs: 12 * 60 * 1000 },
