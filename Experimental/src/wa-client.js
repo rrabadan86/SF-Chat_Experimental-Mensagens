@@ -474,8 +474,22 @@ function initWhatsApp() {
     // biblioteca não percebe o QR. Copiamos o QR da página para o painel até alguém
     // escanear; aí fechamos com calma e subimos de novo, já com o login salvo.
     if (require('./wa-qr-tela').ehTelaDeEntrada(info) && client && client.pupPage) {
+      let ultimoQr = null;
       const res = await require('./wa-qr-tela').esperarQrPelaTela(client.pupPage, {
+        // "Conectar por código" do painel nesta tela nova (antes só funcionava no evento 'qr'
+        // da biblioteca, que esta tela não dispara — o painel ficava em "Gerando…").
+        pedirCodigo: () => pairingNumero,
+        aoCodigo: (code, numero) => {
+          log('📲 código de pareamento para ' + numero + ': ' + code);
+          waStatus.set('qr', null, { pairingCode: code, pairingNumero: numero });
+        },
+        aoCodigoFalhou: (motivo) => {
+          log('pareamento por código falhou (' + motivo + ') — voltando ao QR.');
+          pairingNumero = null; pairingPedido = false; pairingFalhas = 0;
+          waStatus.set('qr', ultimoQr);
+        },
         aoQr: (img) => {
+          ultimoQr = img;
           waStatus.set('qr', img);
           if (!qrAvisado) {
             qrAvisado = true;
