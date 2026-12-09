@@ -229,7 +229,7 @@ async function rodar({ dry = false } = {}) {
   let futurasAtivas = new Set();   // telefones (last8) com experimental FUTURA ativa = remarcados
   let ultimoErro = null;
   for (let t = 1; t <= 3; t++) {
-    const scraper = new EvoScraper();
+    const scraper = require('./fonte-robo').novoLeitor(); // EVO ou Fitily (FIT-07)
     try {
       await scraper.init();
       await scraper.login();

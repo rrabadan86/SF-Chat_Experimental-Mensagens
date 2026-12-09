@@ -547,6 +547,23 @@ Para a virada: a chave de produção da loja precisa ter **permissão de gravaç
 recusa POST com chave só de leitura) e as **origens** de SoFIA, formulário e Express escolhidas
 no painel.
 
+## Etapa 2A — robô pelo Fitily (construído em 09/12/2026, desligado até a virada)
+
+Regra FIT-07. `fonte-robo.js` escolhe o leitor (EVO ou Fitily) e cada job lê nas mesmas formas:
+- experimentais (confirmação, follow-up, faltas, histórico, comparecimento): `fitily-scraper.js` (`/trials`);
+- resumo do dia: `/daily-summary`; trancadas: `suspensions` de `/students`; Circuito de sábado: `/schedule`;
+- aniversários, planilha/tags, renovação (do dia e do mês), ausentes: `fitily-alunas.js` (`/students`);
+- foto das alunas ativas: `run_ativas_foto.py` com `fitily.membros_como_evo` (boas-vindas, indicação, vence hoje e saída dos grupos usam essa foto);
+- cobrança: `fitily-cobranca.js` (`/charges`), toda como "saldo devedor" (sem link).
+
+Não rodam na loja Fitily (sem rota de leitura ou só com gravação): boleto vence hoje (sem link),
+contrato sem assinatura (`POST /contracts/{id}/acceptance-link`), bloqueio do app, antecedência do
+FREE, grade de fixas (e os números que ela dá: ocupação, TKM, faturamento) e pagamento dos professores.
+Grade do Circuito no Cadastro Express (`slots_circuito.py`) ainda lê o EVO.
+
+Conferido no Fitily de testes: experimentais, aniversários, renovação, ausentes/trancadas, cobrança,
+foto das ativas e o ensaio (botão em Sistema de gestão).
+
 ## 10. Próximo passo sugerido
 
 Antes de escrever a camada "fonte de gestão":

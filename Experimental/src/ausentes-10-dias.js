@@ -344,6 +344,7 @@ function ehAtivo(contrato) {
 
 // ─── Coleta as ausentes no EVO ───────────────────────────────────────────────
 async function coletarAusentes(dias = DIAS_MIN) {
+  if (require('./fonte-robo').ehFitily()) return require('./fitily-alunas').ausentes(dias); // loja no Fitily (FIT-07)
   console.log('\n═══════════════════════════════════════════════════');
   console.log(`🚶 Buscando ausentes há ${dias} dias ou mais no EVO...`);
   console.log('═══════════════════════════════════════════════════\n');

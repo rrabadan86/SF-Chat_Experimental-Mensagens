@@ -193,6 +193,10 @@ function parseLinha(cols) {
  * Retorna array de { id, nome, nomeNorm, inicio, fim, dias, motivo, status }.
  */
 async function coletarTrancamentos(dias = 10, page = null) {
+  if (require('./fonte-robo').ehFitily()) { // loja no Fitily (FIT-07)
+    const { FitilyScraper } = require('./fitily-scraper');
+    return new FitilyScraper().coletarTrancamentos(dias);
+  }
   let browser = null, ownPage = page;
   if (!ownPage) {
     browser = await puppeteer.launch({

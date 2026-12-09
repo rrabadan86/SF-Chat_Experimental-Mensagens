@@ -23,7 +23,7 @@ async function runHistoricoExperimentais({ extras = LOTE_ANTIGO } = {}) {
   hist.setStatus({ estado: 'executando', inicio: Date.now(), fim: 0, msg: '', dias: 0, aulas: 0 });
   let dias = 0, aulas = 0, falhasSeguidas = 0;
   const EvoScraper = require('./evo-scraper');
-  const scraper = new EvoScraper();
+  const scraper = require('./fonte-robo').novoLeitor(); // EVO ou Fitily (FIT-07)
   try {
     await scraper.init();
     await scraper.login();

@@ -391,3 +391,55 @@ def ja_fez_experimental(cpf, email, telefone, pendentes=(), sessao=None):
             return True
     c = contato(telefone, sessao)
     return c.get("kind") == "lead" and str(c.get("status") or "").lower() == "experimental"
+
+
+# ───────────────────── alunas (foto das ativas — FIT-07) ─────────────────────
+def alunas(status="all", sessao=None, max_paginas=200):
+    """Todas as alunas do Fitily (/students), página por página até o fim (FIT-03)."""
+    out, cursor = [], ""
+    for _ in range(max_paginas):
+        params = {"status": status, "limit": 200}
+        if cursor:
+            params["cursor"] = cursor
+        j = _ler("/students", params, sessao)
+        out += j.get("items") or []
+        cursor = j.get("nextCursor")
+        if not cursor:
+            return out
+    raise FitilyErro("O Fitily devolveu páginas demais de alunas.")
+
+
+_STATUS_EVO = {"ativa": "active", "trancada": "suspended"}
+
+
+def chave_pessoa(a):
+    """Id da pessoa nos nossos arquivos: o número do EVO de quem veio da migração (o
+    histórico, as tags e os envios já usam esse número); quem é nova no Fitily, o id de lá."""
+    return str(a.get("evoId")) if a.get("evoId") not in (None, "") else str(a.get("id"))
+
+
+def membros_como_evo(itens):
+    """Alunas do Fitily no formato da lista /members do EVO, para a foto das ativas
+    (run_ativas_foto.py) fazer as mesmas contas. Devolve (membros, nomes, telefones)."""
+    membros, nomes, tels = [], {}, {}
+    hoje = agora_brasilia().date().isoformat()
+    for a in itens or []:
+        k = chave_pessoa(a)
+        st = _STATUS_EVO.get(a.get("personStatus"), "inactive")
+        ms = []
+        for c in a.get("contracts") or []:
+            canc = str(c.get("cancelledAt") or "")[:10]
+            fim = str(c.get("endDate") or "")[:10]
+            # Status do contrato como o EVO dava: cancelado, encerrado (já venceu) ou o da pessoa.
+            stc = "canceled" if canc else ("finished" if fim and fim < hoje else st)
+            ms.append({"name": c.get("planName") or "", "startDate": c.get("startDate"),
+                       "endDate": c.get("endDate"), "cancelDate": canc or None, "membershipStatus": stc})
+        nome = " ".join(str(a.get("name") or "").split())
+        membros.append({"idMember": k, "firstName": nome.split(" ")[0] if nome else "",
+                        "membershipStatus": st, "memberships": ms})
+        if nome:
+            nomes[k] = nome
+        t = only_digits(a.get("phoneE164") or a.get("phone"))
+        if t:
+            tels[k] = t
+    return membros, nomes, tels

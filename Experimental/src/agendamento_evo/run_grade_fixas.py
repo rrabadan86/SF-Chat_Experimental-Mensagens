@@ -21,6 +21,11 @@ import sys
 
 
 def main():
+    from evo_agendamento import fitily
+    if fitily.ativo():   # FIT-07: a grade de fixas é lida do EVO; na loja Fitily não roda
+        print(json.dumps({"ok": True, "fitily": True,
+                          "msg": "loja no Fitily: a grade de fixas é do EVO — não roda"}, ensure_ascii=False))
+        return
     ap = argparse.ArgumentParser()
     ap.add_argument("--semana", type=int, default=0,
                     help="offset de semana (0 = atual, -1 = anterior, 1 = próxima)")

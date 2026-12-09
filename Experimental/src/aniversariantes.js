@@ -106,6 +106,7 @@ async function fecharPopupNovaTela(page) {
 
 // ─── EVO: busca aniversariantes e filtra os de HOJE ────────
 async function buscarAniversariantesHoje() {
+  if (require('./fonte-robo').ehFitily()) return require('./fitily-alunas').aniversariantesHoje(); // loja no Fitily (FIT-07)
   console.log('\n═══════════════════════════════════════════════════');
   console.log('🎂 Buscando aniversariantes no EVO...');
   console.log('═══════════════════════════════════════════════════\n');

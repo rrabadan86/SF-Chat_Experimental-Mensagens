@@ -25,17 +25,17 @@ o teste que a garante e a cobertura.
 | Painel | 12 | 5 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
 | SoFIA | 17 | 1 | 13 | 3 | 0 |
-| EVO e aula experimental | 19 | 10 | 2 | 7 | 0 |
+| EVO e aula experimental | 20 | 10 | 3 | 7 | 0 |
 | Indicadores e tags | 12 | 11 | 0 | 1 | 0 |
 | Dados e segredos | 8 | 5 | 1 | 0 | 2 |
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 11 | 2 | 5 | 1 | 3 |
 | Testes | 10 | 5 | 0 | 0 | 5 |
-| **Total** | 132 | 60 | 33 | 25 | 14 |
+| **Total** | 133 | 60 | 34 | 25 | 14 |
 
-Regras de código (sem as de processo): **93 de 118** com teste (60 inteiras, 33 em parte); **25** sem teste.
+Regras de código (sem as de processo): **94 de 119** com teste (60 inteiras, 34 em parte); **25** sem teste.
 
-Testes: 222 no total, 182 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 228 no total, 188 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -149,6 +149,7 @@ Testes: 222 no total, 182 ligados a uma regra. Os outros 40 conferem funções q
 | FIT-04 | Comparação EVO × Fitily só lê; ativas pelo critério do EVO, casadas pelo número do EVO | `fitily-comparar.js`, `scheduler.js`, `painel-fitily.js` | `fitily.test.js` › FIT-04 comparação:<br>`fitily.test.js` › FIT-04 comparação nunca | ✅ |
 | FIT-05 | Origem das leads no Fitily: uma por canal, só da lista do Fitily | `fonte-gestao.js`, `painel-fitily.js` | `fitily.test.js` › FIT-05 origem | ✅ |
 | FIT-06 | Experimental pelo Fitily: mesma grade/retorno; só POST /trial-bookings; telefone de outra pessoa, aluna ou ex-aluna não marca; nascimento; AGE-01 pelo nosso log | `agendamento_evo/evo_agendamento/fitily.py`, `agendamento_evo/evo_agendamento/orchestrator.py`, `agendamento_evo/formulario_web/app.py`, `ChatBot/sofia.ts`, `painel-whatsapp.js` | `test_offline.py` › test_fit06_grade_do_fitily_no_formato_do_evo<br>`test_offline.py` › test_fit06_marcar_lead_nova_com_origem_do_canal<br>`test_offline.py` › test_fit06_telefone_de_outra_pessoa_aluna_e_ex_aluna_nao_marca<br>`test_offline.py` › test_fit06_respostas_do_fitily<br>`test_offline.py` › test_fit06_age01_no_fitily_pelo_nosso_log<br>`test_offline.py` › test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada | parcial: rotas do Flask sem teste (o CI não tem Flask); conferido no Fitily de testes |
+| FIT-07 | Robô pelo Fitily só na loja que virou, nas mesmas formas do EVO; cobrança sem link; jobs só do EVO não rodam; ensaio nunca envia | `fonte-robo.js`, `fitily-scraper.js`, `fitily-alunas.js`, `fitily-cobranca.js`, `fitily-ensaio.js`, `agendamento_evo/run_ativas_foto.py` | `fitily-robo.test.js` › FIT-07 o robô só lê do Fitily na loja que virou<br>`fitily-robo.test.js` › FIT-07 experimental do Fitily na forma da linha do EVO<br>`fitily-robo.test.js` › FIT-07 listas de alunas<br>`fitily-robo.test.js` › FIT-07 cobrança<br>`fitily-robo.test.js` › FIT-07 ensaio nunca envia<br>`test_offline.py` › test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo | parcial: os jobs inteiros (com WhatsApp) só na virada; leituras conferidas no Fitily de testes |
 
 ## Indicadores e tags (`indicadores.md`)
 

@@ -92,6 +92,7 @@ function _montarMensagem(res) {
  * desmarcação/falha, avisa no grupo da Equipe. Retorna um resumo.
  */
 async function runFreeAntecedencia({ dry = false } = {}) {
+  if (require('./fonte-robo').ehFitily()) { console.log('   ⏭️  Loja no Fitily: a antecedência do FREE é do EVO — não roda (FIT-07).'); return { total: 0, desmarcadas: 0, falhas: 0, postado: false, dry, janela: '', fitily: true }; }
   const dias = cfg.lerDias();
   const res = await _rodarPython({ dry, dias });
   if (res.ok === false) throw new Error(res.erro || 'falha na varredura');

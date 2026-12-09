@@ -3082,6 +3082,14 @@ const server = http.createServer(protegido((req, res) => {
         json(r.ok ? { ok: true } : { ok: false, erro: r.erro || 'A comparação não deu certo.' });
       }).catch(e => json({ ok: false, erro: (e && e.message) || String(e) }));
     }
+    // Ensaio (FIT-07): lê o Fitily e mostra quem o robô avisaria hoje — nunca envia.
+    if (req.method === 'POST' && url === '/wa/fitily/ensaio') {
+      try { req.resume(); } catch (_) {}
+      return require('./fitily-ensaio').rodar().then(r => {
+        try { auditoria.registrar(sess.usuario, 'fitily.ensaio', 'Ensaio do robô no Fitily', r.ok ? 'ok' : String(r.erro || (r.erros || []).map(e => e.erro).join('; '))); } catch (_) {}
+        json(r.erro && !r.itens ? { ok: false, erro: r.erro } : { ok: true });
+      }).catch(e => json({ ok: false, erro: (e && e.message) || String(e) }));
+    }
     if (req.method === 'POST' && url === '/wa/fitily/origens') {
       return lerCorpo(req, 1e4, corpo => {
         let o = {}; try { o = JSON.parse(corpo || '{}') || {}; } catch (_) {}
