@@ -219,6 +219,7 @@ async function syncMes(ano, mes, { log = console.log, completo = false, manual =
 // Job da madrugada: mês atual (e, nos 5 primeiros dias, também o mês anterior,
 // que é o que vai ser pago).
 async function runPagamentoSync({ log = console.log, completo = false, manual = false, ano, mes } = {}) {
+  if (require('../fonte-robo').ehFitily()) { log('   ⏭️  Loja no Fitily: a leitura do pagamento dos professores é do EVO — não roda (FIT-07).'); return { ok: true, fitily: true }; }
   try {
     if (ano && mes) return await syncMes(ano, mes, { log, completo, manual });
     const h = hojeSP(); const a = +h.slice(0, 4), m = +h.slice(5, 7), d = +h.slice(8, 10);

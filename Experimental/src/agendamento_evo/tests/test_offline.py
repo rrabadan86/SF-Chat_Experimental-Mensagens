@@ -792,6 +792,44 @@ def test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada():
     print("test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada OK")
 
 
+def test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo():
+    """FIT-07: as alunas do Fitily viram a lista /members do EVO e passam pelas mesmas contas
+    da foto das ativas: id = número do EVO (ou o do Fitily), trancada conta, ex-aluna não,
+    contrato cancelado ou vencido não vale, só Circuito fica de fora."""
+    from datetime import date
+    from evo_agendamento import fitily
+    import run_ativas_foto as foto
+    hoje = date.today()
+    ini, fim = (hoje.replace(day=1)).isoformat(), date(hoje.year + 1, 12, 31).isoformat()
+    itens = [
+        {"id": "F1", "evoId": 501, "name": "Ana  Lima", "phoneE164": "+5561999990001", "personStatus": "ativa",
+         "contracts": [{"planName": "SLIMFIT 3X", "startDate": ini, "endDate": fim}]},
+        {"id": "F2", "evoId": None, "name": "Bia Nova", "phoneE164": "+5561999990002", "personStatus": "trancada",
+         "contracts": [{"planName": "SLIMFIT 2X", "startDate": ini, "endDate": fim}]},
+        {"id": "F3", "evoId": 503, "name": "Carla Ex", "personStatus": "ex_aluna",
+         "contracts": [{"planName": "SLIMFIT 2X", "startDate": "2025-01-01", "endDate": "2025-06-30"}]},
+        {"id": "F4", "evoId": 504, "name": "Dani Circuito", "personStatus": "ativa",
+         "contracts": [{"planName": "CIRCUITO SLIM", "startDate": ini, "endDate": fim}]},
+        {"id": "F5", "evoId": 505, "name": "Eva Cancelou", "personStatus": "ativa",
+         "contracts": [{"planName": "SLIMFIT 3X", "startDate": ini, "endDate": fim, "cancelledAt": ini}]},
+    ]
+    membros, nomes, tels = fitily.membros_como_evo(itens)
+    ids = [m["idMember"] for m in membros]
+    assert ids == ["501", "F2", "503", "504", "505"], ids
+    assert nomes["501"] == "Ana Lima" and tels["F2"] == "5561999990002" and "503" not in tels
+    por = {m["idMember"]: m for m in membros}
+    assert por["F2"]["membershipStatus"] == "suspended" and por["503"]["membershipStatus"] == "inactive"
+    assert por["503"]["memberships"][0]["membershipStatus"] == "finished"
+    assert por["505"]["memberships"][0]["membershipStatus"] == "canceled"
+    assert foto.contrato_vigente(por["501"], hoje)[0] == "conta"
+    mot, _c, tranc, _f = foto.contrato_vigente(por["F2"], hoje)
+    assert mot == "conta" and tranc
+    assert foto.contrato_vigente(por["504"], hoje)[0] == "ignorado"
+    assert foto.contrato_vigente(por["505"], hoje)[0] == "sem"
+    print("test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo OK")
+
+
+
 if __name__ == "__main__":
     test_util()
     test_parse_when_ptbr()
@@ -817,4 +855,5 @@ if __name__ == "__main__":
     test_fit06_respostas_do_fitily()
     test_fit06_age01_no_fitily_pelo_nosso_log()
     test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada()
+    test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo()
     print("\nTodos os testes offline passaram. ✅")

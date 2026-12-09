@@ -62,6 +62,7 @@ async function lerAlunasComRetry() {
 
 
 async function buscarAlunasAniversario() {
+  if (require('./fonte-robo').ehFitily()) return require('./fitily-alunas').alunasAniversario(); // loja no Fitily (FIT-07)
   console.log('\n═══════════════════════════════════════════════════');
   console.log('🎂 Lendo alunas ativas + aniversários no EVO...');
   console.log('═══════════════════════════════════════════════════\n');

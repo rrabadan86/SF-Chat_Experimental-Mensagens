@@ -145,10 +145,15 @@ async function buscarCircuito(scraper) {
 // professora, horario }. gradeOk=false → não consegui ler (erro/login). gradeVazia=true
 // → a grade não carregou direito (não dá pra confiar no "sem Circuito"). Fecha o scraper.
 async function checarGradeSabado() {
-  const scraper = new EvoScraper();
+  const scraper = require('./fonte-robo').novoLeitor(); // EVO ou Fitily (FIT-07)
   try {
     await scraper.init();
     await scraper.login();
+    if (scraper.ehFitily) {   // Fitily: a aula de Circuito do sábado desta semana, pela API
+      const { hojeSP, diaSemana } = require('./relogio');
+      const hoje = hojeSP();
+      return await scraper.circuitoNoDia(hojeSP((6 - diaSemana(hoje) + 7) % 7));
+    }
     const res = await buscarCircuito(scraper);
     return Object.assign({ gradeOk: true }, res || { temCircuito: false, professora: null, horario: null, gradeVazia: true });
   } catch (e) {

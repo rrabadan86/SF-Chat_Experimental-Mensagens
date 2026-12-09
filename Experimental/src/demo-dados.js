@@ -543,4 +543,16 @@ gravar(path.join(DATA, 'fitily-comparacao.json'), { ok: true, em: AGORA - 2 * 36
     situacaoDiferente: [{ dia: dia(-4), hora: '08:00', nome: 'Daniela Souza', evo: 'veio', fitily: 'agendada' }] },
   cobrancas: { de: dia(-60), ate: dia(10), vencidas: 12, vencidasCents: 1135200, aVencer: 9, aVencerCents: 847800, pagas: 0, pagasCents: 0 },
   aulas: { de: hoje, ate: dia(6), total: 32, circuito: 1 } });
+gravar(path.join(DATA, 'fitily-ensaio.json'), { ok: true, em: AGORA - 3600e3, duracaoMs: 2600, hoje,
+  totais: { expHoje: 2, expAmanha: 1, aniversario: 1, aniversarioEx: 0, renovacao: 2, ausentes: 1, cobranca: 1 }, erros: [],
+  itens: [
+    { envio: 'expHoje', nome: 'Larissa Gomes', detalhe: '07:00 · SlimFit', celular: true },
+    { envio: 'expHoje', nome: 'Bianca Teles', detalhe: '18:00 · SlimFit', celular: true },
+    { envio: 'expAmanha', nome: 'Aline Fontes', detalhe: '09:30 · SlimFit', celular: false },
+    { envio: 'aniversario', nome: 'Patrícia Moreira Lima', detalhe: '', celular: true },
+    { envio: 'renovacao', nome: 'Renata Alves Costa', detalhe: 'SLIMFIT 3X · vence ' + dia(7).split('-').reverse().join('/'), celular: true },
+    { envio: 'renovacao', nome: 'Juliana Prado', detalhe: 'SLIMFIT 2X · vence ' + dia(7).split('-').reverse().join('/'), celular: true },
+    { envio: 'ausentes', nome: 'Camila Duarte Rocha', detalhe: 'última presença ' + dia(-12).split('-').reverse().join('/'), celular: true },
+    { envio: 'cobranca', nome: 'Daniela Souza', detalhe: 'venceu ' + dia(-5).split('-').reverse().join('/') + ' · 5 dias · R$ 389,00', celular: true },
+  ] });
 console.log(`demo-dados: ${Object.keys(conversas).length} conversas · ${Object.keys(contatos).length} contatos · ${Object.keys(aulas).length} experimentais · ${idsAtivos.length} alunas ativas · ${atividade.length} envios no log · ${indicadores.length} eventos do formulário.`);

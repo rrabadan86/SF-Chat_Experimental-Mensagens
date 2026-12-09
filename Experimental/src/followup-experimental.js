@@ -582,7 +582,7 @@ async function runFollowup(periodoFiltro, dataOverride = null) {
   console.log(`   Período: ${periodoLabel}\n`);
 
   // 1. Busca aulas de ontem com Presença
-  const scraper = new EvoScraper();
+  const scraper = require('./fonte-robo').novoLeitor(); // EVO ou Fitily (FIT-07)
   let alunos = [];
   try {
     await scraper.init();

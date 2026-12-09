@@ -79,6 +79,7 @@ let _slotsFalhas = 0, _slotsAlertado = false; // falhas SEGUIDAS do push_slots (
 // botão "Atualizar grade agora" do painel faz o mesmo sob demanda.
 let _gradeFixasRunning = false;
 function runGradeFixas(motivo) {
+  if (require('./fonte-robo').ehFitily()) return Promise.resolve({ ok: true, msg: 'loja no Fitily: a grade de fixas é do EVO — não roda (FIT-07)' });
   if (_gradeFixasRunning) return Promise.resolve({ ok: true, msg: 'já estava atualizando' });
   _gradeFixasRunning = true;
   return new Promise((fim) => {
@@ -483,7 +484,7 @@ function printJobSummary(title, classes, results) {
 async function scrapeComRetry(fn, label) {
   let ultimo;
   for (let t = 1; t <= 3; t++) {
-    const scraper = new EvoScraper();
+    const scraper = require('./fonte-robo').novoLeitor(); // EVO ou Fitily (FIT-07)
     try {
       await scraper.init();
       await scraper.login();

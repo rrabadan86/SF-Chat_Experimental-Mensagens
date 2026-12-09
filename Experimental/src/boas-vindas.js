@@ -129,6 +129,7 @@ function paraIndicacao({ hoje = hojeSP(), reg = lerReg(), jaAlunaOn } = {}) {
 // Links de assinatura (contratos vigentes não assinados) pela API do EVO: id → [{inicio, link}].
 async function linksAssinatura(log) {
   const mapa = new Map();
+  if (require('./fonte-robo').ehFitily()) return mapa; // loja no Fitily (FIT-07): sem link de assinatura
   try {
     const evo = require('./pagamento/evo-api');
     if (!evo.configurado()) return mapa;

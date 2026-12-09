@@ -282,6 +282,7 @@ async function dumpDiagnosticoStatus(page) {
 
 // ─── EVO: busca ex-alunas aniversariantes de HOJE ──────────
 async function buscarExAlunasHoje() {
+  if (require('./fonte-robo').ehFitily()) return require('./fitily-alunas').exAlunasAniversarioHoje(); // loja no Fitily (FIT-07)
   console.log('\n═══════════════════════════════════════════════════');
   console.log('🎂 Buscando EX-ALUNAS aniversariantes no EVO (Inativos)...');
   console.log('═══════════════════════════════════════════════════\n');

@@ -132,6 +132,10 @@ function candidatas({ hoje = hojeSP() } = {}) {
 }
 
 async function runAssinaturas({ dry = false, log = console.log } = {}) {
+  if (require('./fonte-robo').ehFitily()) { // FIT-07: o link de assinatura do Fitily é uma gravação (fora da FIT-01)
+    log('   ⏭️  Loja no Fitily: contrato sem assinatura não roda (o Fitily só gera o link gravando).');
+    return { enfileirados: 0, enviados: 0, skipped: 0, failed: 0, details: [] };
+  }
   const mensagens = require('./mensagens');
   await atualizarPendentes({ log });
   const cache = lerJson(CACHE, {});

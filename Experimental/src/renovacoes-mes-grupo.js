@@ -97,6 +97,10 @@ function montarMensagem(alunas, mesIndex, ano) {
 
 // ─── Lê no EVO os contratos que vencem no intervalo [inicio, fim] ───
 async function buscarContratosDoPeriodo(inicio, fim) {
+  if (require('./fonte-robo').ehFitily()) { // loja no Fitily (FIT-07)
+    const _iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return require('./fitily-alunas').contratosVencendo(_iso(inicio), _iso(fim));
+  }
   console.log('\n═══════════════════════════════════════════════════');
   console.log(`📋 Contratos a vencer no EVO — período ${fmtBR(inicio)} a ${fmtBR(fim)}`);
   console.log('═══════════════════════════════════════════════════\n');
