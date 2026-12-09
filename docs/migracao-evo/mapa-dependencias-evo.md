@@ -559,7 +559,7 @@ Regra FIT-07. `fonte-robo.js` escolhe o leitor (EVO ou Fitily) e cada job lê na
 Não rodam na loja Fitily (sem rota de leitura ou só com gravação): boleto vence hoje (sem link),
 contrato sem assinatura (`POST /contracts/{id}/acceptance-link`), bloqueio do app, antecedência do
 FREE, grade de fixas (e os números que ela dá: ocupação, TKM, faturamento) e pagamento dos professores.
-Grade do Circuito no Cadastro Express (`slots_circuito.py`) ainda lê o EVO.
+Grade do Circuito no Cadastro Express (`slots_circuito.py`): vem do Fitily (a conferência do serviço no EVO é pulada).
 
 Conferido no Fitily de testes: experimentais, aniversários, renovação, ausentes/trancadas, cobrança,
 foto das ativas e o ensaio (botão em Sistema de gestão).

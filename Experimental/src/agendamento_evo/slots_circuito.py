@@ -23,6 +23,10 @@ def main():
             "activity": s["activity"], "disponivel": s["disponivel"], "freeSpots": s["freeSpots"],
         })
     out = {"ok": True, "dias": dias}
+    from evo_agendamento import fitily
+    if fitily.ativo():   # FIT-07: na loja Fitily a grade já veio de lá; a conferência do serviço é do EVO
+        print(json.dumps(out, ensure_ascii=False))
+        return
     # Serviço do circuito que não libera nenhuma turma de circuito: explica à recepção.
     try:
         from evo_agendamento import config, EvoClient

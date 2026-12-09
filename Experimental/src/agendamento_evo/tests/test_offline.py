@@ -829,6 +829,29 @@ def test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo():
     print("test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo OK")
 
 
+def test_fit07_grade_do_circuito_no_express_sem_evo():
+    """FIT-07: na loja Fitily a grade do Circuito do Express vem do Fitily e o script não abre o EVO."""
+    import io, contextlib, json as _json
+    import slots_circuito
+    from evo_agendamento import fitily
+    import evo_agendamento
+    ant_at, ant_sl, ant_evo = fitily.ativo, slots_circuito.available_slots, evo_agendamento.EvoClient
+    chamou_evo = []
+    try:
+        fitily.ativo = lambda: True
+        slots_circuito.available_slots = lambda **k: [{"date": "2026-12-12", "idConfiguration": "s1", "activityDate": "2026-12-12 09:45",
+                                                       "time": "09:45", "activity": "Circuito", "disponivel": True, "freeSpots": 5}]
+        evo_agendamento.EvoClient = lambda *a, **k: chamou_evo.append(1)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            slots_circuito.main()
+        out = _json.loads(buf.getvalue().strip().splitlines()[-1])
+        assert out["dias"]["2026-12-12"][0]["time"] == "09:45" and "aviso" not in out and not chamou_evo
+    finally:
+        fitily.ativo, slots_circuito.available_slots, evo_agendamento.EvoClient = ant_at, ant_sl, ant_evo
+    print("test_fit07_grade_do_circuito_no_express_sem_evo OK")
+
+
 
 if __name__ == "__main__":
     test_util()
@@ -856,4 +879,5 @@ if __name__ == "__main__":
     test_fit06_age01_no_fitily_pelo_nosso_log()
     test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada()
     test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo()
+    test_fit07_grade_do_circuito_no_express_sem_evo()
     print("\nTodos os testes offline passaram. ✅")
