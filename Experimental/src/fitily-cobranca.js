@@ -11,6 +11,11 @@
  * O bloqueio do app (COB-03) também não roda aqui: mexe no login do app do EVO.
  */
 const fitilyApi = require('./fitily-api');
+
+// Cobrança pelo robô na loja Fitily: DESLIGADA. A baixa dos pagamentos no Fitily é manual,
+// então parcela paga pode aparecer como "não paga" e o robô cobraria quem já pagou.
+// (decisão do dono, 09/12/2026 — ele decide depois como ligar)
+const LIGADA = false;
 const { idDe } = require('./fitily-alunas');
 
 const soDig = (s) => String(s || '').replace(/\D/g, '');
@@ -54,4 +59,4 @@ async function lerInadimplentes({ diasMin, janelaDias = 365, opc, hoje = hojeIso
   return inadimplentesDe(itens, { diasMin, hoje });
 }
 
-module.exports = { lerInadimplentes, inadimplentesDe };
+module.exports = { LIGADA, lerInadimplentes, inadimplentesDe };

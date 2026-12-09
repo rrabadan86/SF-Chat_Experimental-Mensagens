@@ -227,10 +227,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--nomes", type=int, default=150, help="no máx. quantos nomes completos buscar no EVO nesta vez")
     ap.add_argument("--tempo", type=int, default=150, help="no máx. quantos segundos gastar buscando nomes (padrão 150)")
+    ap.add_argument("--fitily", action="store_true", help="ensaio: lê do Fitily mesmo antes da virada (exige --saida)")
+    ap.add_argument("--saida", default="", help="grava a foto neste arquivo (o ensaio usa um arquivo à parte, nunca a foto real)")
     args = ap.parse_args()
+    global ARQ
+    if args.fitily and not args.saida:
+        ap.error("--fitily só com --saida (a foto real não pode vir do Fitily antes da virada)")
+    if args.saida:
+        ARQ = os.path.abspath(args.saida)
     # Unidade que virou para o Fitily (FIT-02/FIT-07): as alunas vêm do Fitily, no formato
     # do EVO, e as contas abaixo são as mesmas. Nomes e celulares já vêm completos.
-    no_fitily = fitily.ativo()
+    no_fitily = fitily.ativo() or args.fitily
     evo = None if no_fitily else EvoClient()
     do_fitily = ({}, {})
     if no_fitily:

@@ -90,6 +90,18 @@ test('FIT-07 listas de alunas: aniversário pelo nascimento, renovação sem que
   assert.deepStrictEqual(aniv.map(a => [a.id, a.aniversario]), [['501', '09/12'], ['F2', '01/03'], ['503', '09/12']]);
 });
 
+test('FIT-07 ausentes depois da virada: presença de antes (no EVO) não conta; sem presença no Fitily conta do dia da virada', async () => {
+  const o = { hoje: HOJE, todas: ALUNAS, env: {} };
+  // virou há 20 dias: Ana (última presença no Fitily 20/11, depois da virada) está ausente;
+  assert.deepStrictEqual((await listas.ausentes(10, { ...o, desde: '2026-11-19' })).ausentes.map(a => a.nome), ['Ana Lima']);
+  // virou há 5 dias: ninguém tem 10 dias sem vir contando da virada.
+  assert.deepStrictEqual((await listas.ausentes(10, { ...o, desde: '2026-12-04' })).ausentes, []);
+  // virou há 30 dias e Ana não tem presença no Fitily: ausente desde a virada.
+  const semPres = ALUNAS.map(a => a.id === 'F1' ? { ...a, lastAttendanceDate: null } : a);
+  const r = (await listas.ausentes(10, { ...o, todas: semPres, desde: '2026-11-09' })).ausentes;
+  assert.deepStrictEqual(r.map(a => [a.nome, a.ultima, a.desdeVirada]), [['Ana Lima', '09/11/2026', true]]);
+});
+
 test('FIT-07 cobrança: só parcela não paga vencida há X+ dias, soma por pessoa, sem link (saldo devedor)', () => {
   const p = pessoa('P1', 501, 'Ana Lima', '+5561999990001');
   const l = cobranca.inadimplentesDe([
@@ -104,6 +116,18 @@ test('FIT-07 cobrança: só parcela não paga vencida há X+ dias, soma por pess
     vencimentoFmt: '05/11/2026', diasAtraso: 34, valor: 350.5, link: '' });
 });
 
+test('FIT-07 cobrança desligada na loja Fitily: o robô não lê nem enfileira (baixa manual)', async () => {
+  assert.strictEqual(cobranca.LIGADA, false);
+  const ant = fonte.sistema, antLer = cobranca.lerInadimplentes;
+  let leu = false;
+  try {
+    fonte.sistema = () => 'fitily';
+    cobranca.lerInadimplentes = async () => { leu = true; return []; };
+    const r = await require(path.join(SRC, 'inadimplentes')).runInadimplentes({ dry: true });
+    assert.strictEqual(r.enfileirados, 0); assert.strictEqual(leu, false);
+  } finally { fonte.sistema = ant; cobranca.lerInadimplentes = antLer; }
+});
+
 test('FIT-07 ensaio nunca envia: só GET no Fitily, não enfileira e grava só o próprio arquivo', comChave(async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-ensaio-'));
   const metodos = [];
@@ -115,12 +139,24 @@ test('FIT-07 ensaio nunca envia: só GET no Fitily, não enfileira e grava só o
     return resposta({ items: [] });
   };
   const arq = path.join(dir, 'fitily-ensaio.json');
-  const r = await ensaio.rodar({ hoje: HOJE, opc: { fetchFn }, env: {}, diasCobranca: 2, arq });
+  // Foto das ativas no formato do EVO (o ensaio de verdade lê pelo run_ativas_foto.py --fitily).
+  const foto = { ultimo: { dia: HOJE, ids: ['501'] }, pessoas: { 501: { n: 'ANA LIMA', tel: '5561999990001',
+    iv: [['2026-12-08', '2027-06-07']], cs: [['2026-12-08', '2027-06-07', 'SLIMFIT 3X', '2027-06-07', 0]] } } };
+  const r = await ensaio.rodar({ hoje: HOJE, opc: { fetchFn }, env: {}, diasCobranca: 2, arq, foto });
   assert.ok(r.ok, JSON.stringify(r.erros));
   assert.ok(metodos.length > 0 && metodos.every(m => m === 'GET'));
   assert.strictEqual(r.totais.expHoje, 1); assert.strictEqual(r.totais.aniversario, 2); assert.strictEqual(r.totais.aniversarioEx, 1);
-  assert.strictEqual(r.totais.ausentes, 1); assert.strictEqual(r.totais.cobranca, 1);
-  assert.ok(r.itens.every(i => typeof i.celular === 'boolean'), 'o ensaio guarda só se tem celular, não o número');
+  assert.strictEqual(r.totais.boasVindas, 1);
+  assert.strictEqual(r.totais.cobranca, 0, 'cobrança desligada na loja Fitily'); assert.ok(r.avisos.some(a => /Cobrança: desligada/.test(a)));
+  assert.strictEqual(r.totais.resumoDia, 0); assert.strictEqual(r.totais.circuito, 0);
+  assert.strictEqual(r.totais.vencerMes, 0, 'trancada e quem já renovou não entram'); assert.strictEqual(r.totais.anivMes, 0);
+  for (const [k] of ensaio.ENVIOS) assert.ok(k in r.totais, 'todo envio tem total: ' + k);
+  // Antes da virada o ensaio faz de conta que a loja virou hoje: ninguém está ausente ainda,
+  // e os contratos sem assinatura de agora ficam com a recepção (sem criar a base de verdade).
+  assert.strictEqual(r.desde, HOJE); assert.strictEqual(r.totais.ausentes, 0); assert.strictEqual(r.totais.assinatura, 0);
+  assert.ok(r.avisos.some(a => /virada/.test(a)));
+  assert.strictEqual(require(path.join(SRC, 'fitily-assinatura')).lerBase(), null, 'o ensaio não anota a base das assinaturas');
+  assert.ok(r.itens.every(i => typeof i.celular === 'boolean' || i.celular === null), 'o ensaio guarda só se tem celular, não o número');
   assert.doesNotMatch(fs.readFileSync(arq, 'utf8'), /5561999990/);
   assert.deepStrictEqual(fs.readdirSync(dir), ['fitily-ensaio.json']);
   const fonteEnsaio = fs.readFileSync(path.join(SRC, 'fitily-ensaio.js'), 'utf8');

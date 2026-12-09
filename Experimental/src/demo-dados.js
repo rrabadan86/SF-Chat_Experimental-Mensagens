@@ -544,8 +544,15 @@ gravar(path.join(DATA, 'fitily-comparacao.json'), { ok: true, em: AGORA - 2 * 36
   cobrancas: { de: dia(-60), ate: dia(10), vencidas: 12, vencidasCents: 1135200, aVencer: 9, aVencerCents: 847800, pagas: 0, pagasCents: 0 },
   aulas: { de: hoje, ate: dia(6), total: 32, circuito: 1 } });
 gravar(path.join(DATA, 'fitily-ensaio.json'), { ok: true, em: AGORA - 3600e3, duracaoMs: 2600, hoje,
-  totais: { expHoje: 2, expAmanha: 1, aniversario: 1, aniversarioEx: 0, renovacao: 2, ausentes: 1, cobranca: 1 }, erros: [],
+  totais: { expHoje: 2, expAmanha: 1, followUp: 1, faltas: 0, resumoDia: 2, circuito: 1, boasVindas: 1, indicacao: 0, renovacao: 2, venceHoje: 0,
+    saidaGrupos: 0, vencerMes: 0, anivMes: 0, aniversario: 1, aniversarioEx: 0, ausentes: 1, sentimosFalta: 0, assinatura: 0, cobranca: 0 }, erros: [], desde: hoje,
+  avisos: ['Ausentes e "Sentimos sua falta": as presenças contam a partir do dia da virada (as de antes ficaram no EVO). Por isso, nos primeiros dias depois da virada, ninguém entra nessas listas.', 'Cobrança: desligada na loja Fitily (a baixa dos pagamentos é manual, então o robô cobraria quem já pagou). Nada é cobrado pelo robô até você decidir como ligar.'],
   itens: [
+    { envio: 'followUp', nome: 'Sofia Ramos', detalhe: 'fez a aula ontem às 07:00', celular: true },
+    { envio: 'resumoDia', nome: 'Larissa Gomes', detalhe: 'fez a experimental (07:00)', celular: null },
+    { envio: 'resumoDia', nome: 'Mariana Luz', detalhe: 'fechou contrato · SLIMFIT 3X', celular: null },
+    { envio: 'circuito', nome: 'Professora Carol', detalhe: 'Circuito no sábado às 09:00', celular: null },
+    { envio: 'boasVindas', nome: 'Mariana Luz', detalhe: 'aluna nova · SLIMFIT 3X · início ' + dia(-1).split('-').reverse().join('/'), celular: true },
     { envio: 'expHoje', nome: 'Larissa Gomes', detalhe: '07:00 · SlimFit', celular: true },
     { envio: 'expHoje', nome: 'Bianca Teles', detalhe: '18:00 · SlimFit', celular: true },
     { envio: 'expAmanha', nome: 'Aline Fontes', detalhe: '09:30 · SlimFit', celular: false },
@@ -553,6 +560,5 @@ gravar(path.join(DATA, 'fitily-ensaio.json'), { ok: true, em: AGORA - 3600e3, du
     { envio: 'renovacao', nome: 'Renata Alves Costa', detalhe: 'SLIMFIT 3X · vence ' + dia(7).split('-').reverse().join('/'), celular: true },
     { envio: 'renovacao', nome: 'Juliana Prado', detalhe: 'SLIMFIT 2X · vence ' + dia(7).split('-').reverse().join('/'), celular: true },
     { envio: 'ausentes', nome: 'Camila Duarte Rocha', detalhe: 'última presença ' + dia(-12).split('-').reverse().join('/'), celular: true },
-    { envio: 'cobranca', nome: 'Daniela Souza', detalhe: 'venceu ' + dia(-5).split('-').reverse().join('/') + ' · 5 dias · R$ 389,00', celular: true },
   ] });
 console.log(`demo-dados: ${Object.keys(conversas).length} conversas · ${Object.keys(contatos).length} contatos · ${Object.keys(aulas).length} experimentais · ${idsAtivos.length} alunas ativas · ${atividade.length} envios no log · ${indicadores.length} eventos do formulário.`);

@@ -80,11 +80,17 @@ async function ausentes(dias, opc = {}) {
   const trancDias = Math.max(parseInt((opc.env || process.env).TRANC_LOOKBACK_DIAS || '30', 10), dias + 20);
   const desdeTranc = somarDias(hoje, -trancDias);
   const lista = [], trancadas = [];
+  // Dia da virada: as presenças de antes ficaram no EVO, então a contagem começa nele —
+  // ninguém vira ausente só porque o Fitily ainda não tem as presenças dela.
+  const desde = opc.desde !== undefined ? opc.desde : require('./fonte-gestao').desdeVirada();
   for (const a of await lerTodas(opc)) {
     if (!ehAtivaOuTrancada(a)) continue;
-    const ult = String(a.lastAttendanceDate || '').slice(0, 10);
-    if (!ult || ult > corte) continue;      // sem presença registrada não entra (não dá para dizer há quantos dias)
+    let ult = String(a.lastAttendanceDate || '').slice(0, 10);
+    const semPresenca = !!desde && (!ult || ult < desde);
+    if (semPresenca) ult = desde;
+    if (!ult || ult > corte) continue;      // sem presença registrada (e sem virada) não entra: não dá para dizer há quantos dias
     const item = { nome: nomeLimpo(a.name), ultima: brDeIso(ult), telefone: tel(a) };
+    if (semPresenca) item.desdeVirada = true;
     const tr = (a.suspensions || []).filter(s => s.startDate && s.startDate <= hoje && (!s.endDate || s.endDate >= desdeTranc))
       .sort((x, y) => String(y.endDate || '9').localeCompare(String(x.endDate || '9')))[0];
     if (a.personStatus === 'trancada' || tr) {
