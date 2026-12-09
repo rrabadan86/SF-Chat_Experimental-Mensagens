@@ -116,6 +116,11 @@ let qrAvisado = false;   // 1 alerta por episódio de QR (o WhatsApp emite 'qr' 
 let pairingNumero = null;   // conexão por CÓDIGO (pairing code) em vez de QR: número a parear (só dígitos)
 let pairingPedido = false;  // já pedi o código para este número? (pede 1x por comando do painel)
 let pairingFalhas = 0;      // pedidos de código recusados seguidos (tenta até 3)
+let pairingEm = 0;          // quando o código atual saiu (ninguém digitou em 10 min → volta ao QR)
+const CODIGO_VALE_MS = 10 * 60 * 1000;
+// O código do painel venceu? (Bueno, 09/12/2026: o código saiu às 11:35 e o painel ficou em
+// "Conectando por código" até alguém reiniciar o robô, mais de 1 h depois.)
+function codigoVencido(em, agora = Date.now(), valeMs = CODIGO_VALE_MS) { return !!em && agora - em > valeMs; }
 
 function log(msg) { console.log(`[wa] ${msg}`); }
 
@@ -137,7 +142,7 @@ function iniciarWatcherComando() {
     if (cmd.cmd === 'parear') {
       pairingNumero = String(cmd.numero || '').replace(/\D/g, '') || null;
       pairingPedido = false;   // força pedir um código NOVO
-      pairingFalhas = 0;
+      pairingFalhas = 0; pairingEm = 0;
       log('comando do painel: PAREAR por código — número=' + (pairingNumero || '(vazio)'));
       return;
     }
@@ -344,11 +349,16 @@ function initWhatsApp() {
       // Modo CÓDIGO (pairing): se o painel pediu conexão por número, pedimos o
       // código de 8 dígitos ao WhatsApp (1x por comando) e NÃO mostramos o QR.
       // Se falhar, cai no QR normal (fallback seguro).
+      if (pairingNumero && pairingPedido && codigoVencido(pairingEm)) {
+        log('ninguém digitou o código de pareamento em 10 min — voltando ao QR.');
+        pairingNumero = null; pairingPedido = false; pairingFalhas = 0; pairingEm = 0;
+      }
       if (pairingNumero) {
         if (!pairingPedido) {
           pairingPedido = true;
           try {
             const code = await client.requestPairingCode(pairingNumero);
+            pairingEm = Date.now();
             log('📲 código de pareamento para ' + pairingNumero + ': ' + code);
             waStatus.set('qr', null, { pairingCode: code, pairingNumero });
           } catch (e) {
@@ -1194,7 +1204,7 @@ async function destroy() {
 
 module.exports = {
   initWhatsApp, isReady, getClient,
-  sendTexto, sendMidia, sendGrupo, acharGrupo, listarGrupos, normGrupo, escolherGrupo, erroGrupoNaoAchado,
+  codigoVencido, sendTexto, sendMidia, sendGrupo, acharGrupo, listarGrupos, normGrupo, escolherGrupo, erroGrupoNaoAchado,
   getCommonGroups, removerDoGrupo, sendGrupoComMencao, sendGrupoMidia, sendGrupoMidiaComMencao,
   iniciarKeepAlive, destroy, toChatId, MessageMedia, conferirResposta,
   avaliarKeepAlive, garantirPecas,

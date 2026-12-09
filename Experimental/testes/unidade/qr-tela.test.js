@@ -174,3 +174,13 @@ test('SOF-08 robô: "Conectar por código" na tela nova pede o código na págin
   assert.deepStrictEqual(falhas2, ['sem o link "Conectar com número"']);
   assert.ok(recarregou >= 1, 'recarrega a página para voltar ao QR');
 });
+
+// Bueno, 09/12/2026: com o código vindo pelo evento 'qr' da biblioteca, o painel ficou em
+// "Conectando por código" por mais de 1 h (o código venceu e o QR nunca voltou).
+test('SOF-08 robô: código de conexão que ninguém digitou em 10 min vence e o QR volta', () => {
+  const { codigoVencido } = require(path.resolve(__dirname, '..', '..', 'src', 'wa-client.js'));
+  const t0 = Date.parse('2026-12-09T11:35:30-03:00');
+  assert.strictEqual(codigoVencido(t0, t0 + 9 * 60000), false);
+  assert.strictEqual(codigoVencido(t0, t0 + 11 * 60000), true);
+  assert.strictEqual(codigoVencido(0, t0), false, 'sem código pedido não vence nada');
+});
