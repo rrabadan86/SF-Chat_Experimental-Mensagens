@@ -288,6 +288,7 @@ function paginaMensagens(aviso, erro) {
     </details>
     ${aviso ? `<div class="aviso${erro ? ' err' : ''}">${esc(aviso)}</div>` : ''}
     ${barraTeste()}
+    ${require('./painel-fitily').cardLink()}
     ${card2FA()}
     <form id="fh" method="POST" action="/horarios/salvar" onsubmit="var b=document.getElementById('btnH');if(b){b.disabled=true;b.textContent='Salvando e reiniciando o robô…';}"></form>
     <details class="acc-sec" id="fotosPac" data-nosec="1" style="margin-top:8px">
@@ -712,6 +713,7 @@ function paginaExpress(aviso, erro) {
         <div style="display:flex;gap:14px;flex-wrap:wrap">
           <div style="flex:1 1 200px;min-width:0"><label>Telefone (WhatsApp)</label><input id="exTel" type="tel" inputmode="numeric" placeholder="(62) 99999-9999" maxlength="16"></div>
           <div style="flex:1 1 200px;min-width:0"><label>E-mail <small style="font-weight:400;color:#c0392b">(obrigatório)</small></label><input id="exEmail" type="email" placeholder="email@exemplo.com" autocomplete="off" required></div>
+          <div style="flex:1 1 160px;min-width:0"><label>Nascimento <small style="font-weight:400" class="quando">(opcional)</small> ${infoI('O sistema de gestão novo (Fitily) pede a data de nascimento para marcar a aula experimental. No EVO ela é opcional.')}</label><input id="exNasc" type="date" max="${hoje}"></div>
         </div>
         <div style="display:flex;gap:14px;flex-wrap:wrap">
           <div style="flex:1 1 170px;min-width:0"><label>Data</label><input type="date" id="exData" value="${hoje}" min="${hoje}" max="${(function(){ const d = new Date(hoje + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + gradeDias - 1); return d.toISOString().slice(0, 10); })()}"></div>
@@ -814,6 +816,7 @@ function paginaExpress(aviso, erro) {
     var nome=(document.getElementById('exNome').value||'').trim();
     var tel=exNormTel(document.getElementById('exTel').value||'');
     var email=(document.getElementById('exEmail').value||'').trim();
+    var nasc=(document.getElementById('exNasc').value||'').trim();
     var data=(document.getElementById('exData').value||'').trim();
     var hora=(document.getElementById('exHora').value||'').trim();
     if(!nome){ exStatus('Preencha o nome.','err'); return; }
@@ -823,7 +826,7 @@ function paginaExpress(aviso, erro) {
     var when=data+' '+hora; // AAAA-MM-DD HH:MM (o EVO/form entende)
     exBtnOn(false);
     exStatus(acaoDup==='novo'?'⏳ Criando um cadastro novo…':(acaoDup==='sobrescrever'?'⏳ Atualizando o cadastro existente…':'⏳ Agendando no EVO…'));
-    fetch('/sofia/agendar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chave:tel,nome:nome,email:email,when:when,origem:'express',acao_duplicado:acaoDup,tipo:exTipo()})})
+    fetch('/sofia/agendar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chave:tel,nome:nome,email:email,when:when,origem:'express',acao_duplicado:acaoDup,tipo:exTipo(),nascimento:nasc})})
       .then(function(r){return r.json();}).then(function(j){
         if(!j||!j.ok||!j.id){ exStatus('❌ '+exEsc((j&&j.erro)||'falha ao enviar'),'err'); exBtnOn(true); return; }
         var n=0;
@@ -836,7 +839,7 @@ function paginaExpress(aviso, erro) {
             if(res.ok){
               exStatus('✅ Agendada no EVO'+(exTipo()==='circuito'?' (<b>Circuito Slim</b>)':'')+' para <b>'+exEsc(res.when||when)+'</b>! A confirmação foi para a fila do WhatsApp.'+(res.aviso?'<br><small>⚠️ '+exEsc(res.aviso)+'</small>':''));
               document.getElementById('exNome').value=''; document.getElementById('exTel').value='';
-              document.getElementById('exEmail').value=''; document.getElementById('exHora').value=''; exCarregarSlots();
+              document.getElementById('exEmail').value=''; document.getElementById('exNasc').value=''; document.getElementById('exHora').value=''; exCarregarSlots();
               document.getElementById('exNome').focus();
             }
             else if(res.duplicado){

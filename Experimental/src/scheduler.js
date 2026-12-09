@@ -79,6 +79,7 @@ let _slotsFalhas = 0, _slotsAlertado = false; // falhas SEGUIDAS do push_slots (
 // botão "Atualizar grade agora" do painel faz o mesmo sob demanda.
 let _gradeFixasRunning = false;
 function runGradeFixas(motivo) {
+  if (require('./fonte-robo').ehFitily()) return Promise.resolve({ ok: true, msg: 'loja no Fitily: a grade de fixas é do EVO — não roda (FIT-07)' });
   if (_gradeFixasRunning) return Promise.resolve({ ok: true, msg: 'já estava atualizando' });
   _gradeFixasRunning = true;
   return new Promise((fim) => {
@@ -483,7 +484,7 @@ function printJobSummary(title, classes, results) {
 async function scrapeComRetry(fn, label) {
   let ultimo;
   for (let t = 1; t <= 3; t++) {
-    const scraper = new EvoScraper();
+    const scraper = require('./fonte-robo').novoLeitor(); // EVO ou Fitily (FIT-07)
     try {
       await scraper.init();
       await scraper.login();
@@ -1589,6 +1590,17 @@ async function main() {
 
   log('📅 Job CONFIRMAÇÃO EXPERIMENTAL agendado: a cada 15 min');
   console.log('   → Lê confirmacoes_outbox.jsonl e envia pelo WhatsApp do Studio (8550-8065)');
+
+  // ─── Migração EVO → Fitily: comparação diária (06:20, depois da foto das ativas) ─
+  // SÓ LÊ o Fitily (FIT-01/FIT-04): não envia mensagem nem mexe no WhatsApp, então
+  // roda fora do runJob. Sem a chave do Fitily no .env, não faz nada.
+  cron.schedule('20 6 * * *', async () => {
+    try {
+      if (!require('./fitily-api').chave()) return;
+      const r = await require('./fitily-comparar').rodar();
+      log(r.ok ? `🔄 Fitily × EVO: ativas ${r.alunas.evo.total} × ${r.alunas.fitily.total} (nas duas: ${r.alunas.emAmbos}); experimentais ${r.experimentais.evo} × ${r.experimentais.fitily}` : `🔄 Fitily × EVO: comparação não deu certo — ${r.erro}`);
+    } catch (err) { logError('Comparação EVO × Fitily', err); }
+  }, { timezone: 'America/Sao_Paulo' });
 
   // ─── Ponte com a nuvem: puxa as confirmações do FORMULÁRIO a cada 1 min ─────
   // Substitui o script Python (puxar_confirmacoes.py) e a janela de terminal

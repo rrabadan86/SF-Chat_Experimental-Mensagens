@@ -138,6 +138,10 @@ async function buscarDadosViaApi(page, url, headersCapturados) {
 
 async function buscarContratosVencendoEm7Dias() {
   const alvoCalculado = dataAlvoD7();
+  if (require('./fonte-robo').ehFitily()) { // loja no Fitily (FIT-07): contratos que vencem na data alvo
+    const _iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return require('./fitily-alunas').contratosVencendo(_iso(alvoCalculado), _iso(alvoCalculado));
+  }
   const alvoStr = `${String(alvoCalculado.getDate()).padStart(2,'0')}/${String(alvoCalculado.getMonth()+1).padStart(2,'0')}`;
 
   console.log('\n═══════════════════════════════════════════════════');

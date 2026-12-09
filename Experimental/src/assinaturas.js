@@ -43,7 +43,7 @@ function gravarJson(arq, o) {
 function lerCfg() { const o = lerJson(CFG, {}); return { excluidos: (o.excluidos && typeof o.excluidos === 'object') ? o.excluidos : {} }; }
 function excluir(id, nome, { remover = false, por = '' } = {}) {
   const k = String(id || '').trim();
-  if (!/^\d+$/.test(k)) throw new Error('aluna inválida');
+  if (!/^[A-Za-z0-9]{1,40}$/.test(k)) throw new Error('aluna inválida'); // nº do EVO ou id do Fitily
   const c = lerCfg();
   if (remover) delete c.excluidos[k];
   else c.excluidos[k] = { nome: String(nome || '').slice(0, 120), em: new Date().toISOString(), por: String(por || '').slice(0, 60) };
@@ -78,7 +78,8 @@ function telefoneDoDetalhe(d) {
 }
 
 /** Lê no EVO quem tem contrato vigente sem assinatura e grava o cache. */
-async function atualizarPendentes({ log = () => {} } = {}) {
+async function atualizarPendentes({ log = () => {}, opc = {} } = {}) {
+  if (require('./fonte-robo').ehFitily()) return atualizarPendentesFitily({ log, opc });
   const evo = require('./pagamento/evo-api');
   if (!evo.configurado()) throw new Error('não achei a chave da API do EVO (EVO_DNS/EVO_TOKEN) no .env');
   const hoje = hojeSP();
@@ -110,6 +111,20 @@ async function atualizarPendentes({ log = () => {} } = {}) {
   return out;
 }
 
+// Loja no Fitily (FIT-07): mesma lista, lida do Fitily; o link é gerado só na hora de enviar.
+async function atualizarPendentesFitily({ log = () => {}, opc = {} } = {}) {
+  const { ativas, lista } = await require('./fitily-assinatura').pendentes({ opc });
+  let contatosMapa = {};
+  try { contatosMapa = require('./contatos').carregar() || {}; } catch (_) {}
+  const porIdEvo = new Map();
+  for (const tel in contatosMapa) { const c = contatosMapa[tel]; if (c && c.idEvo) porIdEvo.set(String(c.idEvo), tel); }
+  for (const x of lista) x.telefone = porIdEvo.get(x.id) || x.telefone || '';
+  const out = { em: new Date().toISOString(), fonte: 'fitily', ativas, lista };
+  gravarJson(CACHE, out);
+  log(`✍️  Assinaturas: ${ativas} aluna(s) ativa(s) lidas no Fitily · ${lista.length} contrato(s) sem assinatura.`);
+  return out;
+}
+
 /**
  * Quem recebe no próximo disparo (pela última leitura do EVO):
  * { em, lista: [{ id, contrato, nome, plano, telefone, envios, ultimo, motivo }] }
@@ -121,7 +136,9 @@ function candidatas({ hoje = hojeSP() } = {}) {
   const lista = ((cache && cache.lista) || []).map(x => {
     const f = reg.feitos[`${x.id}|${x.contrato}`] || {};
     const item = { id: x.id, contrato: x.contrato, nome: x.nome, plano: x.plano, inicio: x.inicio, telefone: x.telefone, envios: f.n || 0, ultimo: f.ultimo || '', motivo: '' };
+    const motFit = x.aceite ? require('./fitily-assinatura').motivoFitily(x) : '';
     if (cfg.excluidos[x.id]) item.motivo = 'marcada para não receber';
+    else if (motFit) item.motivo = motFit;
     else if (f.invalido) item.motivo = 'o número não tem WhatsApp';
     else if (!x.telefone) item.motivo = 'sem telefone (nem nos Contatos nem no cadastro do EVO)';
     else if (String(f.ultimo || '').slice(0, 10) === hoje) item.motivo = 'já recebeu hoje';
@@ -131,9 +148,9 @@ function candidatas({ hoje = hojeSP() } = {}) {
   return { em: (cache && cache.em) || '', ativas: (cache && cache.ativas) || 0, lista };
 }
 
-async function runAssinaturas({ dry = false, log = console.log } = {}) {
+async function runAssinaturas({ dry = false, log = console.log, opc = {} } = {}) {
   const mensagens = require('./mensagens');
-  await atualizarPendentes({ log });
+  await atualizarPendentes({ log, opc });
   const cache = lerJson(CACHE, {});
   const porChave = new Map(((cache && cache.lista) || []).map(x => [`${x.id}|${x.contrato}`, x]));
   const c = candidatas();
@@ -149,6 +166,11 @@ async function runAssinaturas({ dry = false, log = console.log } = {}) {
     const dado = porChave.get(`${x.id}|${x.contrato}`) || {};
     const nome1 = String(x.nome || '').trim().split(/\s+/)[0] || '';
     const nomeBonito = nome1 && nome1 === nome1.toUpperCase() ? nome1.charAt(0) + nome1.slice(1).toLowerCase() : nome1;
+    // Fitily (FIT-07): o link é gerado agora (ou o nosso ainda valendo); no ensaio/dry não gera.
+    if (!dado.link && dado.aceite && !dry) {
+      try { dado.link = await require('./fitily-assinatura').linkParaEnviar(dado, { opc }); }
+      catch (e) { res.erros++; res.enviados.push({ nome: x.nome, ok: false, erro: e.message }); log(`   ⚠️  ${x.nome}: sem link do Fitily — não enviei (${e.message}).`); continue; }
+    }
     const texto = mensagens.render('assinatura_contrato', { nome: nomeBonito, plano: x.plano, link: dado.link || '' });
     if (dry) { log(`   🧪 ${x.nome}: receberia o lembrete (${x.plano}).`); res.enviados.push({ nome: x.nome, ok: true, dry: true }); jaHoje.add(x.id); continue; }
     const k = `${x.id}|${x.contrato}`;

@@ -1,0 +1,186 @@
+/**
+ * painel-fitily.js — tela WhatsApp → Configuração → 🔄 Sistema de gestão (só admin).
+ * Migração EVO → Fitily, etapa 1: salvar a chave do Fitily, testar a conexão, ver a
+ * comparação EVO × Fitily e escolher a origem das leads no Fitily. O sistema em uso
+ * continua sendo o EVO (FIT-02). Rotas em painel-mensagens.js (/wa/fitily*).
+ */
+const api = require('./fitily-api');
+const fonte = require('./fonte-gestao');
+const comparacao = require('./fitily-comparar');
+const ensaio = require('./fitily-ensaio');
+const E = require('./painel-estado');
+const { esc, infoI, chrome, uiTopo } = require('./painel-base');
+const { uiTabela } = require('./painel-componentes');
+
+const quando = (ms) => ms ? new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+const diaBR = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? `${m[3]}/${m[2]}` : esc(d); };
+const reais = (c) => (Number(c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const SIT = { agendada: '⏳ agendada', veio: '✅ veio', faltou: '❌ faltou', cancelada: '🚫 cancelada' };
+
+// Cartão pequeno na Configuração do WhatsApp (só admin), que leva à tela.
+function cardLink() {
+  const sess = E._navSess || { admin: true };
+  if (!sess.admin) return '';
+  const tem = !!api.chave();
+  const ult = comparacao.ultima();
+  const selo = tem ? '<span class="sd-pill sd-ok" style="margin-left:auto">🟢 Fitily ligado (comparando)</span>' : '<span class="sd-pill sd-warn" style="margin-left:auto">⚪ só EVO</span>';
+  return `<div class="card" id="cardFitily"><div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">🔄 Sistema de gestão: EVO e Fitily</h2>${selo}</div>
+    <p class="quando" style="margin:2px 0 8px">Migração para o Fitily: chave da API, comparação diária com o EVO e origem das leads.${ult && ult.em ? ' Última comparação: ' + esc(quando(ult.em)) + '.' : ''}</p>
+    <a class="ui-btn" href="/wa/fitily">Abrir</a></div>`;
+}
+
+function blocoNumeros(r) {
+  const a = r.alunas || {}, x = r.experimentais || {}, c = r.cobrancas || {}, au = r.aulas || {};
+  const st = (n, l, info) => `<div class="stat"><div class="n">${n == null ? '—' : esc(n)}</div><div class="l">${l} ${infoI(info)}</div></div>`;
+  return `<div class="stats">
+    ${st((a.evo || {}).total, 'ativas no EVO', 'Alunas ativas da última foto do EVO (05:25), o mesmo número de Indicadores → Alunas ativas. Circuito e VIP não contam. Foto de ' + esc(diaBR((a.evo || {}).dia) || '—') + '.')}
+    ${st((a.fitily || {}).total, 'ativas no Fitily', 'Alunas ativas ou trancadas no Fitily com contrato SlimFit valendo hoje (Circuito e VIP não contam), pelo mesmo critério do EVO. O Fitily tem ' + esc((a.fitily || {}).pessoas || 0) + ' pessoas cadastradas no total.')}
+    ${st(a.emAmbos, 'ativas nos dois', 'Alunas que estão ativas no EVO e no Fitily (o Fitily guarda o mesmo número de cadastro do EVO, então a conferência é exata).')}
+    ${st(x.evo, 'experimentais no EVO', 'Aulas experimentais de ' + esc(diaBR(x.de)) + ' a ' + esc(diaBR(x.ate)) + ' no histórico lido do EVO toda noite.')}
+    ${st(x.fitily, 'experimentais no Fitily', 'Aulas experimentais do mesmo período no Fitily.')}
+    ${st(c.vencidas, 'mensalidades vencidas no Fitily', 'Mensalidades com vencimento de ' + esc(diaBR(c.de)) + ' em diante que o Fitily marca como vencidas: ' + esc(reais(c.vencidasCents)) + '. A cobrança do robô ainda lê o EVO.')}
+    ${st(au.total, 'aulas nos próximos 7 dias', 'Aulas na grade do Fitily de ' + esc(diaBR(au.de)) + ' a ' + esc(diaBR(au.ate)) + (au.circuito ? ', ' + esc(au.circuito) + ' de Circuito.' : '.'))}
+  </div>`;
+}
+
+function listas(r) {
+  const a = r.alunas || {}, x = r.experimentais || {};
+  const det = (id, tit, n, corpo, aberto) => `<details class="acc-sec" id="${id}"${aberto ? ' open' : ''}><summary>${tit} <small>· ${n}</small></summary><div class="card">${corpo}</div></details>`;
+  const tabAl = (id, linhas, colExtra) => uiTabela({ id, linhas, busca: 'Buscar aluna…', vazio: 'Nenhuma diferença. 🎉', ordem: { chave: 'nome' },
+    colunas: [
+      { chave: 'nome', titulo: 'Aluna', celular: 'titulo' },
+      { chave: 'id', titulo: 'Nº no EVO', info: 'Número do cadastro no EVO (o Fitily guarda o mesmo).' },
+      ...colExtra,
+    ] });
+  const tabExp = (id, linhas, cols) => uiTabela({ id, linhas, busca: 'Buscar…', vazio: 'Nenhuma diferença. 🎉', ordem: { chave: 'dia' },
+    colunas: [
+      { chave: 'dia', titulo: 'Dia' }, { chave: 'hora', titulo: 'Hora' }, { chave: 'nome', titulo: 'Pessoa', celular: 'titulo' }, ...cols,
+    ] });
+  const linhaExp = (e) => ({ dia: { valor: e.dia, html: diaBR(e.dia) }, hora: e.hora, nome: e.nome, situacao: SIT[e.situacao] || e.situacao, evo: SIT[e.evo] || e.evo, fitily: SIT[e.fitily] || e.fitily });
+  return det('fiSoEvo', '🟠 Ativas no EVO que não estão ativas no Fitily', (a.soEvo || []).length,
+    tabAl('tbFiSoEvo', (a.soEvo || []).map(p => ({ nome: p.nome, id: p.id, fitily: p.fitily })),
+      [{ chave: 'fitily', titulo: 'No Fitily', info: 'Como a aluna aparece no Fitily hoje.' }]), (a.soEvo || []).length > 0)
+    + det('fiSoFit', '🔵 Ativas no Fitily que não estão ativas no EVO', (a.soFitily || []).length,
+      tabAl('tbFiSoFit', (a.soFitily || []).map(p => ({ nome: p.nome, id: p.id, plano: p.plano, evo: p.evo })),
+        [{ chave: 'plano', titulo: 'Plano no Fitily', info: 'Contrato SlimFit valendo hoje no Fitily.' }, { chave: 'evo', titulo: 'No EVO', info: 'Por que não entrou na conta: não está nas ativas da foto do EVO, ou foi cadastrada direto no Fitily (sem número do EVO).' }]))
+    + det('fiExpEvo', '🟠 Experimentais só no EVO', (x.soEvo || []).length,
+      tabExp('tbFiExpEvo', (x.soEvo || []).map(linhaExp), [{ chave: 'situacao', titulo: 'No EVO', info: 'Situação da aula no EVO.' }]))
+    + det('fiExpFit', '🔵 Experimentais só no Fitily', (x.soFitily || []).length,
+      tabExp('tbFiExpFit', (x.soFitily || []).map(linhaExp), [{ chave: 'situacao', titulo: 'No Fitily', info: 'Situação da aula no Fitily.' }]))
+    + det('fiExpSit', '⚠️ Experimentais com situação diferente', (x.situacaoDiferente || []).length,
+      tabExp('tbFiExpSit', (x.situacaoDiferente || []).map(linhaExp), [{ chave: 'evo', titulo: 'No EVO', info: 'Situação no EVO.' }, { chave: 'fitily', titulo: 'No Fitily', info: 'Situação no Fitily.' }]));
+}
+
+// Ensaio (FIT-07): quem o robô avisaria hoje se a loja já estivesse no Fitily.
+function cardEnsaio(tem) {
+  const r = ensaio.ultimo();
+  const nomes = Object.fromEntries(ensaio.ENVIOS);
+  const st = (k, l) => `<div class="stat"><div class="n">${esc((r.totais || {})[k] || 0)}</div><div class="l">${esc(l)} ${infoI('Quantas pessoas receberiam este envio hoje, pela leitura do Fitily. É só um ensaio: nada foi enviado.')}</div></div>`;
+  const tabela = r && r.em ? uiTabela({ id: 'tbFiEnsaio', linhas: (r.itens || []).map(i => ({ envio: nomes[i.envio] || i.envio, nome: i.nome, detalhe: i.detalhe, celular: i.celular === null ? 'vai para o grupo' : i.celular ? '✅' : '⚠️ sem celular' })),
+    busca: 'Buscar pessoa ou envio…', vazio: 'Ninguém receberia mensagem hoje.', ordem: { chave: 'envio' },
+    colunas: [
+      { chave: 'envio', titulo: 'Envio', info: 'Qual mensagem do robô (ou lista da equipe) a pessoa receberia.' },
+      { chave: 'nome', titulo: 'Pessoa', celular: 'titulo', info: 'Nome como está no Fitily.' },
+      { chave: 'detalhe', titulo: 'Detalhe', info: 'Horário da aula, contrato que vence, última presença ou parcela vencida.' },
+      { chave: 'celular', titulo: 'Celular', info: 'Se o Fitily tem o celular da pessoa. Sem celular, o robô não consegue mandar.' },
+    ] }) : '';
+  return `<div class="card" id="cardFiEnsaio">
+    <div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">🧪 Ensaio do robô no Fitily ${infoI('Lê o Fitily com as mesmas listas que o robô vai usar depois da virada e mostra quem receberia cada mensagem hoje. <b>Não envia nada</b> e não muda nada no Fitily nem no EVO. Serve para conferir antes de ligar a loja no Fitily. A cobrança pelo robô fica desligada na loja Fitily (a baixa dos pagamentos é manual), e o "boleto vence hoje", o bloqueio do app e a antecedência do FREE não rodam na loja Fitily. O lembrete de contrato sem assinatura vale só para contrato feito no Fitily depois da virada. Ausentes e "Sentimos sua falta" contam as presenças a partir do dia da virada. Ficam de fora os envios que dependem só das conversas do WhatsApp (2ª confirmação, encerramento, retomada), que não mudam com o Fitily.')}</h2>
+      <button type="button" class="ui-btn" id="fiEnsBtn" onclick="fiEnsaio()" style="margin-left:auto"${tem ? '' : ' disabled'}>Fazer ensaio</button></div>
+    ${r && r.em ? `<p class="quando" style="margin:2px 0 0">Último ensaio: <b>${esc(quando(r.em))}</b>. Nada foi enviado.</p>` : `<p class="vazio" style="margin:6px 0 0">${tem ? 'Ainda não ensaiou. Clique em "Fazer ensaio".' : 'Salve a chave do Fitily para ensaiar.'}</p>`}
+    ${r && (r.erros || []).length ? `<div class="aviso err" style="margin:10px 0 0">⚠️ Parte do ensaio não deu certo: ${(r.erros || []).map(e => esc((nomes[e.envio] || e.envio) + ': ' + e.erro)).join(' · ')}</div>` : ''}
+    ${r && (r.avisos || []).length ? `<div class="aviso" style="margin:10px 0 0">${(r.avisos || []).map(a => 'ℹ️ ' + esc(a)).join('<br>')}</div>` : ''}
+    <p class="quando" id="fiEnsMsg" style="margin:8px 0 0"></p>
+  </div>
+  ${r && r.em ? `<div class="stats">${ensaio.ENVIOS.map(([k, l]) => st(k, l)).join('')}</div><div class="card">${tabela}</div>` : ''}`;
+}
+
+function pagina() {
+  const tem = !!api.chave();
+  const cfg = fonte.ler();
+  const r = comparacao.ultima();
+  const selo = tem ? '<span class="sd-pill sd-ok">🟢 configurada</span>' : '<span class="sd-pill sd-warn">⚪ não configurada</span>';
+
+  const topo = uiTopo({
+    titulo: '🔄 Sistema de gestão',
+    sub: 'Sistema em uso nesta unidade: <b>EVO</b>. O Fitily está em <b>modo comparação</b>: o painel lê o Fitily e mostra onde ele não bate com o EVO, sem mudar nada no robô, na SoFIA ou no formulário. A virada para o Fitily vem na próxima etapa.',
+    acoes: '<a class="ui-btn sec" href="/?view=config">← Configuração</a>',
+  });
+
+  const cardChave = `<div class="card" id="cardFiChave">
+    <div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">🔑 Chave da API do Fitily ${infoI('A gerente cria a chave no Fitily, em <b>Ferramentas → Integrações</b> (com leitura e escrita). Cada unidade tem a sua. Depois de salva, a chave nunca mais aparece na tela; para trocar, cole a nova. Fica guardada só no servidor desta unidade.')}</h2><span style="margin-left:auto">${selo}</span></div>
+    <p class="quando" style="margin:2px 0 8px">${tem ? 'A chave está salva. Use "Testar conexão" para conferir.' : 'Cole aqui a chave que começa com <code>ffk_</code>.'}</p>
+    <form id="fiChaveForm" onsubmit="fiSalvarChave(event)" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input id="fiChave" name="fiChave" type="password" autocomplete="off" spellcheck="false" placeholder="${tem ? 'colar uma chave nova' : 'ffk_…'}" style="flex:1;min-width:200px;max-width:420px">
+      <button type="submit" class="save" id="fiChaveBtn" style="padding:8px 18px">Salvar chave</button>
+      <button type="button" class="ui-btn sec" id="fiTestarBtn" onclick="fiTestar()"${tem ? '' : ' disabled'}>Testar conexão</button>
+    </form>
+    <p class="quando" id="fiChaveMsg" style="margin:8px 0 0"></p>
+  </div>`;
+
+  const cardComp = `<div class="card" id="cardFiComp">
+    <div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">🔍 Comparação EVO × Fitily ${infoI('Todo dia às 06:20 (depois da foto das alunas ativas do EVO) o robô lê o Fitily e compara. Só lê: não envia mensagem e não muda nada no Fitily nem no EVO. O botão "Comparar agora" faz o mesmo na hora.')}</h2>
+      <button type="button" class="ui-btn" id="fiCompBtn" onclick="fiComparar()" style="margin-left:auto"${tem ? '' : ' disabled'}>Comparar agora</button></div>
+    ${r && r.em ? `<p class="quando" style="margin:2px 0 0">Última comparação: <b>${esc(quando(r.em))}</b>.</p>` : `<p class="vazio" style="margin:6px 0 0">${tem ? 'Ainda não comparou. Clique em "Comparar agora".' : 'Salve a chave do Fitily para começar a comparar.'}</p>`}
+    ${r && r.ok === false && r.erro ? `<div class="aviso err" style="margin:10px 0 0">⚠️ A última tentativa (${esc(quando(r.erroEm))}) não deu certo: ${esc(r.erro)}${r.em ? ' Os números abaixo são da comparação anterior.' : ''}</div>` : ''}
+    <p class="quando" id="fiCompMsg" style="margin:8px 0 0"></p>
+  </div>
+  ${r && r.em ? blocoNumeros(r) + listas(r) : ''}`;
+
+  const opcoes = cfg.origensLista;
+  const sel = (canal, rot) => `<label style="display:flex;flex-direction:column;gap:4px;flex:1 1 200px;min-width:0"><span class="quando" style="margin:0">${esc(rot)}</span>
+    <select id="fo-${canal}" name="${canal}"${opcoes.length ? '' : ' disabled'}><option value="">— escolher —</option>${opcoes.map(o => `<option value="${esc(o.id)}"${cfg.origens[canal] === o.id ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>`;
+  const cardOrig = `<div class="card" id="cardFiOrig">
+    <div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">🏷️ Origem das leads no Fitily ${infoI('O Fitily pede uma origem para cada lead cadastrada. Ela serve só para os relatórios do Fitily: o funil e os indicadores do painel continuam com as nossas origens. Dá para trocar quando quiser. Vale quando o agendamento passar a ser feito no Fitily (próxima etapa).')}</h2></div>
+    ${opcoes.length ? '' : '<p class="vazio" style="margin:6px 0 8px">Clique em "Testar conexão" para trazer a lista de origens do Fitily.</p>'}
+    <form id="fiOrigForm" onsubmit="fiSalvarOrigens(event)">
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${fonte.CANAIS.map(([c, rot]) => sel(c, rot)).join('')}</div>
+      <button type="submit" class="save" style="margin-top:10px;padding:8px 18px"${opcoes.length ? '' : ' disabled'}>Salvar origens</button>
+    </form>
+  </div>`;
+
+  const script = `<script>
+  function fiMsg(id,txt,ok){ var m=document.getElementById(id); if(!m) return; m.style.color=ok?'var(--ok)':''; m.textContent=txt; }
+  async function fiPost(url,dados){ var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(dados||{})}); return r.json(); }
+  async function fiSalvarChave(ev){
+    ev.preventDefault();
+    var f=document.getElementById('fiChaveForm'), inp=document.getElementById('fiChave'), btn=document.getElementById('fiChaveBtn');
+    if(!(inp.value||'').trim()){ inp.focus(); return; }
+    btn.disabled=true; fiMsg('fiChaveMsg','Salvando e testando…');
+    try{ var d=await fiPost('/wa/fitily/chave',{chave:inp.value}); if(!sfSalvou(d,f)){ fiMsg('fiChaveMsg',''); return; }
+      inp.value=''; fiMsg('fiChaveMsg','✅ Chave salva e testada: '+d.resumo,true); setTimeout(function(){ location.reload(); },1500);
+    }catch(e){ fiMsg('fiChaveMsg',''); sfErroSalvar('Não consegui salvar: '+(e.message||'erro de rede'),{campo:'fiChave',form:f}); }
+    finally{ btn.disabled=false; }
+  }
+  async function fiTestar(){
+    var b=document.getElementById('fiTestarBtn'); b.disabled=true; fiMsg('fiChaveMsg','Testando…');
+    try{ var d=await fiPost('/wa/fitily/testar'); if(!sfSalvou(d)){ fiMsg('fiChaveMsg',''); return; } fiMsg('fiChaveMsg','✅ '+d.resumo,true); setTimeout(function(){ location.reload(); },1500); }
+    catch(e){ fiMsg('fiChaveMsg',''); sfErroSalvar('Não consegui testar: '+(e.message||'erro de rede')); }
+    finally{ b.disabled=false; }
+  }
+  async function fiComparar(){
+    var b=document.getElementById('fiCompBtn'); b.disabled=true; fiMsg('fiCompMsg','Lendo o Fitily e comparando… (pode levar alguns segundos)');
+    try{ var d=await fiPost('/wa/fitily/comparar'); if(!sfSalvou(d)){ fiMsg('fiCompMsg',''); return; } location.reload(); }
+    catch(e){ fiMsg('fiCompMsg',''); sfErroSalvar('Não consegui comparar: '+(e.message||'erro de rede')); }
+    finally{ b.disabled=false; }
+  }
+  async function fiEnsaio(){
+    var b=document.getElementById('fiEnsBtn'); b.disabled=true; fiMsg('fiEnsMsg','Lendo o Fitily… (nada será enviado)');
+    try{ var d=await fiPost('/wa/fitily/ensaio'); if(!sfSalvou(d)){ fiMsg('fiEnsMsg',''); return; } location.reload(); }
+    catch(e){ fiMsg('fiEnsMsg',''); sfErroSalvar('Não consegui fazer o ensaio: '+(e.message||'erro de rede')); }
+    finally{ b.disabled=false; }
+  }
+  async function fiSalvarOrigens(ev){
+    ev.preventDefault(); var f=document.getElementById('fiOrigForm'); var dados={};
+    ${JSON.stringify(fonte.CANAIS.map(c => c[0]))}.forEach(function(c){ var s=document.getElementById('fo-'+c); dados[c]=s?s.value:''; });
+    try{ var d=await fiPost('/wa/fitily/origens',dados); if(!sfSalvou(d,f)) return; location.reload(); }
+    catch(e){ sfErroSalvar('Não consegui salvar: '+(e.message||'erro de rede'),{form:f}); }
+  }
+  </script>`;
+
+  const subnav = require('./painel-whatsapp').subnavMensagens('config'); // (aqui: o painel-whatsapp também usa este arquivo)
+  const corpo = `<div class="wrap">${subnav}${topo}${cardChave}${cardComp}${cardEnsaio(tem)}${cardOrig}</div>${script}`;
+  return chrome({ tab: 'Sistema de gestão', h1: 'Sistema de gestão — EVO e Fitily', p: 'Migração para o Fitily: chave, comparação com o EVO e origem das leads.' }, 'msg', corpo);
+}
+
+module.exports = { pagina, cardLink, blocoNumeros, listas, cardEnsaio };

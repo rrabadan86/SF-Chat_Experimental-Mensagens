@@ -422,7 +422,7 @@ async function processarExpressInbox() {
         const r = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Sofia-Token': token },
-          body: JSON.stringify({ nome, email: String(op.email || '').trim(), telefone, when: String(op.when || '').trim(), origem: String(op.origem || '').trim(), acao_duplicado: String(op.acaoDuplicado || '').trim(), tipo: op.tipo === 'circuito' ? 'circuito' : '' }),
+          body: JSON.stringify({ nome, email: String(op.email || '').trim(), telefone, when: String(op.when || '').trim(), origem: String(op.origem || '').trim(), acao_duplicado: String(op.acaoDuplicado || '').trim(), tipo: op.tipo === 'circuito' ? 'circuito' : '', nascimento: String(op.nascimento || '').trim() }),
           signal: AbortSignal.timeout(55000),
         });
         const data = await r.json().catch(() => ({}));
@@ -435,6 +435,9 @@ async function processarExpressInbox() {
           // Cadastro de OUTRA pessoa com o mesmo e-mail/telefone (mãe x filha):
           // a tela decide sobrescrever ou criar novo, e reenvia com acao_duplicado.
           res = { duplicado: true, existente: data.existente };
+        } else if (r.status === 409 && data && data.motivo === 'recusado_fitily') {
+          // Fitily (FIT-06): telefone de aluna, ex-aluna ou de outra pessoa — não é lotação.
+          res = { erro: true, detalhe: String(data.erro || 'O Fitily recusou esse telefone.') };
         } else if (r.status === 409) {
           // detalhe = o motivo REAL do EVO ("Turma de … : já há 2 aulas experimentais
           // nesse horário", "não há turma nesse horário", "turma fechada"…) — a tela mostra.

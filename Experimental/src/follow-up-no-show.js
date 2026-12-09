@@ -38,7 +38,7 @@ async function runNoShow(periodoFiltro) {
   let alunos = [];
   let ultimoErro = null;
   for (let tentativa = 1; tentativa <= 3; tentativa++) {
-    const scraper = new EvoScraper();
+    const scraper = require('./fonte-robo').novoLeitor(); // EVO ou Fitily (FIT-07)
     try {
       await scraper.init();
       await scraper.login();

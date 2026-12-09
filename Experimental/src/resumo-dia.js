@@ -119,7 +119,7 @@ function fichaPorNome(nome, fichas) {
 }
 
 async function coletar(dataStr) {
-  const scraper = new EvoScraper();
+  const scraper = require('./fonte-robo').novoLeitor(); // EVO ou Fitily (FIT-07)
   try {
     await scraper.init();
     await scraper.login();
@@ -174,7 +174,7 @@ async function coletar(dataStr) {
     let trancadas = [];
     try {
       const { coletarTrancamentos } = require('./suspensoes');
-      const list = await coletarTrancamentos(0, scraper.page);
+      const list = scraper.ehFitily ? await scraper.coletarTrancamentos(0) : await coletarTrancamentos(0, scraper.page);
       trancadas = list.map(t => ({ name: t.nome, fim: t.fim, motivo: t.motivo }));
     } catch (e) {
       console.log(`   ⚠️  Falha ao ler trancadas do dia: ${e.message}`);

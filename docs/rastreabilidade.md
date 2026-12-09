@@ -24,18 +24,18 @@ o teste que a garante e a cobertura.
 | Envios a clientes | 32 | 16 | 7 | 9 | 0 |
 | Painel | 12 | 5 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
-| SoFIA | 16 | 1 | 12 | 3 | 0 |
-| EVO e aula experimental | 13 | 5 | 1 | 7 | 0 |
+| SoFIA | 17 | 1 | 13 | 3 | 0 |
+| EVO e aula experimental | 20 | 10 | 3 | 7 | 0 |
 | Indicadores e tags | 12 | 11 | 0 | 1 | 0 |
 | Dados e segredos | 8 | 5 | 1 | 0 | 2 |
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 11 | 2 | 5 | 1 | 3 |
 | Testes | 10 | 5 | 0 | 0 | 5 |
-| **Total** | 125 | 55 | 31 | 25 | 14 |
+| **Total** | 133 | 60 | 34 | 25 | 14 |
 
-Regras de código (sem as de processo): **86 de 111** com teste (55 inteiras, 31 em parte); **25** sem teste.
+Regras de código (sem as de processo): **94 de 119** com teste (60 inteiras, 34 em parte); **25** sem teste.
 
-Testes: 206 no total, 166 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 234 no total, 194 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -123,6 +123,7 @@ Testes: 206 no total, 166 ligados a uma regra. Os outros 40 conferem funções q
 | SOF-14 | Conversa nova: cumprimento do período e abertura antes do agendamento | `ChatBot/sofia.ts` | `sofia-historico.test.js` › SOF-14 conversa nova | parcial: conferido pelo código (o que a IA responde só se vê na conversa) |
 | SOF-15 | Agenda na mesma resposta com horário + nome + e-mail; indicação depois do ok | `ChatBot/sofia.ts`, `ChatBot/sofia-prompt.default.txt`, `ChatBot/sofia-prompt.setorbueno.txt` | `sofia-historico.test.js` › SOF-15 agenda assim que tem | parcial: conferido pelo texto (o que a IA faz só se vê na conversa) |
 | SOF-16 | Não responde a contas do sistema da Meta/WhatsApp (código do Facebook, avisos de anúncio) | `ChatBot/sofia.ts`, `ChatBot/sofia-listener.ts` | `sofia-historico.test.js` › SOF-16 mensagem do sistema | ✅ |
+| SOF-17 | Aluna: a SoFIA não mexe na conta dela; avisa a recepção e manda o link do WhatsApp da recepção | `ChatBot/sofia.ts`, prompts padrão, `painel-sofia.js` | `sofia-alunas.test.js` › SOF-17 aluna: a SoFIA não tem mais<br>`sofia-alunas.test.js` › SOF-17 aluna: o link vai para<br>`sofia-alunas.test.js` › SOF-17 aluna: prompts padrão | parcial: conferido pelo código e pelo texto dos prompts (o que a IA responde só se vê na conversa) |
 | SOF-12 | Envios que a SoFIA inicia: 30 min após conectar e nada em aquecimento | `sofia-aquecimento.js`, `ChatBot/sofia-listener.ts`, `painel-sofia.js` | `sofia-aquecimento.test.js` › SOF-12 aquecimento<br>`sofia-aquecimento.test.js` › SOF-12 envios<br>`sofia-aquecimento.test.js` › SOF-12 SoFIA<br>`sofia-aquecimento.test.js` › SOF-12 fila de cobrança<br>`sofia-aquecimento.test.js` › SOF-12 bloqueio do app<br>`sofia-aquecimento.test.js` › SOF-12 follow-up segurado<br>`sofia-aquecimento.test.js` › SOF-12 painel | parcial: a ligação no TypeScript é conferida pelo texto do código |
 
 ## EVO e aula experimental (`evo.md`)
@@ -142,6 +143,13 @@ Testes: 206 no total, 166 ligados a uma regra. Os outros 40 conferem funções q
 | AGE-06 | Rotas internas do formulário exigem token | `agendamento_evo/formulario_web/app.py` | — | ❌ |
 | AGE-07 | Atividade e serviço da experimental (SlimFit e Circuito) editados no painel; valem antes do `.env` | `painel-whatsapp.js`, `painel-mensagens.js`, `agendamento_evo/evo_agendamento/config.py` | `servicos-evo.test.js` › AGE-07 atividade e serviço<br>`test_offline.py` › test_slimfit_evo_painel_vale_antes_do_env<br>`test_offline.py` › test_push_slots_nao_envia_grade_vazia | ✅ |
 | AGE-08 | Grade da experimental: 14 dias à frente por padrão, editável por loja (1 a 30) | `agendamento_evo/evo_agendamento/config.py`, `agendamento_evo/formulario_web/app.py`, `agendamento_evo/push_slots.py`, `painel-whatsapp.js` | `servicos-evo.test.js` › AGE-08 dias à frente<br>`test_offline.py` › test_grade_dias_painel_env_padrao | ✅ |
+| FIT-01 | Fitily: ligação só de leitura (GET), menos marcar a experimental e gerar o link de assinatura; chave salva pelo admin, nunca mostrada | `fitily-api.js`, `painel-fitily.js`, `painel-mensagens.js` | `fitily.test.js` › FIT-01 a ligação<br>`fitily.test.js` › FIT-01 sem chave | ✅ |
+| FIT-02 | Unidade continua no EVO até a virada ser liberada | `fonte-gestao.js`, `agendamento_evo/evo_agendamento/fitily.py` | `fitily.test.js` › FIT-02 a unidade<br>`test_offline.py` › test_fit02_virada_python_igual_ao_painel | ✅ |
+| FIT-03 | Fitily: até 4 pedidos/s, nova tentativa no 429/5xx, blocos de 62 dias, todas as páginas | `fitily-api.js` | `fitily.test.js` › FIT-03 limite | ✅ |
+| FIT-04 | Comparação EVO × Fitily só lê; ativas pelo critério do EVO, casadas pelo número do EVO | `fitily-comparar.js`, `scheduler.js`, `painel-fitily.js` | `fitily.test.js` › FIT-04 comparação:<br>`fitily.test.js` › FIT-04 comparação nunca | ✅ |
+| FIT-05 | Origem das leads no Fitily: uma por canal, só da lista do Fitily | `fonte-gestao.js`, `painel-fitily.js` | `fitily.test.js` › FIT-05 origem | ✅ |
+| FIT-06 | Experimental pelo Fitily: mesma grade/retorno; só POST /trial-bookings; telefone de outra pessoa, aluna ou ex-aluna não marca; nascimento; AGE-01 pelo nosso log | `agendamento_evo/evo_agendamento/fitily.py`, `agendamento_evo/evo_agendamento/orchestrator.py`, `agendamento_evo/formulario_web/app.py`, `ChatBot/sofia.ts`, `painel-whatsapp.js` | `test_offline.py` › test_fit06_grade_do_fitily_no_formato_do_evo<br>`test_offline.py` › test_fit06_marcar_lead_nova_com_origem_do_canal<br>`test_offline.py` › test_fit06_telefone_de_outra_pessoa_aluna_e_ex_aluna_nao_marca<br>`test_offline.py` › test_fit06_respostas_do_fitily<br>`test_offline.py` › test_fit06_age01_no_fitily_pelo_nosso_log<br>`test_offline.py` › test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada | parcial: rotas do Flask sem teste (o CI não tem Flask); conferido no Fitily de testes |
+| FIT-07 | Robô pelo Fitily só na loja que virou, nas mesmas formas do EVO; cobrança sem link; jobs só do EVO não rodam; ensaio nunca envia | `fonte-robo.js`, `fitily-scraper.js`, `fitily-alunas.js`, `fitily-cobranca.js`, `fitily-assinatura.js`, `fitily-ensaio.js`, `agendamento_evo/run_ativas_foto.py` | `fitily-robo.test.js` › FIT-07 o robô só lê do Fitily na loja que virou<br>`fitily-robo.test.js` › FIT-07 experimental do Fitily na forma da linha do EVO<br>`fitily-robo.test.js` › FIT-07 listas de alunas<br>`fitily-robo.test.js` › FIT-07 ausentes depois da virada<br>`fitily-robo.test.js` › FIT-07 cobrança:<br>`fitily-robo.test.js` › FIT-07 cobrança desligada<br>`fitily-robo.test.js` › FIT-07 ensaio nunca envia<br>`fitily-robo.test.js` › FIT-07 assinatura no Fitily<br>`test_offline.py` › test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo<br>`test_offline.py` › test_fit07_grade_do_circuito_no_express_sem_evo<br>`test_offline.py` › test_fit07_ensaio_foto_do_fitily_so_no_arquivo_a_parte | parcial: os jobs inteiros (com WhatsApp) só na virada; leituras conferidas no Fitily de testes |
 
 ## Indicadores e tags (`indicadores.md`)
 
@@ -226,6 +234,8 @@ Erros e lacunas encontrados. Cada um sai daqui quando for resolvido (com PR).
 - **R8** Regras repetidas: horários padrão em `config.js` e `horarios.js`; tolerância de 7 dias no Python e em 5 lugares do JS (IND-01); identificação de navegador e versão reserva no robô e na SoFIA (SOF-04); dois `patch-wwebjs.js` diferentes.
 - **R11** `painel-mensagens.js` e `painel-sofia.js` (~3 mil linhas cada) misturam rota, regra e HTML.
 - **R12** IA, transcrição e envio real não têm simulação de teste (SOF-01, SOF-02).
+- **R20** `renovar-contratos.js` não tira as trancadas no código (ENV-08); conferir se o segmento "Vencimento de Contrato Semana Atual" do EVO já as exclui.
+- **R21** Código parado: `ChatBot/rota_book_sofia.py`, `escala-professoras.js` e `listar-contratos-vencendo.js` não são usados; `FORM_SLOTS_BUDGET` e `FORM_EXP_TTL` ignoram o `.env`; a fila do Express grava `canal:'express'` também para agendamentos da tela Conversas.
 - **R18** A biblioteca do WhatsApp (`whatsapp-web.js`) não tem versão fixa: o `package.json` pede `#main` e o `package-lock.json` aponta outro repositório, então cada `npm install` (loja nova, ou `slimfit-atualizar` quando as dependências mudam) baixa a versão do dia — cada loja pode ficar com uma diferente. Sorocaba (26/11/2026) subiu sem as peças da biblioteca na página (ENV-09).
 
 **Regras de envio sem teste** — pedem separar a leitura do EVO da decisão, como foi feito

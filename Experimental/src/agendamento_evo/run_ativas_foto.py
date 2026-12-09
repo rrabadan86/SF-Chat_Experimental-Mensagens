@@ -41,6 +41,7 @@ from datetime import date, datetime, timezone, timedelta
 
 try:
     from evo_agendamento import EvoClient
+    from evo_agendamento import fitily
 except Exception as e:  # pragma: no cover
     print(f"[ERRO] não consegui importar o pacote evo_agendamento: {e}")
     sys.exit(1)
@@ -226,15 +227,30 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--nomes", type=int, default=150, help="no máx. quantos nomes completos buscar no EVO nesta vez")
     ap.add_argument("--tempo", type=int, default=150, help="no máx. quantos segundos gastar buscando nomes (padrão 150)")
+    ap.add_argument("--fitily", action="store_true", help="ensaio: lê do Fitily mesmo antes da virada (exige --saida)")
+    ap.add_argument("--saida", default="", help="grava a foto neste arquivo (o ensaio usa um arquivo à parte, nunca a foto real)")
     args = ap.parse_args()
-    evo = EvoClient()
+    global ARQ
+    if args.fitily and not args.saida:
+        ap.error("--fitily só com --saida (a foto real não pode vir do Fitily antes da virada)")
+    if args.saida:
+        ARQ = os.path.abspath(args.saida)
+    # Unidade que virou para o Fitily (FIT-02/FIT-07): as alunas vêm do Fitily, no formato
+    # do EVO, e as contas abaixo são as mesmas. Nomes e celulares já vêm completos.
+    no_fitily = fitily.ativo() or args.fitily
+    evo = None if no_fitily else EvoClient()
+    do_fitily = ({}, {})
+    if no_fitily:
+        _membros, _nomes_f, _tels_f = fitily.membros_como_evo(fitily.alunas("all"))
+        do_fitily = (_nomes_f, _tels_f)
     ativas, trancadas, take, skip = set(), set(), 100, 0
     todos, info, so_ignorado, fora = [], {}, {}, {"fila": 0, "sem": 0}
     fora_ids = {}  # id → [motivo, contrato] de quem tem status ativo mas não conta (conferência da tag 0. Aluna, TAG-03)
     hoje = date.fromisoformat(hoje_sp())
     vistos = set()
     for _ in range(200):
-        rows = evo._request("GET", "/api/v1/members", params={"take": take, "skip": skip}) or []
+        rows = (_membros[skip:skip + take] if no_fitily
+                else evo._request("GET", "/api/v1/members", params={"take": take, "skip": skip}) or [])
         if not isinstance(rows, list) or not rows:
             break
         novos = [m for m in rows if str(m.get("idMember")) not in vistos]  # paginação pode repetir
@@ -292,6 +308,8 @@ def main():
     # buscar os nomes — se o EVO demorar, os números já ficam salvos.
     nomes = h.get("nomes") or {}
     tels = h.get("tels") or {}  # celular do cadastro de quem saiu (o job de saída dos grupos usa)
+    nomes.update(do_fitily[0])
+    tels.update(do_fitily[1])
 
     def montar_pessoas():
         pes = {}
@@ -337,6 +355,11 @@ def main():
         os.replace(tmp, ARQ)
 
     gravar()
+    if no_fitily:   # o Fitily já trouxe nome completo e celular de todas: não há o que buscar
+        rec = h.get("reconstruido") or {}
+        print(f"foto de alunas ativas {dia} (Fitily): {len(ativas)} ativas ({len(trancadas)} trancadas)"
+              + (f" · entraram {entraram} · saíram {sairam}" if base else ""))
+        return
     # Nome completo: a lista do EVO só traz o 1º nome. Busca o detalhe — primeiro as
     # ativas, depois as ex-alunas que saíram mais recentemente — até --nomes ou --tempo.
     pes = h["pessoas"]
