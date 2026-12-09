@@ -65,11 +65,31 @@ function lerTela(somenteLer) {
  * @returns 'entrou' (escanearam, ou a página parou depois do QR: feche e suba de novo),
  *          'sem-qr' (a tela não mostra QR — siga o caminho de falha normal)
  */
-async function esperarQrPelaTela(pg, { aoQr, log = () => {}, dormir, pausaMs = 3000, agora = Date.now } = {}) {
+async function esperarQrPelaTela(pg, { aoQr, log = () => {}, dormir, pausaMs = 3000, agora = Date.now,
+  pedirCodigo, aoCodigo, aoCodigoFalhou, codigoFn, esperarFn } = {}) {
   const espera = dormir || ((ms) => new Promise((r) => setTimeout(r, ms)));
   const ini = agora();
   let viu = false, ultimo = '', foraDoLogin = 0, ultimaLeitura = ini;
   for (;;) {
+    // "Conectar por código" pedido no painel (robô, SOF-08): na tela nova a biblioteca não
+    // entrega o código — pedimos na página, mostramos no painel e esperamos digitarem.
+    // Bueno, 09/12/2026: o pedido ficava "Gerando…" para sempre.
+    const numero = (typeof pedirCodigo === 'function' && pedirCodigo()) || '';
+    if (numero) {
+      log(`🔢 pedindo o código de conexão pela página (número ${numero})…`);
+      const c = await (codigoFn || pedirCodigoPelaTela)(pg, numero);
+      if (c && c.codigo) {
+        try { await aoCodigo(c.codigo, numero, c.via); } catch (_) {}
+        const res = await (esperarFn || esperarEntrada)(pg, c.codigo, { log, dormir: espera, agora });
+        if (res === 'entrou') return 'entrou';
+        try { await aoCodigoFalhou('o código expirou (ninguém digitou em 10 min)'); } catch (_) {}
+      } else {
+        try { await aoCodigoFalhou((c && c.erro) || 'sem motivo'); } catch (_) {}
+      }
+      try { await pg.reload(); } catch (_) {} // volta à tela do QR
+      viu = false; ultimo = ''; foraDoLogin = 0; ultimaLeitura = agora();
+      continue;
+    }
     let r = null;
     try { r = await Promise.race([pg.evaluate(lerTela), espera(10000).then(() => null)]); } catch (_) { r = null; } // trocando de página
     const t = agora();

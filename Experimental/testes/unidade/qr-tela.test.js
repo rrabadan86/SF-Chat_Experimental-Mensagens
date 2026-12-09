@@ -138,3 +138,39 @@ test('SOF-08 depois do login: pronto → segue; autenticou e ainda sincroniza �
   [res, t] = await caso({ prontoAos: null, autenticaAos: null });
   assert.strictEqual(res, 'reiniciar'); assert.strictEqual(t, 60000, 'nem autenticou: 60 s');
 });
+
+// Bueno, 09/12/2026: no robô, "Conectar por código" ficava em "Gerando…" para sempre — na
+// tela nova o código só era pedido no evento 'qr' da biblioteca, que essa tela não dispara.
+test('SOF-08 robô: "Conectar por código" na tela nova pede o código na página, mostra no painel e, digitado, sobe de novo', async () => {
+  const r = relogio();
+  let pedido = '5562985508065';
+  const codigos = [], falhas = [];
+  let recarregou = 0;
+  const pg = { ...pagina([naEntrada('A')]), reload: async () => { recarregou++; } };
+  const res = await esperarQrPelaTela(pg, {
+    aoQr: () => {}, ...r,
+    pedirCodigo: () => pedido,
+    codigoFn: async (p, num) => ({ codigo: 'ABCD-EFGH', via: 'tela', num }),
+    esperarFn: async () => 'entrou',
+    aoCodigo: (c, num) => codigos.push(c + '|' + num),
+    aoCodigoFalhou: (m) => falhas.push(m),
+  });
+  assert.strictEqual(res, 'entrou');
+  assert.deepStrictEqual(codigos, ['ABCD-EFGH|5562985508065']);
+  assert.deepStrictEqual(falhas, []);
+
+  // sem conseguir o código: avisa o motivo, recarrega a página (volta ao QR) e segue no QR
+  const r2 = relogio();
+  const falhas2 = [];
+  const pg2 = { ...pagina([naEntrada('A'), naEntrada('B'), entrou, entrou]), reload: async () => { recarregou++; } };
+  const res2 = await esperarQrPelaTela(pg2, {
+    aoQr: () => {}, ...r2,
+    pedirCodigo: () => pedido,
+    codigoFn: async () => ({ codigo: '', erro: 'sem o link "Conectar com número"' }),
+    aoCodigo: () => { throw new Error('não deveria'); },
+    aoCodigoFalhou: (m) => { falhas2.push(m); pedido = ''; },
+  });
+  assert.strictEqual(res2, 'entrou', 'depois da falha o QR continua valendo');
+  assert.deepStrictEqual(falhas2, ['sem o link "Conectar com número"']);
+  assert.ok(recarregou >= 1, 'recarrega a página para voltar ao QR');
+});
