@@ -829,6 +829,38 @@ def test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo():
     print("test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo OK")
 
 
+def test_fit07_ensaio_foto_do_fitily_so_no_arquivo_a_parte():
+    """FIT-07: o ensaio lê a foto das ativas do Fitily antes da virada, mas só num arquivo
+    à parte (--saida); sem --saida o --fitily é recusado (a foto real continua do EVO)."""
+    import sys, tempfile, shutil, json as _json
+    from datetime import date
+    from evo_agendamento import fitily
+    import run_ativas_foto as foto
+    hoje = date.today()
+    ini, fim = (hoje.replace(day=1)).isoformat(), date(hoje.year + 1, 12, 31).isoformat()
+    itens = [{"id": "F1", "evoId": 501, "name": "Ana Lima", "phoneE164": "+5561999990001", "personStatus": "ativa",
+              "contracts": [{"planName": "SLIMFIT 3X", "startDate": ini, "endDate": fim}]}]
+    arq_real, argv, alunas = foto.ARQ, sys.argv, fitily.alunas
+    pasta = tempfile.mkdtemp(prefix="sf-")
+    try:
+        fitily.alunas = lambda *_a, **_k: itens
+        sys.argv = ["run_ativas_foto.py", "--fitily"]
+        try:
+            foto.main(); assert False, "--fitily sem --saida deveria ser recusado"
+        except SystemExit as e:
+            assert e.code != 0
+        saida = os.path.join(pasta, "foto.json")
+        sys.argv = ["run_ativas_foto.py", "--fitily", "--saida", saida]
+        foto.main()
+        h = _json.load(open(saida, encoding="utf-8"))
+        assert h["ultimo"]["ids"] == ["501"], h["ultimo"]
+        assert os.listdir(pasta) == ["foto.json"]
+    finally:
+        foto.ARQ, sys.argv, fitily.alunas = arq_real, argv, alunas
+        shutil.rmtree(pasta, ignore_errors=True)
+    print("test_fit07_ensaio_foto_do_fitily_so_no_arquivo_a_parte OK")
+
+
 def test_fit07_grade_do_circuito_no_express_sem_evo():
     """FIT-07: na loja Fitily a grade do Circuito do Express vem do Fitily e o script não abre o EVO."""
     import io, contextlib, json as _json
@@ -880,4 +912,5 @@ if __name__ == "__main__":
     test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada()
     test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo()
     test_fit07_grade_do_circuito_no_express_sem_evo()
+    test_fit07_ensaio_foto_do_fitily_so_no_arquivo_a_parte()
     print("\nTodos os testes offline passaram. ✅")

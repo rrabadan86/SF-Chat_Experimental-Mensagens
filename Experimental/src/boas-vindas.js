@@ -61,8 +61,8 @@ function resolvedorTel() {
 }
 
 // Entradas recentes (boas-vindas). Não chama o EVO — o painel usa como prévia.
-function entradas({ hoje = hojeSP(), cfg = lerCfg(), reg = lerReg() } = {}) {
-  const h = lerJson(ATIVAS, {});
+function entradas({ hoje = hojeSP(), cfg = lerCfg(), reg = lerReg(), foto = null } = {}) {
+  const h = foto || lerJson(ATIVAS, {}); // foto: o ensaio do Fitily passa a dele (FIT-07)
   const ids = new Set(((h.ultimo || {}).ids || []).map(String));
   const pes = h.pessoas || {};
   const tel = resolvedorTel();
@@ -96,9 +96,9 @@ function entradas({ hoje = hojeSP(), cfg = lerCfg(), reg = lerReg() } = {}) {
 //   "nova"      → início do período e ela nunca teve outro → mensagem indicacao_30d;
 //   "retorno"   → início de um período depois de outro (voltou)  ┐ indicacao_30d_ja_aluna
 //   "renovacao" → contrato emendado no período que já vinha      ┘ (começa desligada)
-function paraIndicacao({ hoje = hojeSP(), reg = lerReg(), jaAlunaOn } = {}) {
+function paraIndicacao({ hoje = hojeSP(), reg = lerReg(), jaAlunaOn, foto = null } = {}) {
   if (jaAlunaOn === undefined) { try { jaAlunaOn = require('./jobs-ativos').ativo('indicacaoJaAluna'); } catch (_) { jaAlunaOn = false; } }
-  const h = lerJson(ATIVAS, {});
+  const h = foto || lerJson(ATIVAS, {});
   const ids = new Set(((h.ultimo || {}).ids || []).map(String));
   const pes = h.pessoas || {};
   const tel = resolvedorTel();

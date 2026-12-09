@@ -58,8 +58,8 @@ function gravarRegistro(r) { try { fs.mkdirSync(DATA, { recursive: true }); fs.w
  * Quem entra hoje (sem WhatsApp): [{ id, nome, fim, contrato, telefone, motivo }]
  * motivo vazio = vai ser processada; senão, por que fica de fora.
  */
-function candidatas({ hoje = hojeSP() } = {}) {
-  const h = lerJson(ATIVAS, {});
+function candidatas({ hoje = hojeSP(), foto = null } = {}) {
+  const h = foto || lerJson(ATIVAS, {}); // foto: o ensaio do Fitily passa a dele (FIT-07)
   const pes = h.pessoas || {};
   const reg = lerRegistro();
   let contatosMapa = {};

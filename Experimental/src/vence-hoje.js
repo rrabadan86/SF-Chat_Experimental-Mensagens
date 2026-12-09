@@ -62,8 +62,8 @@ function textoVencimento(fim, hoje) {
 }
 
 /** Quem recebe no próximo disparo: [{ id, nome, fim, contrato, telefone, vencimento, motivo }] */
-function candidatas({ hoje = hojeSP() } = {}) {
-  const h = lerJson(ATIVAS, {});
+function candidatas({ hoje = hojeSP(), foto = null } = {}) {
+  const h = foto || lerJson(ATIVAS, {}); // foto: o ensaio do Fitily passa a dele (FIT-07)
   const pes = h.pessoas || {};
   const reg = lerRegistro();
   const datas = datasCobertas(hoje);

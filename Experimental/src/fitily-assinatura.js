@@ -45,7 +45,7 @@ function valeHoje(c, hoje) {
 }
 
 /** Contratos valendo hoje, de aluna ativa, sem assinatura: no formato do cache do EVO. */
-async function pendentes({ opc = {}, hoje = hojeSP() } = {}) {
+async function pendentes({ opc = {}, hoje = hojeSP(), semBase = false } = {}) {
   const alunas = await api.alunas('all', opc);
   const ativas = alunas.filter(a => a.personStatus === 'ativa');
   const lista = [];
@@ -57,7 +57,7 @@ async function pendentes({ opc = {}, hoje = hojeSP() } = {}) {
         link: '', inicio: String(c.startDate || '').slice(0, 10), telefone: String(a.phoneE164 || a.phone || '').replace(/\D/g, ''), aceite: st });
     }
   }
-  if (!lerBase()) { // 1ª leitura depois da virada: anota os contratos que vieram do EVO
+  if (!semBase && !lerBase()) { // 1ª leitura depois da virada (o ensaio não anota: semBase): anota os contratos que vieram do EVO
     fs.mkdirSync(DATA, { recursive: true });
     fs.writeFileSync(BASE, JSON.stringify({ em: new Date().toISOString(), contratos: lista.map(x => x.contrato) }, null, 2));
   }

@@ -4,7 +4,8 @@
  * data/fonte-gestao.json (só no servidor, fora do Git):
  *   { sistema: 'evo' | 'fitily',
  *     origens: { sofia, formulario, express },   ← id da origem de lead no Fitily (leadSourceId)
- *     origensLista: [{ id, label }], origensEm }   ← última lista lida do Fitily (para a tela)
+ *     origensLista: [{ id, label }], origensEm,    ← última lista lida do Fitily (para a tela)
+ *     desde: 'AAAA-MM-DD' }                         ← dia da virada (presença de antes não conta)
  *
  * FIT-02: toda unidade começa (e fica) em EVO até a virada ser liberada. Nesta etapa
  * nenhum código lê do Fitily no lugar do EVO: a ligação serve só para comparar.
@@ -30,8 +31,9 @@ function ler(arq = ARQ) {
       origens: Object.assign({ sofia: '', formulario: '', express: '' }, o.origens || {}),
       origensLista: Array.isArray(o.origensLista) ? o.origensLista : [],
       origensEm: o.origensEm || 0,
+      desde: /^\d{4}-\d{2}-\d{2}$/.test(String(o.desde || '')) ? o.desde : '',
     };
-  } catch (_) { return { sistema: 'evo', origens: { sofia: '', formulario: '', express: '' }, origensLista: [], origensEm: 0 }; }
+  } catch (_) { return { sistema: 'evo', origens: { sofia: '', formulario: '', express: '' }, origensLista: [], origensEm: 0, desde: '' }; }
 }
 function gravar(o, arq = ARQ) {
   fs.mkdirSync(path.dirname(arq), { recursive: true });
@@ -41,6 +43,10 @@ function gravar(o, arq = ARQ) {
 }
 // Sistema em uso. Enquanto a virada não for liberada, é sempre o EVO (FIT-02).
 function sistema(arq = ARQ) { return VIRADA_LIBERADA ? ler(arq).sistema : 'evo'; }
+
+// Dia da virada desta unidade ('' = ainda não virou). As presenças do Fitily só contam
+// a partir dele: antes da virada elas estavam no EVO (FIT-07).
+function desdeVirada(arq = ARQ) { return sistema(arq) === 'fitily' ? ler(arq).desde : ''; }
 
 // Guarda a lista de origens lida do Fitily (para a tela mostrar os nomes).
 function guardarListaOrigens(lista, arq = ARQ) {
@@ -63,4 +69,4 @@ function salvarOrigens(escolha, arq = ARQ) {
   return { ok: true, origens: o.origens };
 }
 
-module.exports = { ARQ, CANAIS, VIRADA_LIBERADA, ler, gravar, sistema, guardarListaOrigens, salvarOrigens };
+module.exports = { ARQ, CANAIS, VIRADA_LIBERADA, ler, gravar, sistema, desdeVirada, guardarListaOrigens, salvarOrigens };
