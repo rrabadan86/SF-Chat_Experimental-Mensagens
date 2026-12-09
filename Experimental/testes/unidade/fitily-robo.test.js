@@ -136,6 +136,7 @@ test('FIT-07 ensaio nunca envia: só GET no Fitily, não enfileira e grava só o
   assert.strictEqual(r.totais.expHoje, 1); assert.strictEqual(r.totais.aniversario, 2); assert.strictEqual(r.totais.aniversarioEx, 1);
   assert.strictEqual(r.totais.cobranca, 1); assert.strictEqual(r.totais.boasVindas, 1);
   assert.strictEqual(r.totais.resumoDia, 0); assert.strictEqual(r.totais.circuito, 0);
+  assert.strictEqual(r.totais.vencerMes, 0, 'trancada e quem já renovou não entram'); assert.strictEqual(r.totais.anivMes, 0);
   for (const [k] of ensaio.ENVIOS) assert.ok(k in r.totais, 'todo envio tem total: ' + k);
   // Antes da virada o ensaio faz de conta que a loja virou hoje: ninguém está ausente ainda,
   // e os contratos sem assinatura de agora ficam com a recepção (sem criar a base de verdade).

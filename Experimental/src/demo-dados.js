@@ -545,7 +545,7 @@ gravar(path.join(DATA, 'fitily-comparacao.json'), { ok: true, em: AGORA - 2 * 36
   aulas: { de: hoje, ate: dia(6), total: 32, circuito: 1 } });
 gravar(path.join(DATA, 'fitily-ensaio.json'), { ok: true, em: AGORA - 3600e3, duracaoMs: 2600, hoje,
   totais: { expHoje: 2, expAmanha: 1, followUp: 1, faltas: 0, resumoDia: 2, circuito: 1, boasVindas: 1, indicacao: 0, renovacao: 2, venceHoje: 0,
-    saidaGrupos: 0, aniversario: 1, aniversarioEx: 0, ausentes: 1, sentimosFalta: 0, assinatura: 0, cobranca: 1 }, erros: [], desde: hoje,
+    saidaGrupos: 0, vencerMes: 0, anivMes: 0, aniversario: 1, aniversarioEx: 0, ausentes: 1, sentimosFalta: 0, assinatura: 0, cobranca: 1 }, erros: [], desde: hoje,
   avisos: ['Ausentes e "Sentimos sua falta": as presenças contam a partir do dia da virada (as de antes ficaram no EVO). Por isso, nos primeiros dias depois da virada, ninguém entra nessas listas.'],
   itens: [
     { envio: 'followUp', nome: 'Sofia Ramos', detalhe: 'fez a aula ontem às 07:00', celular: true },

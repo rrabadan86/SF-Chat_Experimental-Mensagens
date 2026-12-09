@@ -35,6 +35,8 @@ const ENVIOS = [
   ['saidaGrupos', '🚪 Saída dos grupos (não renovou)'],
   ['aniversario', '🎂 Aniversário (alunas)'],
   ['aniversarioEx', '🎂 Aniversário (ex-alunas)'],
+  ['vencerMes', '📆 Contratos a vencer no mês seguinte (grupo da equipe)'],
+  ['anivMes', '🎉 Aniversariantes do mês seguinte (grupo da equipe)'],
   ['ausentes', '😢 Ausentes (lista da equipe)'],
   ['sentimosFalta', '💗 Sentimos sua falta (às segundas)'],
   ['assinatura', '✍️ Contrato sem assinatura'],
@@ -121,6 +123,18 @@ async function montar({ hoje = hojeSP(), opc = {}, env = process.env, apiMod = a
       const dias = require('./renovacao-config').diasAntes();
       const alvo = somarDias(hoje, dias);
       for (const c of await listas.contratosVencendo(alvo, alvo, o)) add('renovacao', c.nome, `${c.contrato} · vence ${c.vencimento}`, c.telefone);
+    });
+    // Listas do mês seguinte para o grupo da equipe (saem no fim/começo do mês).
+    const [a0, m0] = hoje.split('-').map(Number);
+    const proxAno = m0 === 12 ? a0 + 1 : a0, proxMes = m0 === 12 ? 1 : m0 + 1;
+    const mm = String(proxMes).padStart(2, '0');
+    const ultimoDia = new Date(Date.UTC(proxAno, proxMes, 0)).getUTCDate();
+    await passo('vencerMes', async () => {
+      for (const c of await listas.contratosVencendo(`${proxAno}-${mm}-01`, `${proxAno}-${mm}-${ultimoDia}`, o)) add('vencerMes', c.nome, `${c.contrato} · vence ${c.vencimento}`, 'grupo');
+    });
+    await passo('anivMes', async () => {
+      const l = (await listas.alunasAniversario(o)).filter(a => a.aniversario.slice(3) === mm).sort((x, y) => x.aniversario.localeCompare(y.aniversario));
+      for (const a of l) add('anivMes', a.nome, `aniversário ${a.aniversario}`, 'grupo');
     });
     let aus = null;
     await passo('ausentes', async () => {
