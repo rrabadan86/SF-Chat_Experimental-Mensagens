@@ -115,3 +115,13 @@ test('ENV-09 uma falha solta só registra; erro passageiro religa na hora, sem a
   for (const ok of [false, false, true, false, false]) { const r = av(est, ok, false); est = r.est; acoes.push(r.acao); }
   assert.deepStrictEqual(acoes, ['nada', 'avisar', 'voltou', 'nada', 'avisar'], 'novo episódio, novo aviso');
 });
+
+// Bueno, 09/12/2026: às 06:02 a página do WhatsApp recarregou, a biblioteca tropeçou em
+// "onQRChangedEvent already exists" e o robô ficou parado a manhã inteira.
+test('ENV-09 página recarregou e a biblioteca não se religou: o robô reconhece o erro para recriar o cliente', () => {
+  const { ehErroDeReligar } = require(path.resolve(__dirname, '..', '..', 'src', 'wa-client.js'));
+  assert.strictEqual(ehErroDeReligar(new Error("Failed to add page binding with name onQRChangedEvent: window['onQRChangedEvent'] already exists!")), true);
+  assert.strictEqual(ehErroDeReligar("window['onAuthAppStateChangedEvent'] already exists!"), true);
+  assert.strictEqual(ehErroDeReligar(new Error('Protocol error: Target closed')), false, 'outros erros seguem com o keep-alive');
+  assert.strictEqual(ehErroDeReligar(null), false);
+});
