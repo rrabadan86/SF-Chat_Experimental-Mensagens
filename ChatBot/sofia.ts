@@ -963,6 +963,19 @@ function contextoPendente(conversa: Conversa): string {
     + "\nResponda à mensagem dela LEVANDO EM CONTA essas mensagens. Se ela está aceitando ou respondendo algo oferecido nelas (ex.: \"Quero\" para receber os horários), faça exatamente isso agora. A conversa já está em andamento: NÃO faça a saudação inicial nem se apresente.]\n\nMensagem dela agora: ";
 }
 
+// SOF-14: a IA às vezes pula a abertura quando a lead já chega pedindo para agendar
+// (Bueno, 09/12/2026: "Gostaria de agendar uma aula gratuita!" → foi direto à grade).
+// Se a 1ª resposta não traz cumprimento, a SoFIA põe a abertura na frente: o
+// cumprimento do período + "Tudo bem com você?" + as boas-vindas do prompt da loja.
+export function garantirAbertura(resposta: string, cumprimento: string, prompt: string): string {
+  const r = String(resposta || "");
+  if (!r.trim()) return r;
+  if (/\b(bom dia|boa tarde|boa noite|tudo bem)\b/i.test(r.slice(0, 220))) return r;
+  const m = /Seja muito bem-vinda ao [^\n"]*/.exec(String(prompt || ""));
+  const boasVindas = (m ? m[0].trim() : "Seja muito bem-vinda ao SlimFit! Sou a Sofia 💛");
+  return `${cumprimento}! 😊 Tudo bem com você?\n${boasVindas}\n\n${r}`;
+}
+
 export async function responderComMemoria(telefone: string, mensagem: string, telefoneReal?: string): Promise<string> {
   _midiasDaVez = []; // zera as imagens desta resposta (o listener drena depois)
   // Interruptor geral: se estiver desligada, fica em silêncio (atendimento manual).
@@ -1062,6 +1075,10 @@ export async function responderComMemoria(telefone: string, mensagem: string, te
   // campanha): lembra a abertura e o cumprimento do período. Vai na mensagem, e não
   // no prompt, para não quebrar o cache do prompt a cada minuto.
   const abertura = (!conversa.sessionId && !ctxAluna && !ctxHist && !pendente) ? lembreteAbertura() : "";
+  if (!conversa.sessionId) {
+    const motivo = abertura ? "sim" : `não (${[ctxAluna && "aluna", ctxHist && "já conhece o Studio", pendente && "mensagens anteriores do Studio/campanha"].filter(Boolean).join(", ")})`;
+    console.log(`(abertura) ${telefone}: 1ª resposta da sessão — abertura: ${motivo}`);
+  }
   const entradaDaVez = pendente + abertura + mensagem;
   let resposta = "";
   let sessionId: string | undefined;
@@ -1102,6 +1119,11 @@ export async function responderComMemoria(telefone: string, mensagem: string, te
     return "Opa, tivemos uma instabilidade rapidinha aqui 🙈 Pode me mandar a sua mensagem de novo, por favor?";
   }
 
+  if (abertura) {
+    const antes = resposta;
+    resposta = garantirAbertura(resposta, cumprimentoDoPeriodo().cumprimento, promptBase);
+    if (resposta !== antes) console.log(`(abertura) ${telefone}: a IA pulou a abertura — coloquei o cumprimento e as boas-vindas na frente.`);
+  }
   if (sessionId) conversa.sessionId = sessionId;
   conversa.ultimaMensagemEm = agora;
   conversa.transcricao.push({ autor: "aluna", texto: mensagem });

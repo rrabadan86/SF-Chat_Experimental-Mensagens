@@ -1365,6 +1365,8 @@ const JOBS_DO_LOG = [
   [/^Grade de fixas/i, 'gradeFixas', true, 'Atualiza a grade de matrículas'],
   [/^Alunas ativas \(EVO\)/i, 'ativasFoto', true, 'Relê as alunas ativas no EVO'],
   [/^Histórico de experimentais/i, 'historicoExperimentais', true, 'Relê as experimentais no EVO'],
+  [/^Circuito — convocatória|^Circuito convocatória/i, 'circuitoConvoca', false, 'Convocatória do Circuito no grupo (só se houver Circuito no sábado)'],
+  [/^Circuito — lembrete|^Circuito lembrete/i, 'circuitoLembrete', false, 'Lembrete do Circuito no grupo (só se houver Circuito no sábado)'],
 ];
 function jobDoLog(contexto) {
   const c = String(contexto || '').replace(/\s*\[(manual|RECUPERAÇÃO)\]\s*$/i, '').trim();
