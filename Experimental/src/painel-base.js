@@ -790,6 +790,46 @@ const ESTILO = `
   details.ui-rodape>summary{cursor:pointer;list-style:none;display:inline-block;font-size:var(--fs-sm);font-weight:600;color:var(--teal-esc)}
   details.ui-rodape>summary::-webkit-details-marker{display:none}
   details.ui-rodape>p{margin:8px 0 0;max-width:90ch}
+  /* ── Menu lateral (PAINEL_MENU_LATERAL=1) ── */
+  .sf-app{display:flex;min-height:100vh}
+  .sf-side{flex:0 0 248px;width:248px;box-sizing:border-box;background:#ececef;border-right:1px solid var(--linha);position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:16px 12px}
+  .sf-side .sl-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px 4px}
+  .sf-side .sl-cab img{height:40px;width:auto}
+  .sl-logo{font-size:1.35rem;font-weight:800;letter-spacing:-.03em;color:var(--teal)}
+  .sf-side nav{display:flex;flex-direction:column;gap:4px;flex:1}
+  .sl-grp{display:flex;flex-direction:column;gap:1px}
+  .sl-tit{font-size:.72rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#4a4a4f;padding:8px 10px;border-radius:9px;display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;min-height:20px}
+  .sl-tit::-webkit-details-marker{display:none}
+  .sl-tit::after{content:"";margin-left:auto;width:7px;height:7px;border-right:2px solid #8a8a90;border-bottom:2px solid #8a8a90;transform:rotate(-45deg);transition:transform .15s}
+  details[open]>.sl-tit::after{transform:rotate(45deg)}
+  .sl-tit:hover{background:#e0e0e4}
+  .sl-grp a,.sl-pe a{display:flex;align-items:center;gap:8px;min-height:36px;box-sizing:border-box;padding:7px 10px;border-radius:9px;color:#3a3a3f;text-decoration:none;font-size:.88rem;font-weight:500;line-height:1.2}
+  .sl-grp a:hover,.sl-pe a:hover{background:#e0e0e4;color:var(--tinta)}
+  .sl-grp a.on,.sl-pe a.on{background:var(--teal);color:#fff;font-weight:600}
+  .sl-grp a .nav-badge{margin-left:auto}
+  .sl-pe{border-top:1px solid #dcdce0;padding-top:10px;display:flex;flex-direction:column;gap:1px}
+  .sl-user{display:flex;align-items:center;gap:10px;padding:10px 8px 2px}
+  .sl-user b{display:block;font-size:.86rem}.sl-user small{display:block;font-size:.76rem;color:#5f5f64;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+  .sf-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+  .sf-main>footer{margin-top:auto}
+  .sf-lateral .subtabs.sl-dup{display:none}
+  /* com o menu ao lado, o conteúdo usa a largura que sobra (antes: 1080 px no centro) */
+  .sf-lateral .wrap{max-width:1440px;margin:0;padding:20px 32px}
+  .sf-lateral .inbox-grid{grid-template-columns:340px minmax(0,1fr)}
+  .sf-lateral .inbox-grid>div:first-child,.sf-lateral #convChat{max-height:calc(100vh - 120px);min-height:calc(100vh - 120px)}
+  @media(max-width:860px){.sf-lateral .wrap{padding:14px 16px}.sf-lateral .inbox-grid>div:first-child{min-height:0;max-height:none}.sf-lateral #convChat{min-height:60vh;max-height:80dvh}}
+  @media(max-width:760px){.sf-lateral .inbox-grid{grid-template-columns:minmax(0,1fr)}}
+  .sf-lateral{--topbar-h:0px}
+  .sf-topo-cel{display:none}
+  @media(max-width:860px){
+    .sf-app{display:block}
+    .sf-topo-cel{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:70;background:#ececef;border-bottom:1px solid var(--linha);padding:8px 12px}
+    .sf-topo-cel button{min-width:44px;min-height:44px;border:1px solid var(--linha);border-radius:10px;background:#fff;font-size:1.2rem;cursor:pointer}
+    .sf-lateral{--topbar-h:61px}
+    .sf-side{position:fixed;left:0;top:0;z-index:90;transform:translateX(-105%);transition:transform .18s;box-shadow:0 0 40px rgba(0,0,0,.25)}
+    body.sl-aberto .sf-side{transform:none}
+    body.sl-aberto::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:85}
+  }
   @media(max-width:600px){.stat{flex:1 1 30%;padding:12px 12px}.stats:has(.stat:nth-child(4)) .stat{flex-basis:40%}.stat .n{font-size:1.5rem}.ui-topo{padding:0}.ui-chip{padding:5px 9px}}
 `;
 
@@ -816,6 +856,56 @@ function navTabs(ativo) {
   }
   if (temSofia(sess)) html += cel(sofiaHref(sess), ativo === 'sofia', '🤖', 'SoFIA', 'sofia');
   return html;
+}
+
+// ── Menu lateral (PAINEL_MENU_LATERAL=1): as mesmas telas e permissões do menu de abas,
+// com as sub-abas de SoFIA, WhatsApp e Indicadores dentro do menu (a página esconde as dela).
+const MENU_LATERAL = () => /^(1|true|sim|on)$/i.test(String(process.env.PAINEL_MENU_LATERAL || '').trim());
+function navLateral(ativo) {
+  const sess = E._navSess || { admin: true, telas: usuarios.TELAS_KEYS };
+  const pode = k => sess.admin || (sess.telas || []).includes(k);
+  const a = (href, tx) => `<a href="${href}" data-sl="${href}">${tx}</a>`;
+  const IND = ['grade', 'funil', 'ind', 'professoras', 'ativas', 'pagamento', 'metas', 'dicionario'];
+  const aberto = { sofia: ativo === 'sofia' || !['msg', 'formularios', 'slimclub', ...IND].includes(ativo), msg: ativo === 'msg', ind: IND.includes(ativo), mais: ativo === 'formularios' || ativo === 'slimclub' };
+  const grupo = (k, tit, itens) => itens ? `<details class="sl-grp"${aberto[k] ? ' open' : ''}><summary class="sl-tit">${tit}</summary>${itens}</details>` : '';
+  let sofia = '';
+  if (podeSofiaSub(sess, 'conversas')) sofia += a('/sofia?view=conversas', 'Conversas');
+  if (podeSofiaSub(sess, 'contatos')) sofia += a('/sofia?view=contatos', 'Contatos') + a('/sofia?view=tags', 'Tags');
+  if (podeSofiaSub(sess, 'campanhas')) sofia += a('/sofia?view=campanhas', 'Campanhas');
+  if (podeSofiaSub(sess, 'config')) sofia += a('/sofia?view=cobranca', 'Cobrança') + a('/sofia', 'Configuração') + a('/sofia?view=custo', 'Custo IA');
+  let wpp = '';
+  if (podeMsgSub(sess, 'config')) wpp += a('/?view=config', 'Envios automáticos');
+  if (podeMsgSub(sess, 'express') || podeMsgSub(sess, 'agendar')) wpp += a('/?view=express', 'Cadastro Express');
+  if (podeMsgSub(sess, 'hoje')) wpp += a('/hoje', 'Log de envios');
+  if (require('./demo-guard').ativo) wpp += a('/visao-cliente', 'Visão do cliente');
+  let ind = '';
+  if (podeFunil(sess)) ind += a('/funil', 'Funil');
+  if (pode('ind')) ind += a('/indicadores', 'Formulário de agendamento');
+  if (pode('professoras')) ind += a('/professoras', 'Professoras');
+  if (pode('ativas')) ind += a('/ativas', 'Alunas ativas');
+  if (pode('grade')) ind += a('/grade', 'Grade');
+  if (pode('metas')) ind += a('/metas', 'Metas');
+  if (PAGAMENTO_ATIVO && pode('pagamento')) ind += a('/pagamento', 'Pagamento');
+  if (ind) ind += a('/dicionario', 'Dicionário');
+  let mais = '';
+  if (pode('formularios')) mais += a('/formularios', 'Formulários de campanha');
+  if (pode('slimclub') && !slimclub.desligado()) { const n = slimclub.pendenciasRecepcao(); mais += a('/clube', 'Slim Club' + (n ? ` <span class="nav-badge" title="${n} para a recepção ver">${n}</span>` : '')); }
+  return grupo('sofia', '🤖 SoFIA', sofia) + grupo('msg', '💬 WhatsApp do Studio', wpp) + grupo('ind', '📊 Indicadores', ind) + grupo('mais', '📈 Formulários e clube', mais);
+}
+function pesLateral(ativo) {
+  const sess = E._navSess; if (!sess) return '';
+  const podeSaude = sess.admin || (sess.telas || []).includes('saude');
+  const sc = (podeSaude && E._saudeCor && Date.now() - E._saudeCor.em < 15 * 60 * 1000) ? E._saudeCor.cor : '';
+  const selo = sc === 'erro' ? ' <span class="nav-badge" title="Saúde: há um problema">!</span>' : sc === 'warn' ? ' <span class="nav-badge" style="background:var(--warn)" title="Saúde: atenção">!</span>' : '';
+  let temNotif = false; try { temNotif = require('./push').tiposDe(sess).length > 0; } catch (_) {}
+  const a = (href, tx) => `<a href="${href}" data-sl="${href}">${tx}</a>`;
+  return `<div class="sl-pe">
+    ${podeSaude ? a('/saude', '🩺 Saúde do sistema' + selo) : ''}
+    ${sess.admin ? a('/perfis', '👤 Perfis e acessos') : ''}
+    ${temNotif ? a('/notificacoes', '🔔 Notificações') : ''}
+    ${sess.admin && (() => { try { return require('./unidades-rede').ler().length >= 2; } catch (_) { return false; } })() ? a('/unidades', '🔀 Trocar de unidade') : ''}
+    <div class="sl-user">${avatar(sess.usuario)}<div style="min-width:0;flex:1"><b>${esc(sess.usuario)}</b><small>${esc(config.STUDIO_NOME || '')}</small></div><a href="/logout" title="Sair" aria-label="Sair" style="min-height:36px;padding:6px 8px">↪</a></div>
+  </div>`;
 }
 
 // ── Menu da conta (avatar no canto superior direito) ────────────────────────
@@ -952,13 +1042,28 @@ function chrome(titSubtitulo, ativo, corpo) {
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>${ESTILO}${COMP.CSS}</style>${SCRIPT_REDE}${SCRIPT_TELA}${COMP.SCRIPT}</head><body>${require('./demo-guard').ativo ? DEMO_FAIXA : ''}
-<nav class="topbar"><div class="in">
+${MENU_LATERAL() ? `<div class="sf-topo-cel"><span class="sl-logo">slimfit</span><button type="button" aria-label="Abrir o menu" onclick="document.body.classList.add('sl-aberto')">☰</button></div>
+<div class="sf-app"><aside class="sf-side" aria-label="Menu">
+  <div class="sl-cab"><span class="sl-logo">slimfit</span></div>
+  <nav>${navLateral(ativo)}</nav>
+  ${pesLateral(ativo)}
+</aside><div class="sf-main">
+${corpo}
+<footer>SlimFit · painel do Studio</footer>
+</div></div>
+<script>(function(){document.body.classList.add('sf-lateral');
+var aqui=location.pathname+location.search,lk=[].slice.call(document.querySelectorAll('.sf-side a[data-sl]'));
+var m=lk.filter(function(x){return x.getAttribute('data-sl')===aqui;})[0]||lk.filter(function(x){var h=x.getAttribute('data-sl');return h.indexOf('?')<0&&h===location.pathname;})[0];
+if(m)m.classList.add('on');
+var st=document.querySelector('.subtabs');if(st&&st.querySelector('a[href="/funil"],a[href^="/sofia"],a[href="/hoje"],a[href="/?view=config"]'))st.classList.add('sl-dup');
+document.addEventListener('click',function(e){if(document.body.classList.contains('sl-aberto')&&!e.target.closest('.sf-side')&&!e.target.closest('.sf-topo-cel'))document.body.classList.remove('sl-aberto');});
+})();</script>` : `<nav class="topbar"><div class="in">
   <img class="tb-logo" alt="SlimFit Studio" src="https://drive.google.com/thumbnail?id=1pl1mh709FGcitG9uHo0J6nzMUKFYqg-w&sz=w400">
   <div class="tabs">${navTabs(ativo)}</div>
   ${E._navSess ? menuConta(ativo) : ''}
 </div></nav>
 ${corpo}
-<footer>SlimFit · painel do Studio</footer>
+<footer>SlimFit · painel do Studio</footer>`}
 <script>
 /* Menu da conta: fecha ao clicar fora ou com Esc. */
 (function(){ var c=document.querySelector('details.conta'); if(!c) return;
