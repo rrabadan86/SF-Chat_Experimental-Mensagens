@@ -40,6 +40,9 @@ test('PAI-15 menu lateral: mesmas telas e permissões do menu de abas, grupo da 
     // as sub-abas que viraram itens do menu somem já no HTML (sem depender de script)
     if (!/<body class="sf-lateral">/.test(conv.corpo || '')) falhas.push('admin: a página não marca o menu lateral no <body>');
     if (!/<div class="subtabs sl-dup">/.test(conv.corpo || '')) falhas.push('admin: as sub-abas da SoFIA não estão marcadas para sumir');
+    // celular estilo app: barra de abas embaixo com a aba da tela atual marcada
+    if (!/<nav class="sf-abas" aria-label="Abas">/.test(conv.corpo || '')) falhas.push('admin: falta a barra de abas do celular');
+    if (!/<a href="\/sofia\?view=conversas" class="sf-aba on" aria-current="page">/.test(conv.corpo || '')) falhas.push('admin: na SoFIA a aba SoFIA deveria vir marcada');
     const la = links(conv.corpo);
     for (const u of ['/sofia?view=conversas', '/sofia?view=campanhas', '/?view=config', '/hoje', '/funil', '/ativas', '/formularios', '/saude', '/perfis'])
       if (!la.includes(u)) falhas.push(`admin: falta ${u} no menu`);
@@ -52,6 +55,8 @@ test('PAI-15 menu lateral: mesmas telas e permissões do menu de abas, grupo da 
     const rc = await pedir(porta, 'GET', '/sofia?view=conversas', rec);
     const lr = links(rc.corpo);
     if (!lr.includes('/sofia?view=conversas')) falhas.push('recepção: falta Conversas');
+    const abasRec = (String(rc.corpo).match(/<nav class="sf-abas"[\s\S]*?<\/nav>/) || [''])[0];
+    if (/>WhatsApp</.test(abasRec) || /href="\/\?view=config"/.test(abasRec)) falhas.push('recepção: a barra de abas mostra o WhatsApp, que ela não pode abrir');
     for (const u of ['/sofia', '/sofia?view=campanhas', '/?view=config', '/perfis', '/saude', '/formularios'])
       if (lr.includes(u)) falhas.push(`recepção: o menu mostra ${u}, que ela não pode abrir`);
     assert.deepStrictEqual(falhas, [], falhas.join('\n') + '\n' + log.slice(-800));
