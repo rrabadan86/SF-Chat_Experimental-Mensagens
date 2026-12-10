@@ -21,8 +21,8 @@ o teste que a garante e a cobertura.
 <!-- resumo:inicio -->
 | Área | Regras | ✅ | parcial | ❌ | processo |
 |---|---|---|---|---|---|
-| Envios a clientes | 32 | 16 | 7 | 9 | 0 |
-| Painel | 13 | 6 | 2 | 3 | 2 |
+| Envios a clientes | 32 | 16 | 8 | 8 | 0 |
+| Painel | 14 | 7 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
 | SoFIA | 17 | 1 | 13 | 3 | 0 |
 | EVO e aula experimental | 20 | 10 | 3 | 7 | 0 |
@@ -31,11 +31,11 @@ o teste que a garante e a cobertura.
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 11 | 2 | 5 | 1 | 3 |
 | Testes | 10 | 5 | 0 | 0 | 5 |
-| **Total** | 134 | 61 | 34 | 25 | 14 |
+| **Total** | 135 | 62 | 35 | 24 | 14 |
 
-Regras de código (sem as de processo): **95 de 120** com teste (61 inteiras, 34 em parte); **25** sem teste.
+Regras de código (sem as de processo): **97 de 121** com teste (62 inteiras, 35 em parte); **24** sem teste.
 
-Testes: 241 no total, 201 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 243 no total, 203 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -65,7 +65,7 @@ Testes: 241 no total, 201 ligados a uma regra. Os outros 40 conferem funções q
 | ALU-04 | Indicação aos 30 dias: aluna nova × já foi aluna (voltou ou renovou, começa desligada) | `boas-vindas.js` | `boas-vindas.test.js` › ALU-04 indicação: aos 30<br>`boas-vindas.test.js` › ALU-04 indicação: aluna nova | ✅ |
 | ALU-05 | "Sentimos sua falta": 14 dias, 2ª 10 dias depois | `sentimos-falta.js` | `datas.test.js` › ALU-05 "Sentimos sua falta" | parcial: "depois nada até ela voltar" sem teste |
 | ALU-06 | Lista de ausentes da equipe com 10 dias | `ausentes-10-dias.js` | — | ❌ |
-| ALU-07 | Contrato sem assinatura: seg/qua/sex, 1×/dia; "Não enviar" vale sempre | `assinaturas.js` | — | ❌ |
+| ALU-07 | Contrato sem assinatura: seg/qua/sex, 1×/dia; "Não enviar" vale sempre | `assinaturas.js` | `outros-envios.test.js` › ALU-07 contrato sem assinatura | parcial: dias da semana e "Não enviar" sem teste |
 | ALU-08 | Quem não renovou sai dos grupos | `saidas-grupos.js` | — | ❌ |
 | ALU-09 | Aniversário: coluna certa; não manda se o celular é de outra aluna | `aniversariantes.js`, `evo-tabela-aniversario.js` | `cobranca-aniversario.test.js` › ALU-09 aniversário<br>`aniversario-tabela.test.js` › EVO-02 ALU-09 lê a data | ✅ |
 | COB-01 | Cobrança no máximo 1×/dia; só marca com envio confirmado | `inadimplentes.js` | `cobranca-aniversario.test.js` › COB-01 cobrança | ✅ |
@@ -92,6 +92,7 @@ Testes: 241 no total, 201 ligados a uma regra. Os outros 40 conferem funções q
 | PAI-11 | Tela nova entra em `TELAS` de `telas.js` | `testes/tela/telas.js` | — | processo |
 | PAI-12 | Usuário criado/redefinido cria a própria senha no primeiro acesso | `usuarios.js`, `painel-mensagens.js`, `painel-publicas.js` | `trocar-senha.test.js` › PAI-12 primeiro acesso | ✅ |
 | PAI-13 | Log de envios de hoje mostra os envios automáticos com problema (mesma lista da Saúde) | `envios-auto.js`, `painel-whatsapp.js`, `painel-indicadores.js` | `envios-auto.test.js` › PAI-13 envios automáticos com problema<br>`envios-auto.test.js` › PAI-13 todo ▶️ Rodar agora | ✅ |
+| PAI-14 | Slim Club desligado na unidade (`SLIMCLUB_DESLIGADO=1`): sem aba e páginas com 404 | `slimclub.js`, `painel-mensagens.js`, `painel-base.js` | `slimclub-desligado.test.js` › PAI-14 Slim Club desligado | ✅ |
 
 ## Padrão visual (`visual.md`)
 

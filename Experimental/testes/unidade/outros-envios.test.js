@@ -53,3 +53,18 @@ test('Outros envios: Presentes com liga/desliga (desligar grava e o robô pula) 
     assert.strictEqual(JSON.parse(fs.readFileSync(path.join(amb.data, 'rodar-job.json'), 'utf8')).job, 'planilha');
   } finally { if (painel) painel.kill(); amb.limpar(); }
 });
+
+// ALU-07: no máximo um lembrete de assinatura por dia — o "dia" é o de Brasília. O registro
+// guarda o instante em UTC; às 22:30 em Brasília já é o dia seguinte em UTC, e a
+// comparação pelo texto do ISO deixava mandar de novo (e escapava do relógio dos testes).
+test('ALU-07 contrato sem assinatura: "já recebeu hoje" conta o dia de Brasília (envio às 22:30)', () => {
+  const { ambienteIsolado } = require('../ajuda');
+  const amb = ambienteIsolado();
+  try {
+    amb.gravarData('assinaturas-pendentes.json', { em: '2026-12-09T12:00:00Z', ativas: 1, lista: [{ id: 'A1', contrato: 'c1', nome: 'Ana Lima', plano: 'SLIMFIT 3X', telefone: '5561999990001' }] });
+    amb.gravarData('assinaturas.json', { feitos: { 'A1|c1': { n: 1, ultimo: '2026-12-10T01:30:00.000Z', nome: 'Ana Lima' } } }); // 09/12 22:30 em Brasília
+    const as = amb.req('assinaturas');
+    assert.strictEqual(as.candidatas({ hoje: '2026-12-09' }).lista[0].motivo, 'já recebeu hoje');
+    assert.strictEqual(as.candidatas({ hoje: '2026-12-10' }).lista[0].motivo, '', 'no dia seguinte (Brasília) pode receber');
+  } finally { amb.limpar(); }
+});
