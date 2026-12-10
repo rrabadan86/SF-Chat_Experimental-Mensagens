@@ -12,6 +12,7 @@
  *   node testes/tela/telas.js --estrito
  *   SAIDA=/pasta node testes/tela/telas.js  (prints das telas com problema)
  *   node testes/tela/telas.js --so=/funil,/metas --prints   (só essas telas, com print de todas)
+ *   node testes/tela/telas.js --lateral --largura=1248      (com o menu lateral, PAI-15, numa tela de 1248 px)
  *   node testes/tela/telas.js --prints --relogio=2026-11-23T10:00:00-03:00
  *        (relógio parado nessa data no painel, nos dados da demonstração e no navegador —
  *         os prints saem iguais a cada rodada; workflow "Prints das telas" no GitHub)
@@ -33,6 +34,9 @@ const EXP = path.resolve(__dirname, '..', '..');
 const REPO = path.resolve(EXP, '..');
 const PRINTS = process.argv.includes('--prints');
 const SO = ((process.argv.find(a => a.startsWith('--so=')) || '').slice(5)).split(',').map(s => s.trim()).filter(Boolean);
+// --lateral: as mesmas telas com o menu lateral ligado (PAI-15); --largura=1248: largura do computador
+const LATERAL = process.argv.includes('--lateral');
+const LARGURA = parseInt((process.argv.find(a => a.startsWith('--largura=')) || '').slice(10), 10) || 1366;
 const SAIDA = process.env.SAIDA || fs.mkdtempSync(path.join(os.tmpdir(), 'sf-telas-saida-'));
 fs.mkdirSync(SAIDA, { recursive: true });
 
@@ -59,6 +63,7 @@ async function montar() {
   fs.writeFileSync(path.join(exp, '.env'), [
     'PAINEL_DEMO=1', `PAINEL_PORT=${porta}`, 'PAINEL_HOST=127.0.0.1', 'PM2_SLUG=exemplo', 'NOVA_LOJA=1', // 🏪 só no Bueno: ligado aqui para a tela ser conferida
     `SOFIA_DIR=${path.join(raiz, 'sofia-demo')}`, 'STUDIO_NOME=Studio SlimFit Demonstração',
+    ...(LATERAL ? ['PAINEL_MENU_LATERAL=1'] : []),
   ].join('\n') + '\n');
   return { raiz, exp, porta };
 }
@@ -87,7 +92,7 @@ const esperarNoAr = (porta, ms = 30000) => new Promise((ok, erro) => {
     await esperarNoAr(inst.porta);
     navegador = await chromium.launch();
     const aparelhos = [
-      ['computador', { viewport: { width: 1366, height: 900 } }],
+      ['computador', { viewport: { width: LARGURA, height: 900 } }],
       ['celular', { ...devices['iPhone 13'] }],
     ];
     for (const [nomeAp, opcoes] of aparelhos) {

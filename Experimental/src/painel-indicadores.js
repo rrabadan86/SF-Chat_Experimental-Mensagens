@@ -291,7 +291,7 @@ function subnavIndicadores(view) {
   if (PAGAMENTO_ATIVO && pode('pagamento')) its += `<a href="/pagamento"${view === 'pagamento' ? ' class="on"' : ''}>💰 Pagamento</a>`;
   // O Dicionário aparece para quem vê qualquer tela de Indicadores.
   if (its) its += `<a href="/dicionario"${view === 'dicionario' ? ' class="on"' : ''}>Dicionário</a>`;
-  return IND_CSS + (its ? `<div class="subtabs">${its}</div>` : '');
+  return IND_CSS + (its ? `<div class="subtabs sl-dup">${its}</div>` : ''); // sl-dup: com o menu lateral (PAI-15) estes itens estão no menu
 }
 
 // ── Indicadores: peças de layout comuns às 4 subabas ─────────────────────────
