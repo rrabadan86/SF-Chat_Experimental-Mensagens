@@ -194,7 +194,7 @@ function paginaSofiaConversas(aviso, erro, meuUsuario) {
       .ch-assumir .quando{margin:0}
       .cv-sit a[data-s=aguardando].tem{color:var(--tinta);font-weight:600}
       .cv-sit a[data-s=aguardando].tem b{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--teal);color:var(--card);text-align:center}
-      .cv-agu{background:var(--teal);color:var(--card);border-radius:999px;padding:1px 9px;font-size:var(--fs-xs);font-weight:700}
+      .cv-agu{flex:none;white-space:nowrap;background:var(--teal);color:var(--card);border-radius:999px;padding:1px 9px;font-size:var(--fs-xs);font-weight:700}
       /* Editor de tags da conversa: pílulas que se marcam com um toque, em grupos */
       .tg-box{margin:0 0 12px;padding:12px;background:var(--card);border:1px solid var(--linha);border-radius:12px}
       .tg-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
@@ -241,27 +241,41 @@ function paginaSofiaConversas(aviso, erro, meuUsuario) {
         /* Com a conversa aberta, o título "Conversas da SoFIA…" só ocupa espaço. */
         body.ver-conversa #conv-head{display:none}
       }
-      /* PAI-15 · celular estilo app (menu lateral ligado): Conversas mais compacta (aprovado pelo dono, 10/12/2026) */
+      /* PAI-15 · Conversas compacta com o menu lateral ligado — celular e computador (aprovado pelo
+         dono em 10/12/2026): sem o título, situação em botões, filtros no ⚙️ ao lado da busca e a
+         lista em linhas brancas. */
       .cv-filtro-bt{display:none}
+      body.sf-lateral #conv-head{font-size:0;margin:0 0 8px}
+      body.sf-lateral #conv-head>*{font-size:.8rem}
+      body.sf-lateral #conv-head .rh-tx{display:none}
+      body.sf-lateral #btnReimport{min-width:40px;min-height:36px}
+      body.sf-lateral .cv-filtro-bt{display:grid;place-items:center;flex:0 0 42px;min-height:40px;border:1px solid var(--linha);border-radius:9px;background:var(--card);cursor:pointer;font-size:.95rem}
+      body.sf-lateral #convFiltrosDet .filtros-sum{display:none}
+      body.sf-lateral #convFiltrosDet:not([open]){border:0;margin:0;padding:0}
+      body.sf-lateral #convFiltrosDet[open]{padding:4px 10px}
+      /* Situação: os três botões numa linha só (não quebram nem com 746 encerradas num celular de 360 px) */
+      body.sf-lateral .cv-sit{flex-wrap:nowrap;justify-content:flex-start;gap:5px;margin:0 0 10px;font-size:.75rem}
+      body.sf-lateral .cv-sit a{flex:1 1 auto;min-width:0;text-align:center;border:1px solid var(--linha);border-radius:999px;padding:6px 8px;background:var(--card);color:var(--cinza)}
+      body.sf-lateral .cv-sit a b{margin-left:3px}
+      body.sf-lateral .cv-sit a[data-s=aguardando].tem b{min-width:0;padding:0 5px}
+      body.sf-lateral .cv-sit a.on{background:var(--teal);border-color:var(--teal);color:var(--card)}
+      body.sf-lateral .cv-sit a.on b,body.sf-lateral .cv-sit a[data-s=aguardando].tem.on b{background:var(--card);color:var(--teal)}
+      body.sf-lateral .cv-sit a.on:not(.tem) b{background:none;color:var(--card)}
+      body.sf-lateral #convLista{background:var(--card);border:1px solid var(--linha);border-radius:12px;overflow-y:auto}
+      body.sf-lateral #convLista .cv-item{border-radius:0;margin:0;border:0;border-bottom:1px solid var(--linha-soft);padding:11px 12px}
+      body.sf-lateral #convLista .cv-item.on{box-shadow:inset 3px 0 0 var(--teal)}
+      body.sf-lateral #convLista .cv-item.aten{border-left:4px solid var(--erro)}
+      body.sf-lateral #convLista .cv-av{width:42px;height:42px}
+      body.sf-lateral #convLista .cv-nm{font-size:.92rem}
+      body.sf-lateral #convLista .cv-ph{font-size:.82rem;color:var(--cinza)}
+      @media(min-width:761px){
+        body.sf-lateral .inbox-grid{grid-template-columns:340px minmax(0,1fr);gap:16px}
+        body.sf-lateral #conv-head{max-width:340px}
+      }
       @media(max-width:760px){
-        body.sf-lateral #conv-head{font-size:0;margin:0 0 8px}
-        body.sf-lateral #conv-head>*{font-size:.8rem}
-        body.sf-lateral #conv-head .rh-tx{display:none}
-        body.sf-lateral #btnReimport{min-width:40px;min-height:36px}
-        body.sf-lateral .cv-filtro-bt{display:grid;place-items:center;flex:0 0 42px;min-height:40px;border:1px solid var(--linha);border-radius:9px;background:var(--card);cursor:pointer;font-size:.95rem}
-        body.sf-lateral #convFiltrosDet .filtros-sum{display:none}
-        body.sf-lateral #convFiltrosDet:not([open]){border:0;margin:0;padding:0}
-        body.sf-lateral #convFiltrosDet[open]{padding:4px 10px}
-        body.sf-lateral .cv-sit{justify-content:flex-start;gap:6px;margin:0 0 10px}
-        body.sf-lateral .cv-sit a{border:1px solid var(--linha);border-radius:999px;padding:6px 11px;background:var(--card);color:var(--cinza)}
-        body.sf-lateral .cv-sit a.on{background:var(--teal);border-color:var(--teal);color:#fff}
-        body.sf-lateral .cv-sit a.on b{color:#fff}
-        body.sf-lateral #convLista{background:var(--card);border:1px solid var(--linha);border-radius:12px;overflow:hidden}
-        body.sf-lateral #convLista .cv-item{border-radius:0;margin:0;border:0;border-bottom:1px solid var(--linha-soft);padding:11px 12px}
-        body.sf-lateral #convLista .cv-item.aten{border-left:4px solid #c0392b}
         body.sf-lateral #convLista .cv-av{width:44px;height:44px}
         body.sf-lateral #convLista .cv-nm{font-size:.95rem}
-        body.sf-lateral #convLista .cv-ph{font-size:.85rem;color:#4a4a4f}
+        body.sf-lateral #convLista .cv-ph{font-size:.85rem}
       }
       /* Separador de dia na lista de conversas — chip centralizado que "gruda" no topo */
       .convDiaSep{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:9px;margin:8px 2px 7px;pointer-events:none}
