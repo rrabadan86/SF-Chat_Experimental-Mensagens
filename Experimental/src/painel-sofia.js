@@ -139,7 +139,7 @@ function paginaSofiaConversas(aviso, erro, meuUsuario) {
   const corpo =`<div class="wrap">
     ${aviso ? `<div class="aviso${erro ? ' err' : ''}">${esc(aviso)}</div>` : ''}
     ${subnavSofia('conversas')}
-    <div class="sec-t" id="conv-head" data-nosec="1">Conversas da SoFIA <span id="waTag" title="Situação do WhatsApp da SoFIA" style="display:inline-block;vertical-align:middle;margin:0 6px;border-radius:999px;padding:2px 10px;font-size:.7rem;font-weight:700;background:#eee;color:#7a7a7a">⚪ …</span><button type="button" id="btnReimport" onclick="reimportarHistorico()" title="Relê o WhatsApp e repovoa as conversas no painel (recupera trechos perdidos, ex.: após um reinício da SoFIA). Pesado — faça num momento calmo." style="margin-left:auto;font-size:.74rem;font-weight:700;padding:5px 11px;border:1px solid var(--linha);border-radius:999px;background:#fff;color:var(--cinza);cursor:pointer">↻ Reimportar histórico</button></div>
+    <div class="sec-t" id="conv-head" data-nosec="1">Conversas da SoFIA <span id="waTag" title="Situação do WhatsApp da SoFIA" style="display:inline-block;vertical-align:middle;margin:0 6px;border-radius:999px;padding:2px 10px;font-size:.7rem;font-weight:700;background:#eee;color:#7a7a7a">⚪ …</span><button type="button" id="btnReimport" onclick="reimportarHistorico()" title="Relê o WhatsApp e repovoa as conversas no painel (recupera trechos perdidos, ex.: após um reinício da SoFIA). Pesado — faça num momento calmo." style="margin-left:auto;font-size:.74rem;font-weight:700;padding:5px 11px;border:1px solid var(--linha);border-radius:999px;background:#fff;color:var(--cinza);cursor:pointer" aria-label="Reimportar histórico">↻<span class="rh-tx"> Reimportar histórico</span></button></div>
     <style>
       /* Título + situação + "Reimportar" numa linha que QUEBRA no celular. (O botão já foi
          float:right: quando não cabia na linha do título, descia e "empurrava" a lista de
@@ -241,6 +241,28 @@ function paginaSofiaConversas(aviso, erro, meuUsuario) {
         /* Com a conversa aberta, o título "Conversas da SoFIA…" só ocupa espaço. */
         body.ver-conversa #conv-head{display:none}
       }
+      /* PAI-15 · celular estilo app (menu lateral ligado): Conversas mais compacta (aprovado pelo dono, 10/12/2026) */
+      .cv-filtro-bt{display:none}
+      @media(max-width:760px){
+        body.sf-lateral #conv-head{font-size:0;margin:0 0 8px}
+        body.sf-lateral #conv-head>*{font-size:.8rem}
+        body.sf-lateral #conv-head .rh-tx{display:none}
+        body.sf-lateral #btnReimport{min-width:40px;min-height:36px}
+        body.sf-lateral .cv-filtro-bt{display:grid;place-items:center;flex:0 0 42px;min-height:40px;border:1px solid var(--linha);border-radius:9px;background:var(--card);cursor:pointer;font-size:.95rem}
+        body.sf-lateral #convFiltrosDet .filtros-sum{display:none}
+        body.sf-lateral #convFiltrosDet:not([open]){border:0;margin:0;padding:0}
+        body.sf-lateral #convFiltrosDet[open]{padding:4px 10px}
+        body.sf-lateral .cv-sit{justify-content:flex-start;gap:6px;margin:0 0 10px}
+        body.sf-lateral .cv-sit a{border:1px solid var(--linha);border-radius:999px;padding:6px 11px;background:var(--card);color:var(--cinza)}
+        body.sf-lateral .cv-sit a.on{background:var(--teal);border-color:var(--teal);color:#fff}
+        body.sf-lateral .cv-sit a.on b{color:#fff}
+        body.sf-lateral #convLista{background:var(--card);border:1px solid var(--linha);border-radius:12px;overflow:hidden}
+        body.sf-lateral #convLista .cv-item{border-radius:0;margin:0;border:0;border-bottom:1px solid var(--linha-soft);padding:11px 12px}
+        body.sf-lateral #convLista .cv-item.aten{border-left:4px solid #c0392b}
+        body.sf-lateral #convLista .cv-av{width:44px;height:44px}
+        body.sf-lateral #convLista .cv-nm{font-size:.95rem}
+        body.sf-lateral #convLista .cv-ph{font-size:.85rem;color:#4a4a4f}
+      }
       /* Separador de dia na lista de conversas — chip centralizado que "gruda" no topo */
       .convDiaSep{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:9px;margin:8px 2px 7px;pointer-events:none}
       .convDiaSep::before,.convDiaSep::after{content:"";height:1px;background:var(--linha,#e7e8ea);flex:1}
@@ -251,7 +273,7 @@ function paginaSofiaConversas(aviso, erro, meuUsuario) {
       <div id="convLista-col">
         <div style="display:flex;gap:6px;margin-bottom:8px">
           <input type="search" id="convBusca" oninput="filtrarBusca(this.value)" placeholder="🔎 Buscar nome, telefone ou palavra" style="flex:1 1 auto;min-width:0;font-size:.82rem;padding:8px 10px;border:1px solid var(--linha);border-radius:9px">
-          <select id="convFiltroTag" onchange="filtrarTag(this.value)" title="Filtrar por tag" style="flex:0 0 42px;width:42px;font-size:.82rem;padding:8px 2px"><option value="">🏷️</option><option value="__sem__">🏷️ Sem tag</option>${tagsLista.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select>
+          <select id="convFiltroTag" onchange="filtrarTag(this.value)" title="Filtrar por tag" style="flex:0 0 42px;width:42px;font-size:.82rem;padding:8px 2px"><option value="">🏷️</option><option value="__sem__">🏷️ Sem tag</option>${tagsLista.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select><button type="button" class="cv-filtro-bt" aria-label="Mais filtros" title="Mais filtros" onclick="var d=document.getElementById('convFiltrosDet');d.open=!d.open">⚙️</button>
         </div>
         <div id="convSit" class="cv-sit"><a href="javascript:void(0)" data-s="aguardando" onclick="filtrarSit('aguardando')" title="A última mensagem é da aluna (clique de novo para ver todas)">Aguardando <b>0</b></a><a href="javascript:void(0)" data-s="agendaram" onclick="filtrarSit('agendaram')" title="Com aula experimental agendada (clique de novo para ver todas)">Agendaram <b>0</b></a><a href="javascript:void(0)" data-s="encerradas" onclick="filtrarSit('encerradas')" title="Conversas encerradas (clique de novo para ver todas)">Encerradas <b>0</b></a></div>
         <details id="convFiltrosDet" class="filtros-det" ontoggle="try{localStorage.setItem('convFiltrosOpen', this.open?'1':'0')}catch(e){}">

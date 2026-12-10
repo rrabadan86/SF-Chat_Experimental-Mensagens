@@ -842,6 +842,9 @@ const ESTILO = `
   @media(max-width:760px){
     .sf-lateral .sf-topo-cel{background:var(--card)}
     .sf-lateral .sf-topo-cel .sl-hamb{display:none}
+    .sf-lateral .sf-topo-cel .sl-unid{background:none;border:0;padding:0;font-weight:500;color:var(--cinza);font-size:.82rem}
+    /* SoFIA: no celular ficam as 4 abas do dia a dia; Configuração, Cobrança e Custo IA seguem no menu "Mais" */
+    .sf-lateral .subtabs.sl-dup a:not(.on):is([href="/sofia"],[href$="view=cobranca"],[href$="view=custo"]){display:none}
     .sf-lateral .subtabs.sl-dup{display:flex}
     body.sf-lateral{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
     .sf-lateral .sf-abas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);position:fixed;left:0;right:0;bottom:0;z-index:80;background:var(--card);border-top:1px solid var(--linha);padding:6px 4px calc(8px + env(safe-area-inset-bottom))}
