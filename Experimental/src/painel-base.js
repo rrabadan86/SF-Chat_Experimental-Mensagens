@@ -825,6 +825,9 @@ const ESTILO = `
   @media(max-width:760px){.sf-lateral .inbox-grid{grid-template-columns:minmax(0,1fr)}}
   .sf-lateral{--topbar-h:0px}
   .sf-topo-cel{display:none}
+  .sf-abas{display:none}
+  .sl-fecha{display:none}
+  .sf-topo-cel .sl-unid{flex:1;min-width:0;font-size:.86rem;font-weight:600;color:var(--tinta);background:var(--bg);border:1px solid var(--linha);border-radius:999px;padding:8px 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   @media(max-width:1180px){
     .sf-app{display:block}
     .sf-topo-cel{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:70;background:#ececef;border-bottom:1px solid var(--linha);padding:8px 12px}
@@ -833,6 +836,23 @@ const ESTILO = `
     .sf-side{position:fixed;left:0;top:0;z-index:90;transform:translateX(-105%);transition:transform .18s;box-shadow:0 0 40px rgba(0,0,0,.25)}
     body.sl-aberto .sf-side{transform:none}
     body.sl-aberto::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:85}
+  }
+  @media(max-width:1180px){.sl-fecha{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--linha);border-radius:10px;background:#fff;font-size:1rem;cursor:pointer}}
+  /* Celular no estilo app: topo branco com a unidade, abas sublinhadas da parte aberta e barra de abas embaixo */
+  @media(max-width:760px){
+    .sf-lateral .sf-topo-cel{background:var(--card)}
+    .sf-lateral .sf-topo-cel .sl-hamb{display:none}
+    .sf-lateral .subtabs.sl-dup{display:flex}
+    body.sf-lateral{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+    .sf-lateral .sf-abas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);position:fixed;left:0;right:0;bottom:0;z-index:80;background:var(--card);border-top:1px solid var(--linha);padding:6px 4px calc(8px + env(safe-area-inset-bottom))}
+    .sf-aba{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;font:500 .74rem Inter,sans-serif;color:#4a4a4f;text-decoration:none;background:none;border:0;cursor:pointer;padding:0}
+    .sf-aba-ic{display:grid;place-items:center;width:60px;height:30px;border-radius:999px}
+    .sf-aba.on{color:var(--teal-esc);font-weight:700}
+    .sf-aba.on .sf-aba-ic{background:var(--teal-soft)}
+    body.ver-conversa .sf-abas{display:none!important}
+    body.ver-conversa .subtabs.sl-dup{display:none!important}
+    body.ver-conversa.sf-lateral{padding-bottom:0}
+    .sf-side{width:100%;max-width:100%}
   }
   @media(max-width:600px){.stat{flex:1 1 30%;padding:12px 12px}.stats:has(.stat:nth-child(4)) .stat{flex-basis:40%}.stat .n{font-size:1.5rem}.ui-topo{padding:0}.ui-chip{padding:5px 9px}}
 `;
@@ -895,6 +915,27 @@ function navLateral(ativo) {
   if (pode('formularios')) mais += a('/formularios', 'Formulários de campanha');
   if (pode('slimclub') && !slimclub.desligado()) { const n = slimclub.pendenciasRecepcao(); mais += a('/clube', 'Slim Club' + (n ? ` <span class="nav-badge" title="${n} para a recepção ver">${n}</span>` : '')); }
   return grupo('sofia', '🤖 SoFIA', sofia) + grupo('msg', '💬 WhatsApp do Studio', wpp) + grupo('ind', '📊 Indicadores', ind) + grupo('mais', '📈 Formulários e clube', mais);
+}
+// Celular no estilo app (PAI-15, aprovado pelo dono em 10/12/2026): barra de abas embaixo
+// com SoFIA, WhatsApp, Indicadores e Mais (abre o menu completo). Mesmas permissões do menu.
+const SVG_ABA = {
+  sofia: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+  msg: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  ind: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V10M10 19V5M16 19v-7M21 19H3"/></svg>',
+  mais: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+};
+function abasCelular(ativo) {
+  const sess = E._navSess || { admin: true, telas: usuarios.TELAS_KEYS };
+  const pode = k => sess.admin || (sess.telas || []).includes(k);
+  const IND = ['grade', 'funil', 'ind', 'professoras', 'ativas', 'pagamento', 'metas', 'dicionario'];
+  const indHref = podeFunil(sess) ? '/funil' : pode('ind') ? '/indicadores' : pode('professoras') ? '/professoras' : pode('ativas') ? '/ativas' : pode('grade') ? '/grade' : pode('metas') ? '/metas' : (PAGAMENTO_ATIVO && pode('pagamento')) ? '/pagamento' : '';
+  const aba = (href, k, rot, on) => `<a href="${href}" class="sf-aba${on ? ' on' : ''}"${on ? ' aria-current="page"' : ''}><span class="sf-aba-ic">${SVG_ABA[k]}</span>${rot}</a>`;
+  let h = '', algum = false;
+  if (temSofia(sess)) { const on = ativo === 'sofia'; algum = algum || on; h += aba(sofiaHref(sess), 'sofia', 'SoFIA', on); }
+  if (temMsg(sess)) { const on = ativo === 'msg'; algum = algum || on; h += aba(msgHref(sess), 'msg', 'WhatsApp', on); }
+  if (indHref) { const on = IND.includes(ativo); algum = algum || on; h += aba(indHref, 'ind', 'Indicadores', on); }
+  h += `<button type="button" class="sf-aba${algum ? '' : ' on'}" onclick="document.body.classList.add('sl-aberto')"><span class="sf-aba-ic">${SVG_ABA.mais}</span>Mais</button>`;
+  return h;
 }
 function pesLateral(ativo) {
   const sess = E._navSess; if (!sess) return '';
@@ -1046,20 +1087,21 @@ function chrome(titSubtitulo, ativo, corpo) {
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>${ESTILO}${COMP.CSS}</style>${SCRIPT_REDE}${SCRIPT_TELA}${COMP.SCRIPT}</head><body${MENU_LATERAL() ? ' class="sf-lateral"' : ''}>${require('./demo-guard').ativo ? DEMO_FAIXA : ''}
-${MENU_LATERAL() ? `<div class="sf-topo-cel"><span class="sl-logo">slimfit</span><button type="button" aria-label="Abrir o menu" onclick="document.body.classList.add('sl-aberto')">☰</button></div>
+${MENU_LATERAL() ? `<div class="sf-topo-cel"><span class="sl-logo">slimfit</span><span class="sl-unid">${esc(config.STUDIO_NOME || '')}</span><button type="button" class="sl-hamb" aria-label="Abrir o menu" onclick="document.body.classList.add('sl-aberto')">☰</button></div>
 <div class="sf-app"><aside class="sf-side" aria-label="Menu">
-  <div class="sl-cab"><span class="sl-logo">slimfit</span></div>
+  <div class="sl-cab"><span class="sl-logo">slimfit</span><button type="button" class="sl-fecha" aria-label="Fechar o menu" onclick="document.body.classList.remove('sl-aberto')">✕</button></div>
   <nav>${navLateral(ativo)}</nav>
   ${pesLateral(ativo)}
 </aside><div class="sf-main">
 ${corpo}
 <footer>SlimFit · painel do Studio</footer>
 </div></div>
+<nav class="sf-abas" aria-label="Abas">${abasCelular(ativo)}</nav>
 <script>(function(){
 var aqui=location.pathname+location.search,lk=[].slice.call(document.querySelectorAll('.sf-side a[data-sl]'));
 var m=lk.filter(function(x){return x.getAttribute('data-sl')===aqui;})[0]||lk.filter(function(x){var h=x.getAttribute('data-sl');return h.indexOf('?')<0&&h===location.pathname;})[0];
 if(m)m.classList.add('on');
-document.addEventListener('click',function(e){if(document.body.classList.contains('sl-aberto')&&!e.target.closest('.sf-side')&&!e.target.closest('.sf-topo-cel'))document.body.classList.remove('sl-aberto');});
+document.addEventListener('click',function(e){if(document.body.classList.contains('sl-aberto')&&!e.target.closest('.sf-side')&&!e.target.closest('.sf-topo-cel')&&!e.target.closest('.sf-abas'))document.body.classList.remove('sl-aberto');});
 })();</script>` : `<nav class="topbar"><div class="in">
   <img class="tb-logo" alt="SlimFit Studio" src="https://drive.google.com/thumbnail?id=1pl1mh709FGcitG9uHo0J6nzMUKFYqg-w&sz=w400">
   <div class="tabs">${navTabs(ativo)}</div>
