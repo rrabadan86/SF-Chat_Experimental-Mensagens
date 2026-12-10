@@ -33,5 +33,6 @@ cada aba monta o HTML no servidor (`painel-<aba>.js`), com o kit de `painel-base
 - **PAI-11** Tela nova entra em `TELAS` de `testes/tela/telas.js` (ver `testes.md`).
 - **PAI-12** Usuário criado em Perfis (ou com a senha redefinida pelo admin) **cria a própria senha no primeiro acesso**: até trocar, o servidor só abre `/trocar-senha` e sair (o resto vai para lá ou dá 403). Senha nova: 8+ caracteres, diferente da recebida e do usuário. O admin do sistema (`PAINEL_SENHA` do `.env`) não entra nessa regra. Fonte: `usuarios.js` (`trocarSenha`, `trocarPropriaSenha`). (decisão do dono, 26/11/2026)
 - **PAI-13** O **Log de envios de hoje** mostra no topo os envios automáticos que falharam ou não rodaram — a mesma lista do cartão "Envios automáticos" da Saúde, com o mesmo **▶️ Rodar agora**. Fonte única: `envios-auto.js`. (pedido do dono, 09/12/2026)
+- **PAI-14** Slim Club desligado na unidade: `SLIMCLUB_DESLIGADO=1` no `Experimental/.env` (e reiniciar o painel) tira a aba de todos (admin também) e as páginas públicas (`/slimclub`, `/SlimClubCadastro`) e `/clube` respondem 404 "não está disponível nesta unidade". Os dados ficam guardados; tirar a linha religa. Fonte: `slimclub.desligado()`. (pedido do dono, 10/12/2026: Guará, Lago Norte e Sorocaba)
 
 Indicadores e suas contas: `indicadores.md`. Dados e segredos: `dados-e-segredos.md`.

@@ -28,7 +28,10 @@ const CFG = path.join(DATA, 'assinaturas-cfg.json');
 const CONTEXTO = 'Contrato sem assinatura';
 const MAX_POR_DIA = 80;   // acima disso a leitura do EVO é suspeita → não envia e avisa
 
-const { hojeSP } = require('./relogio'); // fonte única do "hoje" (fixável em teste)
+const { hojeSP, agora, TZ } = require('./relogio'); // fonte única do "hoje" (fixável em teste)
+// dia de Brasília de um instante gravado (ALU-07: "já recebeu hoje" compara dia de Brasília com dia de Brasília;
+// o slice do ISO em UTC virava o dia às 21h e o relógio real escapava do relógio do teste)
+const diaSPde = (iso) => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-CA', { timeZone: TZ }) : ''; };
 const last8 = (t) => String(t || '').replace(/\D/g, '').slice(-8);
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 function lerJson(arq, padrao) { try { const o = JSON.parse(fs.readFileSync(arq, 'utf8')); return o && typeof o === 'object' ? o : padrao; } catch (_) { return padrao; } }
@@ -141,7 +144,7 @@ function candidatas({ hoje = hojeSP() } = {}) {
     else if (motFit) item.motivo = motFit;
     else if (f.invalido) item.motivo = 'o número não tem WhatsApp';
     else if (!x.telefone) item.motivo = 'sem telefone (nem nos Contatos nem no cadastro do EVO)';
-    else if (String(f.ultimo || '').slice(0, 10) === hoje) item.motivo = 'já recebeu hoje';
+    else if (diaSPde(f.ultimo) === hoje) item.motivo = 'já recebeu hoje';
     return item;
   });
   lista.sort((a, b) => (a.motivo ? 1 : 0) - (b.motivo ? 1 : 0) || a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -158,7 +161,7 @@ async function runAssinaturas({ dry = false, log = console.log, opc = {} } = {})
   for (const x of c.lista.filter(x => x.motivo)) log(`   ⏭️  ${x.nome} (${x.plano}): ${x.motivo}`);
   if (fila.length > MAX_POR_DIA) throw new Error(`${fila.length} lembretes de uma vez (limite ${MAX_POR_DIA}) — parece leitura errada do EVO; não enviei nada.`);
   const reg = lerRegistro();
-  const res = { em: new Date().toISOString(), dry, enviados: [], erros: 0 };
+  const res = { em: new Date(agora()).toISOString(), dry, enviados: [], erros: 0 };
   const wa = dry ? null : require('./wa-client');
   const jaHoje = new Set();
   for (const x of fila) {

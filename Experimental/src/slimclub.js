@@ -707,7 +707,13 @@ function permitir(chave, max, janelaMs) {
   return true;
 }
 
+// PAI-14: Slim Club desligado na unidade (SLIMCLUB_DESLIGADO=1 no Experimental/.env, pedido do
+// dono em 10/12/2026 para Guará, Lago Norte e Sorocaba): some a aba e as páginas públicas
+// respondem "não disponível". Os dados ficam guardados — tirar a linha do .env religa.
+function desligado(env = process.env) { return /^(1|true|sim)$/i.test(String((env && env.SLIMCLUB_DESLIGADO) || '').trim()); }
+
 module.exports = {
+  desligado,
   COOKIE, SESSAO_DIAS, CATEGORIAS, MSG_APROVADO_PADRAO, COMPROVACAO, FOTO_MAX_BYTES,
   COOKIE_EMPRESA, EMPRESA_DIAS, CARTEIRA_VALE_H, ehParceira,
   criarParceira, editarParceira, garantirCodigos, trocarCodigo, empresaPorCodigo, tokenEmpresa, empresaDoAparelho,

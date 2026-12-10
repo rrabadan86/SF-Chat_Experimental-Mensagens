@@ -410,6 +410,13 @@ function gradeDoFormulario(res) {
     .then(j => { clearTimeout(t); responder({ dias: (j && j.dias) || {} }); })
     .catch(e => { clearTimeout(t); responder({ dias: {}, erro: String((e && e.message) || e) }); });
 }
+// PAI-14: Slim Club desligado nesta unidade — páginas públicas e aba respondem 404, sem mexer nos dados.
+function slimClubDesligado(res) {
+  res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  return res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Slim Club</title>'
+    + '<body style="font-family:system-ui,sans-serif;max-width:480px;margin:15vh auto;padding:0 16px;text-align:center;color:#333">'
+    + '<h1 style="font-size:1.3rem">Slim Club indisponível</h1><p>O Slim Club não está disponível nesta unidade.</p></body>');
+}
 function primeiraTela(sess) {
   // Tela inicial ao logar: Conversas da SoFIA (para quem tem acesso — inclui admin).
   if (podeSofiaSub(sess, 'conversas')) return '/sofia?view=conversas';
@@ -417,7 +424,7 @@ function primeiraTela(sess) {
   if (temMsg(sess)) return msgHref(sess);
   if (sess.telas.includes('ind')) return '/indicadores';
   if (temSofia(sess)) return sofiaHref(sess);
-  if (sess.telas.includes('slimclub')) return '/clube';
+  if (sess.telas.includes('slimclub') && !slimclub.desligado()) return '/clube';
   if (sess.telas.includes('formularios')) return '/formularios';
   if (podeFunil(sess)) return '/funil';
   if (sess.telas.includes('professoras')) return '/professoras';
@@ -652,6 +659,7 @@ const server = http.createServer(protegido((req, res) => {
   // Endereços aceitos com qualquer combinação de maiúsculas (/SlimClubCadastro, /slimclub).
   {
     const rotaSc = url.toLowerCase().replace(/\/+$/, '');
+    if ((rotaSc.startsWith('/slimclub')) && slimclub.desligado()) return slimClubDesligado(res); // PAI-14
     if (rotaSc === '/slimclubcadastro') return rotaSlimClubCadastro(req, res);
     if (rotaSc === '/slimclubcadastroexterno') return rotaSlimClubCadastro(req, res, true);
     if (rotaSc === '/slimclub' || rotaSc.startsWith('/slimclub/')) return rotaSlimClubPublico(req, res, rotaSc, url);
@@ -1053,6 +1061,7 @@ const server = http.createServer(protegido((req, res) => {
 
   // ── Slim Club: validação pela recepção (permissão "slimclub" — barrada acima) ──
   if (tela === 'slimclub') {
+    if (slimclub.desligado()) return slimClubDesligado(res); // PAI-14
     if (req.method === 'GET' && url === '/clube') {
       const q = new URLSearchParams(req.url.split('?')[1] || '');
       return scHtml(res, 200, paginaSlimClub(q.get('view') || 'pendentes', scBaseUrl(req), q.get('ok') === 'config' ? 'Configuração salva.' : ''));
