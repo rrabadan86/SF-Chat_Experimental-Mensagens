@@ -798,12 +798,13 @@ const ESTILO = `
   .sl-logo{font-size:1.35rem;font-weight:800;letter-spacing:-.03em;color:var(--teal)}
   .sf-side nav{display:flex;flex-direction:column;gap:4px;flex:1}
   .sl-grp{display:flex;flex-direction:column;gap:1px}
-  .sl-tit{font-size:.72rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#4a4a4f;padding:8px 10px;border-radius:9px;display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;min-height:20px}
+  .sl-tit{font-size:.72rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--tinta);background:#d9d9de;padding:9px 10px;border-radius:9px;display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;min-height:20px}
+  .sl-itens{display:flex;flex-direction:column;gap:1px;margin:4px 0 6px 12px;padding-left:8px;border-left:2px solid #c9c9cf}
   .sl-tit::-webkit-details-marker{display:none}
   .sl-tit::after{content:"";margin-left:auto;width:7px;height:7px;border-right:2px solid #8a8a90;border-bottom:2px solid #8a8a90;transform:rotate(-45deg);transition:transform .15s}
   details[open]>.sl-tit::after{transform:rotate(45deg)}
-  .sl-tit:hover{background:#e0e0e4}
-  .sl-grp a,.sl-pe a{display:flex;align-items:center;gap:8px;min-height:36px;box-sizing:border-box;padding:7px 10px;border-radius:9px;color:#3a3a3f;text-decoration:none;font-size:.88rem;font-weight:500;line-height:1.2}
+  .sl-tit:hover{background:#cfcfd5}
+  .sl-grp a,.sl-pe a{display:flex;align-items:center;gap:8px;min-height:36px;box-sizing:border-box;padding:7px 10px;border-radius:9px;color:#4a4a4f;text-decoration:none;font-size:.88rem;font-weight:500;line-height:1.2}
   .sl-grp a:hover,.sl-pe a:hover{background:#e0e0e4;color:var(--tinta)}
   .sl-grp a.on,.sl-pe a.on{background:var(--teal);color:#fff;font-weight:600}
   .sl-grp a .nav-badge{margin-left:auto}
@@ -870,7 +871,7 @@ function navLateral(ativo) {
   const a = (href, tx) => `<a href="${href}" data-sl="${href}">${tx}</a>`;
   const IND = ['grade', 'funil', 'ind', 'professoras', 'ativas', 'pagamento', 'metas', 'dicionario'];
   const aberto = { sofia: ativo === 'sofia' || !['msg', 'formularios', 'slimclub', ...IND].includes(ativo), msg: ativo === 'msg', ind: IND.includes(ativo), mais: ativo === 'formularios' || ativo === 'slimclub' };
-  const grupo = (k, tit, itens) => itens ? `<details class="sl-grp"${aberto[k] ? ' open' : ''}><summary class="sl-tit">${tit}</summary>${itens}</details>` : '';
+  const grupo = (k, tit, itens) => itens ? `<details class="sl-grp"${aberto[k] ? ' open' : ''}><summary class="sl-tit">${tit}</summary><div class="sl-itens">${itens}</div></details>` : '';
   let sofia = '';
   if (podeSofiaSub(sess, 'conversas')) sofia += a('/sofia?view=conversas', 'Conversas');
   if (podeSofiaSub(sess, 'contatos')) sofia += a('/sofia?view=contatos', 'Contatos') + a('/sofia?view=tags', 'Tags');
