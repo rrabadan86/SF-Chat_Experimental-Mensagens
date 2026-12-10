@@ -43,6 +43,7 @@ test('PAI-15 menu lateral: mesmas telas e permissões do menu de abas, grupo da 
     // celular estilo app: barra de abas embaixo com a aba da tela atual marcada
     if (!/<nav class="sf-abas" aria-label="Abas">/.test(conv.corpo || '')) falhas.push('admin: falta a barra de abas do celular');
     if (!/<a href="\/sofia\?view=conversas" class="sf-aba on" aria-current="page">/.test(conv.corpo || '')) falhas.push('admin: na SoFIA a aba SoFIA deveria vir marcada');
+    if (!/class="cv-filtro-bt"/.test(conv.corpo || '')) falhas.push('admin: Conversas sem o botão de filtros do celular');
     const la = links(conv.corpo);
     for (const u of ['/sofia?view=conversas', '/sofia?view=campanhas', '/?view=config', '/hoje', '/funil', '/ativas', '/formularios', '/saude', '/perfis'])
       if (!la.includes(u)) falhas.push(`admin: falta ${u} no menu`);
