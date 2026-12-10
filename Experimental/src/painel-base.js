@@ -1101,8 +1101,9 @@ ${corpo}
 </div></div>
 <nav class="sf-abas" aria-label="Abas">${abasCelular(ativo)}</nav>
 <script>(function(){
-var aqui=location.pathname+location.search,lk=[].slice.call(document.querySelectorAll('.sf-side a[data-sl]'));
-var m=lk.filter(function(x){return x.getAttribute('data-sl')===aqui;})[0]||lk.filter(function(x){var h=x.getAttribute('data-sl');return h.indexOf('?')<0&&h===location.pathname;})[0];
+var lk=[].slice.call(document.querySelectorAll('.sf-side a[data-sl]')),atual=new URLSearchParams(location.search),m=null,mp=-1;
+/* item do menu = mesmo caminho e todos os parâmetros do link presentes no endereço (ex.: /sofia?view=conversas&sit=aguardando marca Conversas) */
+lk.forEach(function(x){var h=x.getAttribute('data-sl').split('?');if(h[0]!==location.pathname)return;var n=0,ok=true;new URLSearchParams(h[1]||'').forEach(function(v,k){if(atual.get(k)===v)n++;else ok=false;});if(ok&&n>mp){m=x;mp=n;}});
 if(m)m.classList.add('on');
 document.addEventListener('click',function(e){if(document.body.classList.contains('sl-aberto')&&!e.target.closest('.sf-side')&&!e.target.closest('.sf-topo-cel')&&!e.target.closest('.sf-abas'))document.body.classList.remove('sl-aberto');});
 })();</script>` : `<nav class="topbar"><div class="in">
