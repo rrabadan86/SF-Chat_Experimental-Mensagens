@@ -157,7 +157,7 @@ function subnavMensagens(view) {
   if (podeMsgSub(sess, 'express') || podeMsgSub(sess, 'agendar')) its += item('express', '📅 Express');
   if (podeMsgSub(sess, 'hoje')) its += item('hoje', 'Log');
   if (require('./demo-guard').ativo) its += item('cliente', '📱 Visão do cliente'); // demonstração: como a aluna recebe
-  return `<div class="subtabs">${its}</div>`;
+  return `<div class="subtabs sl-dup">${its}</div>`; // sl-dup: com o menu lateral (PAI-15) estes itens estão no menu
 }
 
 // Card "Grupos do WhatsApp": nomes dos grupos (equipe/circuito) editáveis no
@@ -873,7 +873,7 @@ function paginaExpress(aviso, erro) {
   const vazio = (!podeExpress && !podeAgendar) ? '<div class="card"><p class="quando" style="margin:0">Você não tem acesso a estas funções.</p></div>' : '';
 
   const corpo = `<div class="wrap">${subnavMensagens('express')}${uiTopo({ titulo: 'Cadastro Express e envios agendados', sub: 'Cadastre a aluna e marque a aula experimental direto no EVO, e agende mensagens do WhatsApp para um dia e turno.' })}${aviso ? `<div class="aviso${erro ? ' err' : ''}">${esc(aviso)}</div>` : ''}
-    <div style="max-width:720px;margin:0 auto">${secExpress}${secAgendar}${vazio}</div>
+    <div class="ex-grid" style="max-width:720px;margin:0 auto">${secExpress}${secAgendar}${vazio}</div>
   </div>${scriptExpress}${podeAgendar ? ag.script : ''}`;
   return chrome({ tab: 'Express', h1: 'Express & agendamentos', p: 'Cadastro express (agenda no EVO) e agendamento de mensagens do WhatsApp — no mesmo lugar.' }, 'msg', corpo);
 }

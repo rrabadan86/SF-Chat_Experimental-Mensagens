@@ -37,6 +37,9 @@ test('PAI-15 menu lateral: mesmas telas e permissões do menu de abas, grupo da 
     const conv = await pedir(porta, 'GET', '/sofia?view=conversas', adm);
     if (conv.st !== 200 || !/class="sf-side"/.test(conv.corpo || '')) falhas.push(`admin: /sofia?view=conversas sem o menu lateral (${conv.st})`);
     if (/<nav class="topbar">/.test(conv.corpo || '')) falhas.push('admin: o menu de abas antigo continua na tela');
+    // as sub-abas que viraram itens do menu somem já no HTML (sem depender de script)
+    if (!/<body class="sf-lateral">/.test(conv.corpo || '')) falhas.push('admin: a página não marca o menu lateral no <body>');
+    if (!/<div class="subtabs sl-dup">/.test(conv.corpo || '')) falhas.push('admin: as sub-abas da SoFIA não estão marcadas para sumir');
     const la = links(conv.corpo);
     for (const u of ['/sofia?view=conversas', '/sofia?view=campanhas', '/?view=config', '/hoje', '/funil', '/ativas', '/formularios', '/saude', '/perfis'])
       if (!la.includes(u)) falhas.push(`admin: falta ${u} no menu`);

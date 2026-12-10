@@ -792,7 +792,7 @@ const ESTILO = `
   details.ui-rodape>p{margin:8px 0 0;max-width:90ch}
   /* ── Menu lateral (PAINEL_MENU_LATERAL=1) ── */
   .sf-app{display:flex;min-height:100vh}
-  .sf-side{flex:0 0 248px;width:248px;box-sizing:border-box;background:#ececef;border-right:1px solid var(--linha);position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:16px 12px}
+  .sf-side{flex:0 0 232px;width:232px;box-sizing:border-box;background:#ececef;border-right:1px solid var(--linha);position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:16px 12px}
   .sf-side .sl-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px 4px}
   .sf-side .sl-cab img{height:40px;width:auto}
   .sl-logo{font-size:1.35rem;font-weight:800;letter-spacing:-.03em;color:var(--teal)}
@@ -813,15 +813,18 @@ const ESTILO = `
   .sf-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
   .sf-main>footer{margin-top:auto}
   .sf-lateral .subtabs.sl-dup{display:none}
+  .sf-lateral .ex-grid{max-width:none!important;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px;align-items:start}
+  .sf-lateral .ex-grid>*{margin-top:0!important}
   /* com o menu ao lado, o conteúdo usa a largura que sobra (antes: 1080 px no centro) */
-  .sf-lateral .wrap{max-width:1440px;margin:0;padding:20px 32px}
-  .sf-lateral .inbox-grid{grid-template-columns:340px minmax(0,1fr)}
+  .sf-lateral .wrap{max-width:1440px;margin:0;padding:20px 28px}
+  .sf-lateral .inbox-grid{grid-template-columns:320px minmax(0,1fr)}
+  .sf-lateral .mt-tab td:first-child{min-width:0!important}
   .sf-lateral .inbox-grid>div:first-child,.sf-lateral #convChat{max-height:calc(100vh - 120px);min-height:calc(100vh - 120px)}
-  @media(max-width:860px){.sf-lateral .wrap{padding:14px 16px}.sf-lateral .inbox-grid>div:first-child{min-height:0;max-height:none}.sf-lateral #convChat{min-height:60vh;max-height:80dvh}}
+  @media(max-width:1180px){.sf-lateral .wrap{padding:14px 16px}.sf-lateral .inbox-grid>div:first-child{min-height:0;max-height:none}.sf-lateral #convChat{min-height:60vh;max-height:80dvh}}
   @media(max-width:760px){.sf-lateral .inbox-grid{grid-template-columns:minmax(0,1fr)}}
   .sf-lateral{--topbar-h:0px}
   .sf-topo-cel{display:none}
-  @media(max-width:860px){
+  @media(max-width:1180px){
     .sf-app{display:block}
     .sf-topo-cel{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:70;background:#ececef;border-bottom:1px solid var(--linha);padding:8px 12px}
     .sf-topo-cel button{min-width:44px;min-height:44px;border:1px solid var(--linha);border-radius:10px;background:#fff;font-size:1.2rem;cursor:pointer}
@@ -1041,7 +1044,7 @@ function chrome(titSubtitulo, ativo, corpo) {
 <link rel="icon" type="image/png" sizes="32x32" href="https://slimfitbrasil.com.br/wp-content/uploads/2025/09/cropped-Untitled-1-32x32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<style>${ESTILO}${COMP.CSS}</style>${SCRIPT_REDE}${SCRIPT_TELA}${COMP.SCRIPT}</head><body>${require('./demo-guard').ativo ? DEMO_FAIXA : ''}
+<style>${ESTILO}${COMP.CSS}</style>${SCRIPT_REDE}${SCRIPT_TELA}${COMP.SCRIPT}</head><body${MENU_LATERAL() ? ' class="sf-lateral"' : ''}>${require('./demo-guard').ativo ? DEMO_FAIXA : ''}
 ${MENU_LATERAL() ? `<div class="sf-topo-cel"><span class="sl-logo">slimfit</span><button type="button" aria-label="Abrir o menu" onclick="document.body.classList.add('sl-aberto')">☰</button></div>
 <div class="sf-app"><aside class="sf-side" aria-label="Menu">
   <div class="sl-cab"><span class="sl-logo">slimfit</span></div>
@@ -1051,11 +1054,10 @@ ${MENU_LATERAL() ? `<div class="sf-topo-cel"><span class="sl-logo">slimfit</span
 ${corpo}
 <footer>SlimFit · painel do Studio</footer>
 </div></div>
-<script>(function(){document.body.classList.add('sf-lateral');
+<script>(function(){
 var aqui=location.pathname+location.search,lk=[].slice.call(document.querySelectorAll('.sf-side a[data-sl]'));
 var m=lk.filter(function(x){return x.getAttribute('data-sl')===aqui;})[0]||lk.filter(function(x){var h=x.getAttribute('data-sl');return h.indexOf('?')<0&&h===location.pathname;})[0];
 if(m)m.classList.add('on');
-var st=document.querySelector('.subtabs');if(st&&st.querySelector('a[href="/funil"],a[href^="/sofia"],a[href="/hoje"],a[href="/?view=config"]'))st.classList.add('sl-dup');
 document.addEventListener('click',function(e){if(document.body.classList.contains('sl-aberto')&&!e.target.closest('.sf-side')&&!e.target.closest('.sf-topo-cel'))document.body.classList.remove('sl-aberto');});
 })();</script>` : `<nav class="topbar"><div class="in">
   <img class="tb-logo" alt="SlimFit Studio" src="https://drive.google.com/thumbnail?id=1pl1mh709FGcitG9uHo0J6nzMUKFYqg-w&sz=w400">
@@ -1511,7 +1513,7 @@ function subnavSofia(view) {
   if (podeSofiaSub(sess, 'campanhas')) its += item('campanhas', 'Campanhas');
   if (podeSofiaSub(sess, 'config')) its += item('cobranca', 'Cobrança');
   if (podeSofiaSub(sess, 'config')) its += item('custo', 'Custo IA');
-  return `<div class="subtabs">${its}</div>`;
+  return `<div class="subtabs sl-dup">${its}</div>`; // sl-dup: com o menu lateral (PAI-15) estes itens estão no menu
 }
 
 // ── Slim Club ───────────────────────────────────────────────────────────────
