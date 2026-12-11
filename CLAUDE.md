@@ -16,7 +16,7 @@ O dono escreve em português: **responda em português, em linguagem simples**.
 | EVO e formulário (Python) | `Experimental/src/agendamento_evo/` (API do EVO, Flask, leituras noturnas) |
 | Estado de cada servidor | arquivos JSON em `Experimental/data/` e em `SOFIA_DIR` (não há banco) |
 | Manuais | `/implantacao` e `/manual` em `agendamento_evo/formulario_web/templates/`; `docs/` |
-| Skills e hooks do Claude | `.claude/skills/` (`subir-versao`, `conferir-pr`, `conferir-celular`, `nova-tela`), `.claude/hooks/` ligados em `.claude/settings.json` (DEP-07) |
+| Skills e hooks do Claude | `.claude/skills/` (`subir-versao`, `conferir-pr`, `conferir-celular`, `nova-tela`, `textos-slimfit`, `revisar-prompt-sofia`), `.claude/hooks/` ligados em `.claude/settings.json` (DEP-07) |
 | Comandos do servidor | `scripts/atualizar.js` (`slimfit-atualizar`), `scripts/sofia.js` (`slimfit-sofia`) |
 | Demonstração | `PAINEL_DEMO=1`: `demo-guard.js`, `demo-dados.js`, `demo-conversas.js` |
 | Testes | `Experimental/testes/` (unidade e telas), `agendamento_evo/tests/` |
