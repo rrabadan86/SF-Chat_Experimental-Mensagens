@@ -24,18 +24,18 @@ o teste que a garante e a cobertura.
 | Envios a clientes | 32 | 16 | 8 | 8 | 0 |
 | Painel | 15 | 8 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
-| SoFIA | 18 | 1 | 14 | 3 | 0 |
+| SoFIA | 19 | 1 | 15 | 3 | 0 |
 | EVO e aula experimental | 20 | 10 | 3 | 7 | 0 |
 | Indicadores e tags | 12 | 11 | 0 | 1 | 0 |
 | Dados e segredos | 8 | 5 | 1 | 0 | 2 |
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 11 | 2 | 5 | 1 | 3 |
 | Testes | 10 | 5 | 0 | 0 | 5 |
-| **Total** | 137 | 63 | 36 | 24 | 14 |
+| **Total** | 138 | 63 | 37 | 24 | 14 |
 
-Regras de código (sem as de processo): **99 de 123** com teste (63 inteiras, 36 em parte); **24** sem teste.
+Regras de código (sem as de processo): **100 de 124** com teste (63 inteiras, 37 em parte); **24** sem teste.
 
-Testes: 246 no total, 206 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 247 no total, 207 ligados a uma regra. Os outros 40 conferem funções que ainda não têm regra com código: `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -127,7 +127,8 @@ Testes: 246 no total, 206 ligados a uma regra. Os outros 40 conferem funções q
 | SOF-15 | Agenda na mesma resposta com horário + nome + e-mail; indicação depois do ok | `ChatBot/sofia.ts`, `ChatBot/sofia-prompt.default.txt`, `ChatBot/sofia-prompt.setorbueno.txt` | `sofia-historico.test.js` › SOF-15 agenda assim que tem | parcial: conferido pelo texto (o que a IA faz só se vê na conversa) |
 | SOF-16 | Não responde a contas do sistema da Meta/WhatsApp (código do Facebook, avisos de anúncio) | `ChatBot/sofia.ts`, `ChatBot/sofia-listener.ts` | `sofia-historico.test.js` › SOF-16 mensagem do sistema | ✅ |
 | SOF-17 | Aluna: a SoFIA não mexe na conta dela; avisa a recepção e manda o link do WhatsApp da recepção | `ChatBot/sofia.ts`, prompts padrão, `painel-sofia.js` | `sofia-alunas.test.js` › SOF-17 aluna: a SoFIA não tem mais<br>`sofia-alunas.test.js` › SOF-17 aluna: o link vai para<br>`sofia-alunas.test.js` › SOF-17 aluna: prompts padrão | parcial: conferido pelo código e pelo texto dos prompts (o que a IA responde só se vê na conversa) |
-| SOF-18 | Duas pessoas na mesma conversa: trava por pessoa; telefone próprio da outra pessoa | `ChatBot/sofia.ts`, `ChatBot/sofia-prompt.default.txt`, `ChatBot/sofia-prompt.setorbueno.txt` | `sofia-historico.test.js` › SOF-18 mãe e filha | parcial: a regra é conferida pelo código; o que a IA pergunta só se vê na conversa |
+| SOF-18 | Duas pessoas na mesma conversa: trava por pessoa; telefone próprio da outra pessoa; no máximo 3 por conversa | `ChatBot/sofia.ts`, `ChatBot/sofia-prompt.default.txt`, `ChatBot/sofia-prompt.setorbueno.txt` | `sofia-historico.test.js` › SOF-18 mãe e filha | parcial: a regra é conferida pelo código; o que a IA pergunta só se vê na conversa |
+| SOF-19 | Proteção: marcadores do sistema neutralizados na mensagem da lead; teto de respostas por contato por dia | `ChatBot/sofia.ts` | `sofia-historico.test.js` › SOF-19 proteção | parcial: conferido pelo código (o que a IA faz com a mensagem só se vê na conversa) |
 | SOF-12 | Envios que a SoFIA inicia: 30 min após conectar e nada em aquecimento | `sofia-aquecimento.js`, `ChatBot/sofia-listener.ts`, `painel-sofia.js` | `sofia-aquecimento.test.js` › SOF-12 aquecimento<br>`sofia-aquecimento.test.js` › SOF-12 envios<br>`sofia-aquecimento.test.js` › SOF-12 SoFIA<br>`sofia-aquecimento.test.js` › SOF-12 fila de cobrança<br>`sofia-aquecimento.test.js` › SOF-12 bloqueio do app<br>`sofia-aquecimento.test.js` › SOF-12 follow-up segurado<br>`sofia-aquecimento.test.js` › SOF-12 painel | parcial: a ligação no TypeScript é conferida pelo texto do código |
 
 ## EVO e aula experimental (`evo.md`)
