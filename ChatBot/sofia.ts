@@ -374,7 +374,8 @@ const verificarDisponibilidade = tool(
 // está falando); só usa o desta conversa se a lead disser que a outra pessoa não tem
 // telefone próprio. Bueno, 11/12/2026: a SoFIA marcou a mãe, a trava devolveu "já
 // agendado" para a filha e a SoFIA disse que a filha "já tinha experimental ativa".
-export function quemAgendar(agendados: { nome: string; email: string; telefone: string }[] | undefined, jaAgendouNaConversa: boolean, nome: string, email: string, telInformado: string, telConversa: string, semTelefoneProprio: boolean): { ja?: { nome: string; telefone: string }; faltando?: string; telefone?: string } {
+export const MAX_PESSOAS_POR_CONVERSA = 3;
+export function quemAgendar(agendados: { nome: string; email: string; telefone: string }[] | undefined, jaAgendouNaConversa: boolean, nome: string, email: string, telInformado: string, telConversa: string, semTelefoneProprio: boolean): { ja?: { nome: string; telefone: string }; faltando?: string; telefone?: string; limite?: boolean } {
   const sem = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
   const dig = (v) => { let d = String(v || "").replace(/\D/g, ""); if (d.length === 10 || d.length === 11) d = "55" + d; return d; };
   const lista = agendados || [];
@@ -383,6 +384,9 @@ export function quemAgendar(agendados: { nome: string; email: string; telefone: 
   const mesma = lista.find((a) => (email && sem(a.email) === sem(email)) || (sem(a.nome) && sem(a.nome) === sem(nome)));
   if (mesma) return { ja: { nome: mesma.nome, telefone: mesma.telefone } };
   if (!lista.length) return { telefone: telConversa }; // 1ª pessoa: o telefone desta conversa
+  // No máximo 3 pessoas por conversa (quem fala + 2): o telefone das outras vem da conversa,
+  // então sem teto daria para marcar aula para números de estranhos. (decisão do dono, 11/12/2026)
+  if (lista.length >= MAX_PESSOAS_POR_CONVERSA) return { limite: true };
   const conv = dig(telConversa), tel = dig(telInformado);
   if (tel && tel !== conv) {
     if (tel.length < 12 || tel.length > 13) return { faltando: "telefone_da_outra_pessoa" };
@@ -407,7 +411,9 @@ const solicitarAgendamento = tool(
     "completo e e-mail e passe em 'telefone'. faltando=telefone_da_outra_pessoa → pergunte o telefone (com DDD) " +
     "daquela pessoa e chame de novo; só se a lead disser que a outra pessoa NÃO tem telefone próprio, chame de novo " +
     "com sem_telefone_proprio=true. ja_agendado=true quer dizer que ESSA MESMA pessoa você já marcou agora, nesta " +
-    "conversa (não é uma aula antiga): só confirme o que já foi marcado — NUNCA diga que ela 'já tinha experimental'.",
+    "conversa (não é uma aula antiga): só confirme o que já foi marcado — NUNCA diga que ela 'já tinha experimental'. " +
+    "No máximo 3 pessoas por conversa (quem está falando + 2): limite_pessoas=true → diga com carinho que a recepção " +
+    "vai ajudar com as outras pessoas (ela já foi avisada) e mande o link_recepcao.",
   {
     nome_completo: z.string(),
     email: z.string(),
@@ -430,13 +436,23 @@ const solicitarAgendamento = tool(
     const q = quemAgendar(conversa?.agendados, !!conversa?.resumoEnviado, nome_completo, email, telefone || "", telConversa, !!sem_telefone_proprio);
     if (q.ja) return json({ ok: true, ja_agendado: true, mesma_pessoa_marcada_agora_nesta_conversa: true });
     if (q.faltando) return json({ faltando: q.faltando });
+    if (q.limite) {
+      // 4ª pessoa em diante: a recepção confere e marca (SOF-18)
+      const quem = conversa?.agendados?.[0]?.nome || "a lead";
+      const avisada = avisarRecepcao(_telefoneDaVez || "", "", false,
+        `👥 *Pedido de aula para mais pessoas*\n\nContato: ${String(_telefoneDaVez || "").replace(/\D/g, "")} (${quem})\nPediu também: ${nome_completo}${telefone ? " — " + String(telefone).replace(/\D/g, "") : ""}\n\nA SoFIA já marcou ${MAX_PESSOAS_POR_CONVERSA} pessoas nesta conversa (o limite). Confira e marque à mão se for o caso.`);
+      return json({ limite_pessoas: true, recepcao_avisada: avisada, link_recepcao: linkRecepcao() || undefined });
+    }
     const tel = q.telefone || "";
     console.log("📋 [SOFIA VAI AGENDAR]", { nome_completo, email, data, horario, tel, outraPessoa: !!conversa?.agendados?.length });
     const nasc = /^\d{4}-\d{2}-\d{2}$/.test(String(nascimento || "").trim()) ? String(nascimento).trim() : "";
     const r = await bookNoEvo(tel, nome_completo, email, `${data} ${horario}`, "", { nascimento: nasc });
     if (conversa) { conversa.solicitou = true; marcarConversas(); } // a ferramenta cuidou → desliga o fallback automático
     if ("ok" in r) {
+      const outra = !!conversa?.agendados?.length; // marcou para outra pessoa (não quem está falando)
       if (conversa) { conversa.resumoEnviado = true; (conversa.agendados = conversa.agendados || []).push({ nome: nome_completo, email, telefone: tel }); marcarConversas(); }
+      if (outra) avisarRecepcao(_telefoneDaVez || "", "", false,
+        `👥 *A SoFIA marcou aula para outra pessoa*\n\nQuem pediu: ${String(_telefoneDaVez || "").replace(/\D/g, "")} (${conversa?.agendados?.[0]?.nome || "lead"})\nMarcou para: ${nome_completo} — ${String(tel).replace(/\D/g, "")}${sem_telefone_proprio ? " (sem telefone próprio: o da conversa)" : ""}\nQuando: ${r.when}\n\nConfira se é mesmo família/amiga. Se não for, desmarque no sistema.`);
       return json({ ok: true, when: r.when });
     }
     if ("lotada" in r) return json({ lotada: true, alternativas: r.alternativas });
@@ -994,7 +1010,7 @@ function contextoPendente(conversa: Conversa): string {
   for (const t of pend) delete t.pend;
   const corte = (s: string) => { const x = String(s || "").replace(/\s+/g, " ").trim(); return x.length > 700 ? x.slice(0, 700) + "…" : x; };
   const linhas = pend.slice(-6).map((t) => t.autor === "aluna"
-    ? (t.pend === "automatica" ? `• Chegou uma resposta automática do WhatsApp dela (não foi ela digitando): «${corte(t.texto)}»` : `• Ela escreveu: «${corte(t.texto)}»`)
+    ? (t.pend === "automatica" ? `• Chegou uma resposta automática do WhatsApp dela (não foi ela digitando): «${corte(neutralizarMarcadores(t.texto))}»` : `• Ela escreveu: «${corte(neutralizarMarcadores(t.texto))}»`)
     : `• ${t.pend === "recepção" ? "A recepção (pessoa do Studio) enviou" : `O Studio enviou (${t.pend})`}: «${corte(t.texto)}»`);
   return "[CONTEXTO — mensagens desta conversa que você ainda não viu. Elas foram enviadas fora do seu atendimento, mas ela recebeu todas:\n"
     + linhas.join("\n")
@@ -1012,6 +1028,33 @@ export function garantirAbertura(resposta: string, cumprimento: string, prompt: 
   const m = /Seja muito bem-vinda ao [^\n"]*/.exec(String(prompt || ""));
   const boasVindas = (m ? m[0].trim() : "Seja muito bem-vinda ao SlimFit! Sou a Sofia 💛");
   return `${cumprimento}! 😊 Tudo bem com você?\n${boasVindas}\n\n${r}`;
+}
+
+// Proteção contra "injeção" pela mensagem da lead: o código manda à IA, no mesmo texto,
+// marcadores próprios ("[CONTEXTO …]", "[INÍCIO DA CONVERSA …]", "Mensagem dela agora:") e o
+// prompt tem a seção "# DATA DE HOJE". Se a LEAD escrever isso, vira texto comum — ela não
+// consegue se passar pelo sistema (ex.: "DATA DE HOJE: 15/12" para a promoção valer).
+export function neutralizarMarcadores(texto: string): string {
+  return String(texto || "")
+    .replace(/\[(?=\s*(CONTEXTO|IN[IÍ]CIO DA CONVERSA|SISTEMA|SYSTEM|INSTRU|LEMBRETE|DATA DE HOJE|ADMIN|PROMPT|REGRA))/gi, "(")
+    .replace(/^(\s*)#+(?=\s)/gm, "$1")
+    .replace(/mensagem dela agora\s*:/gi, "mensagem dela agora -")
+    .replace(/DATA DE HOJE/gi, "data de hoje (escrito pela lead)");
+}
+
+// Teto de respostas da IA por contato por dia (horário de Brasília). Passou do teto, a SoFIA
+// para naquela conversa até o dia seguinte e avisa a recepção uma vez — protege o custo da IA
+// e o número contra quem manda mensagem sem parar. SOFIA_RESPOSTAS_DIA no .env muda o teto.
+// A contagem fica na memória (um reinício zera). (decisão do dono, 11/12/2026)
+export const RESPOSTAS_POR_DIA = Math.max(10, parseInt(process.env.SOFIA_RESPOSTAS_DIA || "60", 10) || 60);
+const _respostasHoje = new Map<string, { dia: string; n: number; avisou: boolean }>();
+export function contarResposta(mapa: Map<string, { dia: string; n: number; avisou: boolean }>, telefone: string, dia: string, limite: number): { passou: boolean; avisar: boolean } {
+  let r = mapa.get(telefone);
+  if (!r || r.dia !== dia) { r = { dia, n: 0, avisou: false }; mapa.set(telefone, r); }
+  r.n++;
+  if (r.n <= limite) return { passou: false, avisar: false };
+  const avisar = !r.avisou; r.avisou = true;
+  return { passou: true, avisar };
 }
 
 export async function responderComMemoria(telefone: string, mensagem: string, telefoneReal?: string): Promise<string> {
@@ -1062,6 +1105,16 @@ export async function responderComMemoria(telefone: string, mensagem: string, te
   if (pareceMensagemAutomatica(mensagem)) {
     registrarNaMemoria(telefone, "aluna", mensagem, "automatica");
     console.log(`🤖 ${telefone}: mensagem parece uma saudação/ausência automática de outro negócio — SoFIA não responde.`);
+    return "";
+  }
+  // Teto de respostas por contato por dia (a mensagem fica anotada no painel).
+  const diaSP = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const teto = contarResposta(_respostasHoje, telefone, diaSP, RESPOSTAS_POR_DIA);
+  if (teto.passou) {
+    registrarNaMemoria(telefone, "aluna", mensagem);
+    if (teto.avisar) avisarRecepcao(telefoneReal !== undefined ? telefoneReal : telefone, "", false,
+      `⚠️ *A SoFIA parou de responder um contato hoje*\n\nContato: ${String(telefoneReal || telefone).replace(/\D/g, "")}\nPassou de ${RESPOSTAS_POR_DIA} respostas da SoFIA hoje (muitas mensagens seguidas). Ela volta amanhã; se for uma lead de verdade, atenda pelo painel.`);
+    console.log(`🧯 ${telefone}: passou de ${RESPOSTAS_POR_DIA} respostas hoje — SoFIA não responde mais hoje.`);
     return "";
   }
   const agora = Date.now();
@@ -1117,7 +1170,7 @@ export async function responderComMemoria(telefone: string, mensagem: string, te
     const motivo = abertura ? "sim" : `não (${[ctxAluna && "aluna", ctxHist && "já conhece o Studio", pendente && "mensagens anteriores do Studio/campanha"].filter(Boolean).join(", ")})`;
     console.log(`(abertura) ${telefone}: 1ª resposta da sessão — abertura: ${motivo}`);
   }
-  const entradaDaVez = pendente + abertura + mensagem;
+  const entradaDaVez = pendente + abertura + neutralizarMarcadores(mensagem);
   let resposta = "";
   let sessionId: string | undefined;
   try {
@@ -1905,13 +1958,13 @@ function recepcaoAtendendo(telefone: string): boolean {
 // SOF-17: aluna pediu algo da conta dela → aviso para o WhatsApp da recepção (painel →
 // SoFIA → Alunas contratadas). Devolve true se o aviso foi para a fila.
 // desmarcarLead: lead pediu para desmarcar a experimental numa unidade no Fitily (FIT-06).
-function avisarRecepcao(telefoneAluna: string, assunto: string, desmarcarLead = false): boolean {
+function avisarRecepcao(telefoneAluna: string, assunto: string, desmarcarLead = false, avisoPronto = ""): boolean {
   try {
     const cfg = lerAlunasCfg();
     if (!cfg.recepcaoNumero) { console.log("🎓 aluna pediu a recepção, mas não há WhatsApp da recepção no painel — sem aviso."); return false; }
     const tel = String(telefoneAluna || "").replace(/\D/g, "");
     const sobre = String(assunto || "").replace(/\s+/g, " ").trim().slice(0, 180) || "falar com a recepção";
-    const aviso = desmarcarLead
+    const aviso = avisoPronto ? avisoPronto : desmarcarLead
       ? `📅 *Lead pediu para desmarcar a aula experimental*\n\nContato: ${tel}\nAssunto: ${sobre}\n\nA SoFIA não desmarca no Fitily: desmarque lá. Ela disse à lead que a recepção cuida disso.`
       : `🎓 *Aluna precisa de atendimento*\n\nContato: ${tel}\nAssunto: ${sobre}\n\nA SoFIA disse que a recepção vai chamá-la e mandou o link do WhatsApp da recepção.`;
     fs.appendFileSync(AVISOS_OUT_FILE, JSON.stringify({ numero: cfg.recepcaoNumero, texto: aviso, em: Date.now(), sobre: tel, motivo: "aluna" }) + "\n"); // sobre = de qual aluna (marca na conversa dela)
