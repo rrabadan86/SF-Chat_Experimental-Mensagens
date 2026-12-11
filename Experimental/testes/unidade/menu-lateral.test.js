@@ -44,12 +44,18 @@ test('PAI-15 menu lateral: mesmas telas e permissões do menu de abas, grupo da 
     if (!/<nav class="sf-abas" aria-label="Abas">/.test(conv.corpo || '')) falhas.push('admin: falta a barra de abas do celular');
     if (!/<a href="\/sofia\?view=conversas" class="sf-aba on" aria-current="page">/.test(conv.corpo || '')) falhas.push('admin: na SoFIA a aba SoFIA deveria vir marcada');
     if (!/class="cv-filtro-bt"/.test(conv.corpo || '')) falhas.push('admin: Conversas sem o botão de filtros do celular');
+    // tela média (761 a 1180 px): barra fina de ícones, com o grupo da tela atual marcado e o botão que abre o grupo no menu
+    const trilho = (String(conv.corpo).match(/<nav class="sf-trilho"[\s\S]*?<\/nav>/) || [''])[0];
+    if (!/<button type="button" class="sf-tr on" aria-current="true" onclick="sfGrupo\('sofia'\)">/.test(trilho)) falhas.push('admin: na barra de ícones a SoFIA deveria vir marcada e abrir o grupo SoFIA');
+    for (const g of ['msg', 'ind', 'mais']) if (!trilho.includes(`sfGrupo('${g}')`)) falhas.push(`admin: falta o grupo ${g} na barra de ícones`);
+    if (!/href="\/saude"/.test(trilho) || !/href="\/perfis"/.test(trilho)) falhas.push('admin: falta Saúde ou Perfis na barra de ícones');
+    if (!/window\.sfGrupo=function\(g\)/.test(conv.corpo) || !/!e\.target\.closest\('\.sf-trilho'\)/.test(conv.corpo)) falhas.push('admin: o botão da barra de ícones não abre o menu (ou o clique fora fecha na hora)');
     const la = links(conv.corpo);
     for (const u of ['/sofia?view=conversas', '/sofia?view=campanhas', '/?view=config', '/hoje', '/funil', '/ativas', '/formularios', '/saude', '/perfis'])
       if (!la.includes(u)) falhas.push(`admin: falta ${u} no menu`);
-    if (!/<details class="sl-grp" open><summary class="sl-tit">🤖 SoFIA/.test(conv.corpo || '')) falhas.push('admin: na tela da SoFIA o grupo SoFIA deveria vir aberto');
+    if (!/<details class="sl-grp" data-g="sofia" open><summary class="sl-tit">🤖 SoFIA/.test(conv.corpo || '')) falhas.push('admin: na tela da SoFIA o grupo SoFIA deveria vir aberto');
     const funil = await pedir(porta, 'GET', '/funil', adm);
-    if (!/<details class="sl-grp" open><summary class="sl-tit">📊 Indicadores/.test(funil.corpo || '')) falhas.push('admin: no Funil o grupo Indicadores deveria vir aberto');
+    if (!/<details class="sl-grp" data-g="ind" open><summary class="sl-tit">📊 Indicadores/.test(funil.corpo || '')) falhas.push('admin: no Funil o grupo Indicadores deveria vir aberto');
 
     // recepção só com Conversas: o menu não mostra o que ela não pode abrir
     const rec = await entrar('recepcao', 'exemplo-1234');
@@ -58,6 +64,8 @@ test('PAI-15 menu lateral: mesmas telas e permissões do menu de abas, grupo da 
     if (!lr.includes('/sofia?view=conversas')) falhas.push('recepção: falta Conversas');
     const abasRec = (String(rc.corpo).match(/<nav class="sf-abas"[\s\S]*?<\/nav>/) || [''])[0];
     if (/>WhatsApp</.test(abasRec) || /href="\/\?view=config"/.test(abasRec)) falhas.push('recepção: a barra de abas mostra o WhatsApp, que ela não pode abrir');
+    const trilhoRec = (String(rc.corpo).match(/<nav class="sf-trilho"[\s\S]*?<\/nav>/) || [''])[0];
+    if (/sfGrupo\('msg'\)|sfGrupo\('mais'\)|href="\/saude"|href="\/perfis"/.test(trilhoRec)) falhas.push('recepção: a barra de ícones mostra um grupo ou tela que ela não pode abrir');
     for (const u of ['/sofia', '/sofia?view=campanhas', '/?view=config', '/perfis', '/saude', '/formularios'])
       if (lr.includes(u)) falhas.push(`recepção: o menu mostra ${u}, que ela não pode abrir`);
     assert.deepStrictEqual(falhas, [], falhas.join('\n') + '\n' + log.slice(-800));
