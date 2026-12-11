@@ -44,6 +44,9 @@ test('PAI-15 menu lateral: mesmas telas e permissões do menu de abas, grupo da 
     if (!/<nav class="sf-abas" aria-label="Abas">/.test(conv.corpo || '')) falhas.push('admin: falta a barra de abas do celular');
     if (!/<a href="\/sofia\?view=conversas" class="sf-aba on" aria-current="page">/.test(conv.corpo || '')) falhas.push('admin: na SoFIA a aba SoFIA deveria vir marcada');
     if (!/class="cv-filtro-bt"/.test(conv.corpo || '')) falhas.push('admin: Conversas sem o botão de filtros do celular');
+    // sair: botão com nome no pé do menu, e o menu do celular usa a altura visível (100dvh), senão o pé fica atrás das barras do navegador
+    if (!/<a href="\/logout" class="sl-sair"[^>]*>↪ Sair<\/a>/.test(conv.corpo || '')) falhas.push('admin: falta o botão "Sair" com nome no menu');
+    if (!/height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain/.test(conv.corpo || '')) falhas.push('admin: o menu não usa a altura visível do celular (100dvh)');
     // tela média (761 a 1180 px): barra fina de ícones, com o grupo da tela atual marcado e o botão que abre o grupo no menu
     const trilho = (String(conv.corpo).match(/<nav class="sf-trilho"[\s\S]*?<\/nav>/) || [''])[0];
     if (!/<button type="button" class="sf-tr on" aria-current="true" onclick="sfGrupo\('sofia'\)">/.test(trilho)) falhas.push('admin: na barra de ícones a SoFIA deveria vir marcada e abrir o grupo SoFIA');

@@ -792,7 +792,7 @@ const ESTILO = `
   details.ui-rodape>p{margin:8px 0 0;max-width:90ch}
   /* ── Menu lateral (PAINEL_MENU_LATERAL=1) ── */
   .sf-app{display:flex;min-height:100vh}
-  .sf-side{flex:0 0 232px;width:232px;box-sizing:border-box;background:#ececef;border-right:1px solid var(--linha);position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:16px 12px}
+  .sf-side{flex:0 0 232px;width:232px;box-sizing:border-box;background:#ececef;border-right:1px solid var(--linha);position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:14px;padding:16px 12px calc(16px + env(safe-area-inset-bottom))} /* 100dvh: no celular, 100vh inclui a área atrás das barras do navegador e o pé do menu (Sair) ficava escondido */
   .sf-side .sl-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px 4px}
   .sf-side .sl-cab img{height:40px;width:auto}
   .sl-logo{font-size:1.35rem;font-weight:800;letter-spacing:-.03em;color:var(--teal)}
@@ -810,6 +810,8 @@ const ESTILO = `
   .sl-grp a .nav-badge{margin-left:auto}
   .sl-pe{border-top:1px solid #dcdce0;padding-top:10px;display:flex;flex-direction:column;gap:1px}
   .sl-user{display:flex;align-items:center;gap:10px;padding:10px 8px 2px}
+  .sl-user .sl-sair{flex:none;min-height:36px;padding:6px 10px;border:1px solid #d4d4d9;border-radius:9px;background:var(--card);color:var(--tinta);font-weight:600;font-size:.8rem;white-space:nowrap}
+  .sl-user .sl-sair:hover{background:#e0e0e4}
   .sl-user b{display:block;font-size:.86rem}.sl-user small{display:block;font-size:.76rem;color:#5f5f64;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
   .sf-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
   .sf-main>footer{margin-top:auto}
@@ -843,7 +845,7 @@ const ESTILO = `
     .sf-lateral{--topbar-h:0px}
     .sf-lateral .sf-topo-cel{display:none}
     .sf-lateral .sf-app{display:flex}
-    .sf-trilho{display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 76px;width:76px;box-sizing:border-box;position:sticky;top:0;height:100vh;overflow-y:auto;background:#ececef;border-right:1px solid var(--linha);padding:12px 6px;z-index:60}
+    .sf-trilho{display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 76px;width:76px;box-sizing:border-box;position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;background:#ececef;border-right:1px solid var(--linha);padding:12px 6px;z-index:60}
     .sf-tr-logo{font-size:1rem;margin:2px 0 8px}
     .sf-tr{position:relative;width:64px;min-height:56px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 0;border:0;border-radius:12px;background:none;color:#4a4a4f;font:600 .66rem Inter,sans-serif;text-decoration:none;cursor:pointer;line-height:1.1}
     .sf-tr:hover{background:#e0e0e4;color:var(--tinta)}
@@ -997,7 +999,7 @@ function pesLateral(ativo) {
     ${sess.admin ? a('/perfis', '👤 Perfis e acessos') : ''}
     ${temNotif ? a('/notificacoes', '🔔 Notificações') : ''}
     ${sess.admin && (() => { try { return require('./unidades-rede').ler().length >= 2; } catch (_) { return false; } })() ? a('/unidades', '🔀 Trocar de unidade') : ''}
-    <div class="sl-user">${avatar(sess.usuario)}<div style="min-width:0;flex:1"><b>${esc(sess.usuario)}</b><small>${esc(config.STUDIO_NOME || '')}</small></div><a href="/logout" title="Sair" aria-label="Sair" style="min-height:36px;padding:6px 8px">↪</a></div>
+    <div class="sl-user">${avatar(sess.usuario)}<div style="min-width:0;flex:1"><b>${esc(sess.usuario)}</b><small>${esc(config.STUDIO_NOME || '')}</small></div><a href="/logout" class="sl-sair" title="Sair da conta">↪ Sair</a></div>
   </div>`;
 }
 
