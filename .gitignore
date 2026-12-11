@@ -19,6 +19,9 @@ edge-wa/
 *.jsonl
 sofia-estado.txt
 sofia-pausa-min.txt
+# Fotos de perfil do WhatsApp que a SoFIA baixa (SOF-20) — dado pessoal, só no servidor
+fotos-perfil/
+sofia-fotos-perfil.json
 # Demonstração: conversas reais anonimizadas ficam só no servidor
 sofia-demo/
 demo-conversas-reais*.json

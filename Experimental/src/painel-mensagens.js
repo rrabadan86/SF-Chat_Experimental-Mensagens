@@ -365,6 +365,7 @@ function sofiaRotaPermitida(sess, url) {
   const has = k => (sess.telas || []).includes(k);
   if (url === '/sofia/agendar' || url === '/sofia/agendar/status' || url === '/sofia/agendar/slots') return has('sofia_conversas') || has('msg_express') || has('msg_agendar'); // agendar no EVO: das Conversas OU do Cadastro Express (aba WhatsApp)
   if (url === '/sofia/conversas' || url === '/sofia/responder' || url === '/sofia/humano' || url === '/sofia/humano-foto' || url === '/sofia/conversas/encerrar') return has('sofia_conversas');
+  if (url === '/sofia/foto-perfil') return has('sofia_conversas') || has('sofia_contatos'); // SOF-20: foto de perfil do WhatsApp
   if (url === '/sofia/importar' || url === '/sofia/importar/status') return has('sofia_conversas') || has('sofia_config');
   if (url === '/sofia/contatos/salvar-novo') return has('sofia_conversas') || has('sofia_contatos');
   if (url === '/sofia/contatos/bloquear') return has('sofia_conversas') || has('sofia_contatos'); // bloquear vem tb do chat (Conversas)
@@ -2156,6 +2157,7 @@ const server = http.createServer(protegido((req, res) => {
     try { const cmap = contatos.carregar(); for (const k in obj) { const r = contatos.acharPorTel(k, cmap); const c = r ? r.contato : null; obj[k].salvo = !!c; obj[k].tagsContato = c ? (c.tags || []) : []; if (c && c.nome) obj[k].nome = c.nome; } } catch (_) {} // salvo? + tags + nome — casa o contato tolerando o 9º dígito (conversa @c.us às vezes vem sem o 9)
     let lockMin = 60; try { lockMin = sofia.lerHumanoLockMin(); } catch (_) {}
     try { const hum = sofia.lerHumano(); const lockMs = lockMin * 60000, agora = Date.now(); for (const k in obj) { const v = hum[k]; const isObj = v && typeof v === 'object'; const em = isObj ? (Number(v.em) || 0) : (Number(v) || 0); const ativo = em > 0 && (em + lockMs > agora); obj[k].humano = ativo; obj[k].humanoPor = ativo ? (isObj ? String(v.por || '') : '') : ''; obj[k].humanoEm = ativo ? em : 0; } } catch (_) {} // controle humano por conversa: quem assumiu + instante (a trava expira sozinha → SoFIA reassume)
+    try { const fp = sofia.fotosPerfil(); for (const k in obj) { const f = fp[k]; if (f && f.tem) obj[k].fotoEm = f.em; } } catch (_) {} // SOF-20: tem foto de perfil? (o painel mostra no avatar)
     try { for (const k in obj) obj[k].bloq = sofia.estaBloqueado(k); } catch (_) {} // contato bloqueado?
     try { for (const k in obj) obj[k].enc = sofia.estaEncerrada(k, sofia.ultimaAlunaEm(obj[k])); } catch (_) {} // encerrada à mão (cadeado)? — mede pela última msg DA ALUNA, para a despedida da SoFIA depois do fechamento não reabrir
     try { const em = sofia.lerEncerradas() || {}; for (const k in obj) { const v = em[k]; const isObj = v && typeof v === 'object'; obj[k].encEm = isObj ? (Number(v.em) || 0) : (Number(v) || 0); obj[k].encPor = isObj ? String(v.por || '') : ''; } } catch (_) {} // instante + autor do encerramento manual (p/ a divisória)
@@ -2419,6 +2421,15 @@ const server = http.createServer(protegido((req, res) => {
   }
   // Serve a foto que VOCÊ enviou numa resposta manual (mostrada na bolha do chat).
   // Os arquivos ficam em ChatBot/humano-fotos/ (mesma máquina do listener).
+  // SOF-20: foto de perfil do WhatsApp (baixada pela SoFIA) — só para quem vê Conversas ou Contatos.
+  if (req.method === 'GET' && url === '/sofia/foto-perfil') {
+    const c = new URLSearchParams(req.url.split('?')[1] || '').get('c') || '';
+    if (!/^[0-9A-Za-z@._-]{4,80}$/.test(c) || c.includes('..')) { res.writeHead(400); return res.end('contato inválido'); }
+    const caminho = sofia.arquivoFotoPerfil(c);
+    if (!fs.existsSync(caminho)) { res.writeHead(404); return res.end('sem foto'); }
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=604800' });
+    return fs.createReadStream(caminho).pipe(res);
+  }
   if (req.method === 'GET' && url === '/sofia/humano-foto') {
     const arq = new URLSearchParams(req.url.split('?')[1] || '').get('arq') || '';
     if (!/^[\w.-]+$/.test(arq) || arq.includes('..')) { res.writeHead(400); return res.end('nome inválido'); }
