@@ -368,6 +368,30 @@ const verificarDisponibilidade = tool(
   },
 );
 
+// SOF-18: mais de uma pessoa na mesma conversa (mãe e filha, amigas). A trava contra
+// marcar duas vezes vale POR PESSOA (mesmo e-mail ou mesmo nome completo), não por
+// conversa. A 2ª pessoa em diante precisa do telefone DELA (o desta conversa é de quem
+// está falando); só usa o desta conversa se a lead disser que a outra pessoa não tem
+// telefone próprio. Bueno, 11/12/2026: a SoFIA marcou a mãe, a trava devolveu "já
+// agendado" para a filha e a SoFIA disse que a filha "já tinha experimental ativa".
+export function quemAgendar(agendados: { nome: string; email: string; telefone: string }[] | undefined, jaAgendouNaConversa: boolean, nome: string, email: string, telInformado: string, telConversa: string, semTelefoneProprio: boolean): { ja?: { nome: string; telefone: string }; faltando?: string; telefone?: string } {
+  const sem = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const dig = (v) => { let d = String(v || "").replace(/\D/g, ""); if (d.length === 10 || d.length === 11) d = "55" + d; return d; };
+  const lista = agendados || [];
+  // Conversa que já agendou antes de existir a lista (aberta antes da atualização): fica como era.
+  if (jaAgendouNaConversa && !lista.length) return { ja: { nome: "", telefone: dig(telConversa) } };
+  const mesma = lista.find((a) => (email && sem(a.email) === sem(email)) || (sem(a.nome) && sem(a.nome) === sem(nome)));
+  if (mesma) return { ja: { nome: mesma.nome, telefone: mesma.telefone } };
+  if (!lista.length) return { telefone: telConversa }; // 1ª pessoa: o telefone desta conversa
+  const conv = dig(telConversa), tel = dig(telInformado);
+  if (tel && tel !== conv) {
+    if (tel.length < 12 || tel.length > 13) return { faltando: "telefone_da_outra_pessoa" };
+    return { telefone: tel };
+  }
+  if (semTelefoneProprio) return { telefone: telConversa };
+  return { faltando: "telefone_da_outra_pessoa" };
+}
+
 const solicitarAgendamento = tool(
   "solicitar_agendamento",
   "AGENDA a aula experimental no sistema (EVO) DE VERDADE. Chame só DEPOIS de ter " +
@@ -377,31 +401,44 @@ const solicitarAgendamento = tool(
     "o retorno: ok=agendado (confirme com alegria); lotada=ofereça as 'alternativas' e, " +
     "quando a aluna escolher, chame de novo com o novo horário; erro=peça para falar com a " +
     "secretária; faltando=peça só o dado que faltou (não invente nada) e chame de novo com ele. " +
-    "Data de nascimento: só pergunte quando o retorno vier com faltando=nascimento.",
+    "Data de nascimento: só pergunte quando o retorno vier com faltando=nascimento. " +
+    "MAIS DE UMA PESSOA (mãe e filha, amigas): marque UMA de cada vez (uma chamada por pessoa). O telefone " +
+    "desta conversa é de quem está falando — para a OUTRA pessoa, peça o telefone DELA com DDD junto com nome " +
+    "completo e e-mail e passe em 'telefone'. faltando=telefone_da_outra_pessoa → pergunte o telefone (com DDD) " +
+    "daquela pessoa e chame de novo; só se a lead disser que a outra pessoa NÃO tem telefone próprio, chame de novo " +
+    "com sem_telefone_proprio=true. ja_agendado=true quer dizer que ESSA MESMA pessoa você já marcou agora, nesta " +
+    "conversa (não é uma aula antiga): só confirme o que já foi marcado — NUNCA diga que ela 'já tinha experimental'.",
   {
     nome_completo: z.string(),
     email: z.string(),
     data: z.string().describe("AAAA-MM-DD"),
     horario: z.string().describe("HH:MM"),
-    telefone: z.string().optional().describe("Telefone da aluna, se disponível"),
+    telefone: z.string().optional().describe("Telefone com DDD da OUTRA pessoa, quando você marca mais alguém além de quem está conversando (filha, amiga). Para quem está conversando, não precisa."),
+    sem_telefone_proprio: z.boolean().optional().describe("true só se a lead disser que a outra pessoa não tem telefone próprio (aí usa o desta conversa)"),
     indicacao: z.string().optional(),
     nascimento: z.string().optional().describe("Data de nascimento AAAA-MM-DD — só quando o retorno pedir (faltando=nascimento)"),
   },
-  async ({ nome_completo, email, data, horario, telefone, nascimento }) => {
+  async ({ nome_completo, email, data, horario, telefone, sem_telefone_proprio, nascimento }) => {
     const conversa = _conversaDaVez;
-    // Idempotência: se já agendou nesta conversa, não reagenda.
-    if (conversa && conversa.resumoEnviado) return json({ ok: true, ja_agendado: true });
     // Validação leve — não inventa dados; pede o que faltar.
     if (!nome_completo || nome_completo.trim().split(/\s+/).length < 2) return json({ faltando: "nome_completo" });
     if (!email || !/\S+@\S+\.\S+/.test(email)) return json({ faltando: "email" });
     if (!data || !horario) return json({ faltando: "horario" });
-    // Telefone CONFIÁVEL vem do listener (resolve o "@lid"); só usa o do modelo se faltar.
-    const tel = _telefoneDaVez || telefone || "";
-    console.log("📋 [SOFIA VAI AGENDAR]", { nome_completo, email, data, horario, tel });
+    // Telefone CONFIÁVEL desta conversa vem do listener (resolve o "@lid"); só usa o do modelo se faltar.
+    const telConversa = _telefoneDaVez || (conversa?.agendados?.length ? "" : telefone) || "";
+    // SOF-18: a trava contra marcar duas vezes vale por PESSOA; a 2ª pessoa precisa do telefone dela.
+    const q = quemAgendar(conversa?.agendados, !!conversa?.resumoEnviado, nome_completo, email, telefone || "", telConversa, !!sem_telefone_proprio);
+    if (q.ja) return json({ ok: true, ja_agendado: true, mesma_pessoa_marcada_agora_nesta_conversa: true });
+    if (q.faltando) return json({ faltando: q.faltando });
+    const tel = q.telefone || "";
+    console.log("📋 [SOFIA VAI AGENDAR]", { nome_completo, email, data, horario, tel, outraPessoa: !!conversa?.agendados?.length });
     const nasc = /^\d{4}-\d{2}-\d{2}$/.test(String(nascimento || "").trim()) ? String(nascimento).trim() : "";
     const r = await bookNoEvo(tel, nome_completo, email, `${data} ${horario}`, "", { nascimento: nasc });
     if (conversa) { conversa.solicitou = true; marcarConversas(); } // a ferramenta cuidou → desliga o fallback automático
-    if ("ok" in r) { if (conversa) conversa.resumoEnviado = true; return json({ ok: true, when: r.when }); }
+    if ("ok" in r) {
+      if (conversa) { conversa.resumoEnviado = true; (conversa.agendados = conversa.agendados || []).push({ nome: nome_completo, email, telefone: tel }); marcarConversas(); }
+      return json({ ok: true, when: r.when });
+    }
     if ("lotada" in r) return json({ lotada: true, alternativas: r.alternativas });
     // Fitily (FIT-06): pede a data de nascimento (ou o e-mail) que faltou.
     if ("faltando" in r) return json({ faltando: r.faltando.includes("nascimento") ? "nascimento" : r.faltando[0] || "email" });
@@ -800,6 +837,7 @@ interface Conversa {
   transcricao: { autor: "aluna" | "sofia"; texto: string; pend?: string }[];
   resumoEnviado: boolean;
   solicitou?: boolean; // a ferramenta solicitar_agendamento já cuidou (êxito ou não)
+  agendados?: { nome: string; email: string; telefone: string }[]; // quem a SoFIA já marcou nesta conversa (SOF-18)
   avisouHumano?: boolean; // já avisamos o Studio que esta conversa pode precisar de humano
   avisouRecepcao?: boolean; // aluna: a recepção já foi avisada nesta conversa (SOF-17)
 }
