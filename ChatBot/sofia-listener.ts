@@ -3333,3 +3333,57 @@ process.on("unhandledRejection", (e: any) => {
     setTimeout(() => process.exit(0), 1500);
   }
 });
+
+// ══════════════════════════════════════════════════════════════════════════
+// FOTOS DE PERFIL do WhatsApp para os avatares das Conversas no painel (SOF-20,
+// pedido do dono, 11/12/2026). Devagar, como o WhatsApp Web faz ao rolar a lista:
+// até 4 contatos a cada 2 min, só conversas dos últimos 30 dias, cada uma conferida
+// de novo depois de 7 dias (quem não mostra foto também). Ficam em
+// SOFIA_DIR/fotos-perfil/ — nunca no Git (DAD). Erro de leitura não apaga a foto.
+// ══════════════════════════════════════════════════════════════════════════
+const FOTOS_PERFIL_DIR = path.join(DIR, "fotos-perfil");
+const FOTOS_PERFIL_IDX = path.join(DIR, "sofia-fotos-perfil.json");
+let fotosPerfil: Record<string, { em: number; tem: boolean }> = {};
+try { fotosPerfil = JSON.parse(fs.readFileSync(FOTOS_PERFIL_IDX, "utf8")) || {}; } catch {}
+export function arquivoFotoPerfil(chave: string): string { return String(chave || "").replace(/[^0-9A-Za-z@._-]/g, "_") + ".jpg"; }
+export function fotosParaBuscar(lista: [string, { jid?: string; ultimaEm?: number }][], idx: Record<string, { em: number; tem: boolean }>, agora: number, max = 4): string[] {
+  const SEMANA = 7 * 864e5, DESDE = agora - 30 * 864e5;
+  return lista
+    .filter(([k, c]) => c && c.jid && (c.ultimaEm || 0) >= DESDE && !(idx[k] && agora - idx[k].em < SEMANA))
+    .sort((a, b) => (b[1].ultimaEm || 0) - (a[1].ultimaEm || 0))
+    .slice(0, max).map(([k]) => k);
+}
+let _buscandoFotos = false;
+async function atualizarFotosPerfil() {
+  if (!pronta || _buscandoFotos) return;
+  _buscandoFotos = true;
+  let mudou = false;
+  try {
+    for (const k of fotosParaBuscar([...inbox.entries()], fotosPerfil, Date.now())) {
+      const c = inbox.get(k); if (!c || !c.jid) continue;
+      let url: string | undefined;
+      try { url = await client.getProfilePicUrl(c.jid); } catch { continue; } // erro de leitura: tenta outro dia, sem apagar
+      let tem = false;
+      if (url && /^https:\/\//.test(url)) {
+        try {
+          const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
+          const tipo = r.headers.get("content-type") || "";
+          if (!r.ok || !/^image\//.test(tipo)) continue;
+          const buf = Buffer.from(await r.arrayBuffer());
+          if (!buf.length || buf.length > 500_000) continue;
+          fs.mkdirSync(FOTOS_PERFIL_DIR, { recursive: true });
+          fs.writeFileSync(path.join(FOTOS_PERFIL_DIR, arquivoFotoPerfil(k)), buf);
+          tem = true;
+        } catch { continue; }
+      } else {
+        try { fs.rmSync(path.join(FOTOS_PERFIL_DIR, arquivoFotoPerfil(k)), { force: true }); } catch {} // tirou a foto (ou não mostra a quem não é contato)
+      }
+      fotosPerfil[k] = { em: Date.now(), tem }; mudou = true;
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  } finally {
+    _buscandoFotos = false;
+    if (mudou) { try { fs.writeFileSync(FOTOS_PERFIL_IDX + ".tmp", JSON.stringify(fotosPerfil)); fs.renameSync(FOTOS_PERFIL_IDX + ".tmp", FOTOS_PERFIL_IDX); } catch {} } // gravação atômica (DAD-06)
+  }
+}
+setInterval(() => { atualizarFotosPerfil().catch(() => {}); }, 120_000);

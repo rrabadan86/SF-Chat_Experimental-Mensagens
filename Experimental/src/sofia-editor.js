@@ -1176,7 +1176,12 @@ function lerSimulacao(id) {
   try { const m = JSON.parse(fs.readFileSync(SIM_RES, 'utf8')) || {}; return m[id] || null; } catch (_) { return null; }
 }
 
+// SOF-20: fotos de perfil do WhatsApp que a SoFIA baixa (sofia-listener.ts) — índice e arquivo.
+function fotosPerfil() { try { return JSON.parse(fs.readFileSync(path.join(DIR, 'sofia-fotos-perfil.json'), 'utf8')) || {}; } catch (_) { return {}; } }
+function arquivoFotoPerfil(chave) { return path.join(DIR, 'fotos-perfil', String(chave || '').replace(/[^0-9A-Za-z@._-]/g, '_') + '.jpg'); }
+
 module.exports = {
+  fotosPerfil, arquivoFotoPerfil,
   DIR, // pasta de dados da SoFIA (SOFIA_DIR) — usada pelo aquecimento (SOF-12)
   enfileirarPedidoFicha, lerFichas, enfileirarSimulacao, lerSimulacao, textoPrompt, textoExtracao, textoFollowupCfg, gravarTextosSofia,
   disponivel, estado, salvar, restaurar, estadoAtivo, gravarEstado, previaImportacao, importarPrompt,

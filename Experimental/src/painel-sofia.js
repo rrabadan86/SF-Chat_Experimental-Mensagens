@@ -159,7 +159,9 @@ function paginaSofiaConversas(aviso, erro, meuUsuario) {
       .cv-item.on{background:#eff7f6;box-shadow:inset 0 0 0 1px #0e8e91}
       .cv-item.aten{border-left:4px solid #c0392b}
       .cv-av{flex:none;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:.82rem;position:relative}
-      .cv-badge{position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;border-radius:50%;background:#0e6e6b;border:2px solid var(--card,#fff)}
+      .av-foto{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;background:var(--card)}
+      .ch-av{position:relative;overflow:hidden}
+      .cv-badge{z-index:1;position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;border-radius:50%;background:#0e6e6b;border:2px solid var(--card,#fff)}
       .cv-b{flex:1;min-width:0}
       .cv-r1{display:flex;align-items:baseline;gap:8px}
       .cv-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.86rem}
@@ -409,6 +411,8 @@ function paginaSofiaConversas(aviso, erro, meuUsuario) {
   function fmtTelCurto(t){ var d=String(t||'').replace(/\D/g,'').replace(/^55/,''); return d.length===11?'('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7):(d.length===10?'('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6):d); }
   // Avatar: cor estável por contato + iniciais do nome (sem nome, os últimos 2 dígitos).
   function corAv(seed){ var s=String(seed||''); var h=0; for(var i=0;i<s.length;i++){ h=(h*31+s.charCodeAt(i))>>>0; } var cores=['#e07a3f','#3f9e8f','#7b61c9','#c94f8a','#4a90d9','#5aa469','#d9873f','#5b8def','#c9695a','#2fa39b','#b3792f','#8a6cd1']; return cores[h%cores.length]; }
+  // SOF-20: foto de perfil do WhatsApp por cima das iniciais (se não carregar, ficam as iniciais)
+  function fotoAv(c,k){ return (c&&c.fotoEm)?'<img class="av-foto" alt="" loading="lazy" src="/sofia/foto-perfil?c='+encodeURIComponent(k)+'&v='+encodeURIComponent(c.fotoEm)+'" onerror="this.remove()">':''; }
   function iniciais(nome,key){ var n=String(nome||'').trim(); if(n){ var p=n.split(/\\s+/).filter(Boolean); var a=(p[0]||'')[0]||''; var b=(p.length>1?(p[p.length-1][0]||''):''); return (a+b).toUpperCase(); } var d=String(key||'').replace(/\\D/g,''); return d?d.slice(-2):'?'; }
   function renderChat(c,k){
     var chat=document.getElementById('convChat'); if(!chat) return;
@@ -542,7 +546,7 @@ function paginaSofiaConversas(aviso, erro, meuUsuario) {
     var btnMais='<details class="ch-mais"><summary class="reset ch-bt">⋯ Mais</summary><div class="ch-menu">'+btnEnc+btnBloq+'</div></details>';
     var selo=bloq?'<span title="Contato bloqueado" style="background:var(--erro-bg);color:#c0392b;border:1px solid #f0c8c4;border-radius:999px;padding:1px 8px;font-size:.66rem;font-weight:700;margin-left:6px">🚫 bloqueado</span>':'';
     var agSelo=c.agendou?'<span title="Aula experimental agendada" style="display:inline-flex;align-items:center;justify-content:center;font-size:1.05rem;margin-right:2px">📅</span>':'';
-    var chAv='<div class="ch-av" style="background:'+corAv(c.nome||k)+'">'+escH(iniciais(c.nome,k))+'</div>';
+    var chAv='<div class="ch-av" style="background:'+corAv(c.nome||k)+'">'+escH(iniciais(c.nome,k))+fotoAv(c,k)+'</div>';
     var btnVoltar='<button type="button" class="voltar-lista reset" onclick="voltarLista()" title="Voltar para a lista" style="padding:6px 10px;font-size:1rem;line-height:1;align-items:center">←</button>';
     var header='<div class="chat-head" style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
       +btnVoltar+chAv
@@ -877,7 +881,7 @@ function paginaSofiaConversas(aviso, erro, meuUsuario) {
       var agu=pendente?'<span class="cv-agu">aguardando</span>':'';
       var chips=[agu,blq,at,cp,tgs,hb,enc,fu].join(''); // já vêm como <span>…</span> estilizados
       var cls='cv-item'+(on?' on':'')+((c.atencao&&!on)?' aten':'');
-      var av='<div class="cv-av" style="background:'+corAv(c.nome||k)+'">'+escH(iniciais(c.nome,k))+(pendente?'<span class="cv-badge" title="aguardando resposta"></span>':'')+'</div>';
+      var av='<div class="cv-av" style="background:'+corAv(c.nome||k)+'">'+escH(iniciais(c.nome,k))+fotoAv(c,k)+(pendente?'<span class="cv-badge" title="aguardando resposta"></span>':'')+'</div>';
       var itemHtml='<div class="'+cls+'" onclick="abrir(\\''+k+'\\')">'+av
         +'<div class="cv-b">'
         +  '<div class="cv-r1"><span class="cv-nm" style="font-weight:'+(pendente?'700':'600')+'">'+escH(c.nome||fmtTel(k))+'</span>'+agMini+'<span class="cv-tm">'+soHora(c.ultimaEm)+'</span></div>'

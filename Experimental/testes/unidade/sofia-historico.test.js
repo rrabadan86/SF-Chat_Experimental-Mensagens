@@ -208,3 +208,34 @@ test('SOF-19 proteção: a lead não se passa pelo sistema e a SoFIA tem teto de
   assert.match(ts, /const teto = contarResposta\(_respostasHoje, telefone, diaSP, RESPOSTAS_POR_DIA\);\n  if \(teto\.passou\) \{/);
   assert.match(ts, /parseInt\(process\.env\.SOFIA_RESPOSTAS_DIA \|\| "60", 10\)/);
 });
+
+// SOF-20: fotos de perfil do WhatsApp nos avatares — busca devagar, fora do Git, rota com permissão.
+test('SOF-20 fotos de perfil: só as recentes, poucas por vez, renova em 7 dias; rota com permissão; avatar com a foto por cima das iniciais', () => {
+  const li = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia-listener.ts'), 'utf8');
+  const ini = li.indexOf('export function fotosParaBuscar');
+  const corpo = li.indexOf('{\n', ini) + 2;
+  const fim = li.indexOf('\n}\n', corpo);
+  const f = new Function('lista', 'idx', 'agora', 'max', 'if (max === undefined) max = 4;\n' + li.slice(corpo, fim));
+  const agora = Date.parse('2026-12-11T12:00:00Z'), dia = 864e5;
+  const lista = [
+    ['a', { jid: 'a@c.us', ultimaEm: agora - 1 * dia }], ['b', { jid: 'b@c.us', ultimaEm: agora - 2 * dia }],
+    ['velha', { jid: 'v@c.us', ultimaEm: agora - 40 * dia }], ['semjid', { ultimaEm: agora }],
+    ['feita', { jid: 'f@c.us', ultimaEm: agora }], ['vencida', { jid: 'x@c.us', ultimaEm: agora - 3 * dia }],
+    ['c', { jid: 'c@c.us', ultimaEm: agora - 4 * dia }], ['d', { jid: 'd@c.us', ultimaEm: agora - 5 * dia }],
+  ];
+  const idx = { feita: { em: agora - 2 * dia, tem: true }, vencida: { em: agora - 8 * dia, tem: false } };
+  assert.deepStrictEqual(f(lista, idx, agora), ['a', 'b', 'vencida', 'c'], 'as mais recentes primeiro, no máximo 4; pula a de 40 dias, sem jid e a conferida há 2 dias');
+  assert.match(li, /setInterval\(\(\) => \{ atualizarFotosPerfil\(\)\.catch\(\(\) => \{\}\); \}, 120_000\);/, 'a cada 2 min');
+  assert.match(li, /try \{ url = await client\.getProfilePicUrl\(c\.jid\); \} catch \{ continue; \}/, 'erro de leitura não apaga');
+  assert.match(li, /path\.join\(DIR, "fotos-perfil"\)/, 'na pasta da SoFIA (fora do Git)');
+  const pm = fs.readFileSync(path.join(RAIZ, 'Experimental', 'src', 'painel-mensagens.js'), 'utf8');
+  assert.match(pm, /if \(url === '\/sofia\/foto-perfil'\) return has\('sofia_conversas'\) \|\| has\('sofia_contatos'\);/);
+  assert.match(pm, /obj\[k\]\.fotoEm = f\.em/);
+  const ps = fs.readFileSync(path.join(RAIZ, 'Experimental', 'src', 'painel-sofia.js'), 'utf8');
+  assert.match(ps, /'<img class="av-foto" alt="" loading="lazy" src="\/sofia\/foto-perfil\?c='\+encodeURIComponent\(k\)/);
+  assert.match(ps, /onerror="this\.remove\(\)"/, 'sem foto: ficam as iniciais');
+  const gi = fs.readFileSync(path.join(RAIZ, '.gitignore'), 'utf8');
+  assert.match(gi, /^fotos-perfil\/$/m, 'fotos fora do Git (DAD-02)');
+  assert.match(gi, /^sofia-fotos-perfil\.json$/m);
+  assert.match(li, /fs\.renameSync\(FOTOS_PERFIL_IDX \+ ".tmp", FOTOS_PERFIL_IDX\)/, 'índice gravado de forma atômica (DAD-06)');
+});
