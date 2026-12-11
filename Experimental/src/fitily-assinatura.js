@@ -17,7 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const api = require('./fitily-api');
-const { hojeSP } = require('./relogio');
+const { hojeSP, agora: agoraRelogio } = require('./relogio');
 const { idDe } = require('./fitily-alunas');
 
 const DATA = path.resolve(__dirname, '..', 'data');
@@ -33,7 +33,7 @@ function gravarLinks(o) {
   fs.writeFileSync(tmp, JSON.stringify(o, null, 2));
   fs.renameSync(tmp, LINKS);
 }
-function linkNosso(contractId, agora = Date.now()) {
+function linkNosso(contractId, agora = agoraRelogio()) { // relógio do sistema (TST-07): em teste, o dia fixo
   const l = lerLinks()[contractId];
   return l && l.url && Date.parse(l.expiresAt || '') - agora > MARGEM_MS ? l : null;
 }

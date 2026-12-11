@@ -88,11 +88,12 @@ function paginaNotificacoes(sess) {
       <p class="quando" style="margin:0 0 12px">Escolha <b>quais avisos</b> este aparelho recebe. A escolha é de cada aparelho: o celular pode receber só “pediu atendente” e o computador, tudo.</p>
       <div id="ntEstado" class="nt-estado">Verificando este aparelho…</div>
       <div id="ntIos" class="ui-nota" hidden><span>📱 No iPhone e no iPad as notificações só funcionam com o painel <b>instalado</b>: toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>. Abra o painel pelo ícone novo e volte nesta tela.</span></div>
+      <!-- dentro do <form>, "ntAtivar" no onclick achava o próprio botão (id igual) e não a função: por isso window.ntAtivar -->
       <form id="ntForm" onsubmit="return false" hidden>
         <div class="nt-tipos">${caixas}</div>
         <div class="ui-linha" style="margin-top:14px">
-          <button type="button" class="ui-btn" id="ntAtivar" onclick="ntAtivar(this)">🔔 Ativar notificações neste aparelho</button>
-          <button type="button" class="ui-btn sec" id="ntDesativar" onclick="ntDesativar(this)" hidden>Desativar neste aparelho</button>
+          <button type="button" class="ui-btn" id="ntAtivar" onclick="window.ntAtivar(this)">🔔 Ativar notificações neste aparelho</button>
+          <button type="button" class="ui-btn sec" id="ntDesativar" onclick="window.ntDesativar(this)" hidden>Desativar neste aparelho</button>
           <span id="ntMsg" class="quando" style="margin:0"></span>
         </div>
       </form>
@@ -101,7 +102,7 @@ function paginaNotificacoes(sess) {
     <div class="card">
       <div id="ntInstalado" hidden><b>✅ Você está usando o painel instalado.</b></div>
       <div id="ntInstalar">
-        <div class="ui-linha"><button type="button" class="ui-btn" id="ntBtnInstalar" onclick="ntInstalar()" hidden>📲 Instalar o painel neste aparelho</button></div>
+        <div class="ui-linha"><button type="button" class="ui-btn" id="ntBtnInstalar" onclick="window.ntInstalar()" hidden>📲 Instalar o painel neste aparelho</button></div>
         <p class="quando" style="margin:10px 0 0"><b>Android (Chrome):</b> menu <b>⋮</b> → <b>Instalar app</b> (ou “Adicionar à tela inicial”). <b>iPhone (Safari):</b> <b>Compartilhar</b> → <b>Adicionar à Tela de Início</b>. <b>Computador (Chrome ou Edge):</b> ícone de instalar na barra de endereço. O painel passa a abrir como um aplicativo, com ícone próprio.</p>
       </div>
     </div>
