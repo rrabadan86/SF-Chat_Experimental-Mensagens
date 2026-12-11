@@ -12,9 +12,10 @@ const CLAUDE = path.join(REPO, '.claude');
 const POS_GIT = path.join(CLAUDE, 'hooks', 'depois-do-git.js');
 const LIMPAR = path.join(CLAUDE, 'hooks', 'limpar-restos-teste.js');
 
-test('DEP-07 skills: as quatro existem, com nome e descrição, e só citam scripts e arquivos que existem', () => {
+test('DEP-07 skills: as nossas existem, com nome e descrição, e só citam scripts e arquivos que existem', () => {
   const skills = fs.readdirSync(path.join(CLAUDE, 'skills')).sort();
-  assert.deepStrictEqual(skills.filter(s => ['subir-versao', 'conferir-pr', 'conferir-celular', 'nova-tela'].includes(s)).length, 4, `skills: ${skills}`);
+  const nossas = ['subir-versao', 'conferir-pr', 'conferir-celular', 'nova-tela', 'textos-slimfit', 'revisar-prompt-sofia'];
+  assert.deepStrictEqual(skills.filter(s => nossas.includes(s)).length, nossas.length, `skills: ${skills}`);
   const pacote = JSON.parse(fs.readFileSync(path.join(REPO, 'Experimental', 'package.json'), 'utf8'));
   const existe = (f) => [REPO, path.join(REPO, 'Experimental'), path.join(REPO, 'Experimental', 'src')].some(b => fs.existsSync(path.join(b, f)));
   // impeccable é de terceiros (cópia fiel, versão fixa): não segue o nosso formato de cabeçalho
@@ -116,4 +117,36 @@ test('DEP-08 relógio fixo dos prints: a data começa na pedida e anda; sem a va
   assert.deepStrictEqual([r.inst, r.str, r.velho, r.parse], [true, 'string', 2020, Date.parse('2021-01-01T00:00:00Z')]);
   const sem = JSON.parse(rodar({ SF_RELOGIO_FIXO: '' }));
   assert.ok(Math.abs(Date.parse(sem.iso) - Date.now()) < 60000, 'sem a variável o relógio é o de verdade');
+});
+
+// skill revisar-prompt-sofia: o conferidor acha os erros comuns e não reprova os modelos do repositório
+test('DEP-07 revisar prompt: o conferidor aponta ferramenta inexistente, dois WhatsApp e indicação antes de agendar, e os modelos passam', () => {
+  const { revisar, ferramentasDaSofia } = require(path.join(REPO, 'scripts', 'revisar-prompt.js'));
+  const ferr = ferramentasDaSofia();
+  assert.ok(ferr.has('solicitar_agendamento') && ferr.has('chamar_recepcao'), 'lê as ferramentas de ChatBot/sofia.ts');
+  for (const f of ['sofia-prompt.default.txt', 'sofia-prompt.setorbueno.txt']) {
+    const ruins = revisar(fs.readFileSync(path.join(REPO, 'ChatBot', f), 'utf8'), ferr).filter(a => a.tipo === '✗');
+    assert.deepStrictEqual(ruins, [], `${f}: ${JSON.stringify(ruins)}`);
+  }
+  const ruim = [
+    '# TOM', 'Nunca use diminutivos.', 'Exemplo: "Prontinho! Agendado!"',
+    '# GUARDRAILS', 'Plano a partir de R$ 500,00.',
+    '# PREÇO E PROMOÇÃO', 'VALOR: R$ 500,00', 'Validade: de 01/01/2020 a 31/01/2020.',
+    '# AGENDAMENTO', 'Pergunte a indicação antes de agendar.', 'Chame agendar_aula(data) e solicitar_agendamento(...).',
+    'Recepção: https://api.whatsapp.com/send?phone=5561900000001 ou https://wa.me/5561900000002',
+    'Pergunte como foi a aula experimental antiga.', 'Formulário: https://exemplo.duckdns.org/agendamentoexperimental/',
+  ].join('\n');
+  const a = revisar(ruim, ferr);
+  const tem = (tipo, re) => a.some(x => x.tipo === tipo && re.test(x.msg));
+  assert.ok(tem('✗', /"agendar_aula", que a SoFIA não tem/), 'ferramenta inexistente');
+  assert.ok(!a.some(x => /"solicitar_agendamento", que/.test(x.msg)), 'ferramenta que existe não é apontada');
+  assert.ok(tem('✗', /mais de um WhatsApp da recepção/), 'dois WhatsApp');
+  assert.ok(tem('✗', /indicação ANTES de agendar/), 'indicação antes');
+  assert.ok(tem('✗', /como foi a aula antiga/), 'SOF-13');
+  assert.ok(tem('⚠', /R\$ fora da seção de preço/), 'preço fora da seção');
+  assert.ok(tem('⚠', /diminutivo \(prontinho\)/), 'diminutivo no exemplo');
+  assert.ok(tem('⚠', /2 pontos de exclamação/) === false, 'o prompt de teste não limita "!"');
+  assert.ok(tem('⚠', /promoção venceu em 31\/01\/2020/), 'promoção vencida');
+  assert.ok(tem('⚠', /sem "\?origem=sofia"/), 'link sem origem');
+  assert.ok(tem('⚠', /mais de uma pessoa/), 'SOF-18');
 });
