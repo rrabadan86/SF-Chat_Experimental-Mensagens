@@ -837,6 +837,21 @@ const ESTILO = `
     body.sl-aberto .sf-side{transform:none}
     body.sl-aberto::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:85}
   }
+  /* Tela média (761 a 1180 px): barra fina de ícones sempre à esquerda; o grupo abre o menu completo por cima */
+  .sf-trilho{display:none}
+  @media(min-width:761px) and (max-width:1180px){
+    .sf-lateral{--topbar-h:0px}
+    .sf-lateral .sf-topo-cel{display:none}
+    .sf-lateral .sf-app{display:flex}
+    .sf-trilho{display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 76px;width:76px;box-sizing:border-box;position:sticky;top:0;height:100vh;overflow-y:auto;background:#ececef;border-right:1px solid var(--linha);padding:12px 6px;z-index:60}
+    .sf-tr-logo{font-size:1rem;margin:2px 0 8px}
+    .sf-tr{position:relative;width:64px;min-height:56px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 0;border:0;border-radius:12px;background:none;color:#4a4a4f;font:600 .66rem Inter,sans-serif;text-decoration:none;cursor:pointer;line-height:1.1}
+    .sf-tr:hover{background:#e0e0e4;color:var(--tinta)}
+    .sf-tr.on{background:var(--teal);color:#fff}
+    .sf-tr:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+    .sf-tr .nav-badge{position:absolute;top:4px;right:8px}
+    .sf-tr-pe{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:8px;border-top:1px solid #dcdce0}
+  }
   @media(max-width:1180px){.sl-fecha{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--linha);border-radius:10px;background:#fff;font-size:1rem;cursor:pointer}}
   /* Celular no estilo app: topo branco com a unidade, abas sublinhadas da parte aberta e barra de abas embaixo */
   @media(max-width:760px){
@@ -894,7 +909,7 @@ function navLateral(ativo) {
   const a = (href, tx) => `<a href="${href}" data-sl="${href}">${tx}</a>`;
   const IND = ['grade', 'funil', 'ind', 'professoras', 'ativas', 'pagamento', 'metas', 'dicionario'];
   const aberto = { sofia: ativo === 'sofia' || !['msg', 'formularios', 'slimclub', ...IND].includes(ativo), msg: ativo === 'msg', ind: IND.includes(ativo), mais: ativo === 'formularios' || ativo === 'slimclub' };
-  const grupo = (k, tit, itens) => itens ? `<details class="sl-grp"${aberto[k] ? ' open' : ''}><summary class="sl-tit">${tit}</summary><div class="sl-itens">${itens}</div></details>` : '';
+  const grupo = (k, tit, itens) => itens ? `<details class="sl-grp" data-g="${k}"${aberto[k] ? ' open' : ''}><summary class="sl-tit">${tit}</summary><div class="sl-itens">${itens}</div></details>` : '';
   let sofia = '';
   if (podeSofiaSub(sess, 'conversas')) sofia += a('/sofia?view=conversas', 'Conversas');
   if (podeSofiaSub(sess, 'contatos')) sofia += a('/sofia?view=contatos', 'Contatos') + a('/sofia?view=tags', 'Tags');
@@ -927,6 +942,37 @@ const SVG_ABA = {
   ind: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V10M10 19V5M16 19v-7M21 19H3"/></svg>',
   mais: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
 };
+// Tela média (761 a 1180 px) com o menu lateral: barra fina de ícones sempre à esquerda; tocar num
+// grupo abre o menu completo por cima, com aquele grupo aberto (opção B, escolhida pelo dono em 11/12/2026).
+const SVG_TRILHO = {
+  mais: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6"/></svg>',
+  saude: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>',
+  perfis: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
+};
+function seloSaude(sess) {
+  const podeSaude = sess.admin || (sess.telas || []).includes('saude');
+  const sc = (podeSaude && E._saudeCor && Date.now() - E._saudeCor.em < 15 * 60 * 1000) ? E._saudeCor.cor : '';
+  return sc === 'erro' ? ' <span class="nav-badge" title="Saúde: há um problema">!</span>' : sc === 'warn' ? ' <span class="nav-badge" style="background:var(--warn)" title="Saúde: atenção">!</span>' : '';
+}
+function trilhoLateral(ativo) {
+  const sess = E._navSess || { admin: true, telas: usuarios.TELAS_KEYS };
+  const pode = k => sess.admin || (sess.telas || []).includes(k);
+  const IND = ['grade', 'funil', 'ind', 'professoras', 'ativas', 'pagamento', 'metas', 'dicionario'];
+  const temInd = podeFunil(sess) || ['ind', 'professoras', 'ativas', 'grade', 'metas'].some(pode) || (PAGAMENTO_ATIVO && pode('pagamento'));
+  const temMais = pode('formularios') || (pode('slimclub') && !slimclub.desligado());
+  const bt = (g, ic, rot, on) => `<button type="button" class="sf-tr${on ? ' on' : ''}"${on ? ' aria-current="true"' : ''} onclick="sfGrupo('${g}')">${ic}<span>${rot}</span></button>`;
+  const lk = (href, ic, rot, on, extra) => `<a href="${href}" class="sf-tr${on ? ' on' : ''}"${on ? ' aria-current="page"' : ''}>${ic}<span>${rot}</span>${extra || ''}</a>`;
+  let h = '<span class="sl-logo sf-tr-logo">sf</span>';
+  if (temSofia(sess)) h += bt('sofia', SVG_ABA.sofia, 'SoFIA', ativo === 'sofia');
+  if (temMsg(sess)) h += bt('msg', SVG_ABA.msg, 'WhatsApp', ativo === 'msg');
+  if (temInd) h += bt('ind', SVG_ABA.ind, 'Indicadores', IND.includes(ativo));
+  if (temMais) h += bt('mais', SVG_TRILHO.mais, 'Formulários', ativo === 'formularios' || ativo === 'slimclub');
+  let pe = '';
+  if (E._navSess && pode('saude')) pe += lk('/saude', SVG_TRILHO.saude, 'Saúde', ativo === 'saude', seloSaude(sess));
+  if (E._navSess && sess.admin) pe += lk('/perfis', SVG_TRILHO.perfis, 'Perfis', ativo === 'perfis');
+  pe += `<button type="button" class="sf-tr" onclick="document.body.classList.add('sl-aberto')">${SVG_ABA.mais}<span>Mais</span></button>`;
+  return h + `<div class="sf-tr-pe">${pe}</div>`;
+}
 function abasCelular(ativo) {
   const sess = E._navSess || { admin: true, telas: usuarios.TELAS_KEYS };
   const pode = k => sess.admin || (sess.telas || []).includes(k);
@@ -943,8 +989,7 @@ function abasCelular(ativo) {
 function pesLateral(ativo) {
   const sess = E._navSess; if (!sess) return '';
   const podeSaude = sess.admin || (sess.telas || []).includes('saude');
-  const sc = (podeSaude && E._saudeCor && Date.now() - E._saudeCor.em < 15 * 60 * 1000) ? E._saudeCor.cor : '';
-  const selo = sc === 'erro' ? ' <span class="nav-badge" title="Saúde: há um problema">!</span>' : sc === 'warn' ? ' <span class="nav-badge" style="background:var(--warn)" title="Saúde: atenção">!</span>' : '';
+  const selo = seloSaude(sess);
   let temNotif = false; try { temNotif = require('./push').tiposDe(sess).length > 0; } catch (_) {}
   const a = (href, tx) => `<a href="${href}" data-sl="${href}">${tx}</a>`;
   return `<div class="sl-pe">
@@ -1091,7 +1136,7 @@ function chrome(titSubtitulo, ativo, corpo) {
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>${ESTILO}${COMP.CSS}</style>${SCRIPT_REDE}${SCRIPT_TELA}${COMP.SCRIPT}</head><body${MENU_LATERAL() ? ' class="sf-lateral"' : ''}>${require('./demo-guard').ativo ? DEMO_FAIXA : ''}
 ${MENU_LATERAL() ? `<div class="sf-topo-cel"><span class="sl-logo">slimfit</span><span class="sl-unid">${esc(config.STUDIO_NOME || '')}</span><button type="button" class="sl-hamb" aria-label="Abrir o menu" onclick="document.body.classList.add('sl-aberto')">☰</button></div>
-<div class="sf-app"><aside class="sf-side" aria-label="Menu">
+<div class="sf-app"><nav class="sf-trilho" aria-label="Menu">${trilhoLateral(ativo)}</nav><aside class="sf-side" aria-label="Menu">
   <div class="sl-cab"><span class="sl-logo">slimfit</span><button type="button" class="sl-fecha" aria-label="Fechar o menu" onclick="document.body.classList.remove('sl-aberto')">✕</button></div>
   <nav>${navLateral(ativo)}</nav>
   ${pesLateral(ativo)}
@@ -1105,7 +1150,8 @@ var lk=[].slice.call(document.querySelectorAll('.sf-side a[data-sl]')),atual=new
 /* item do menu = mesmo caminho e todos os parâmetros do link presentes no endereço (ex.: /sofia?view=conversas&sit=aguardando marca Conversas) */
 lk.forEach(function(x){var h=x.getAttribute('data-sl').split('?');if(h[0]!==location.pathname)return;var n=0,ok=true;new URLSearchParams(h[1]||'').forEach(function(v,k){if(atual.get(k)===v)n++;else ok=false;});if(ok&&n>mp){m=x;mp=n;}});
 if(m)m.classList.add('on');
-document.addEventListener('click',function(e){if(document.body.classList.contains('sl-aberto')&&!e.target.closest('.sf-side')&&!e.target.closest('.sf-topo-cel')&&!e.target.closest('.sf-abas'))document.body.classList.remove('sl-aberto');});
+window.sfGrupo=function(g){[].forEach.call(document.querySelectorAll('.sf-side details.sl-grp'),function(d){d.open=d.getAttribute('data-g')===g;});document.body.classList.add('sl-aberto');};
+document.addEventListener('click',function(e){if(document.body.classList.contains('sl-aberto')&&!e.target.closest('.sf-side')&&!e.target.closest('.sf-topo-cel')&&!e.target.closest('.sf-abas')&&!e.target.closest('.sf-trilho'))document.body.classList.remove('sl-aberto');});
 })();</script>` : `<nav class="topbar"><div class="in">
   <img class="tb-logo" alt="SlimFit Studio" src="https://drive.google.com/thumbnail?id=1pl1mh709FGcitG9uHo0J6nzMUKFYqg-w&sz=w400">
   <div class="tabs">${navTabs(ativo)}</div>
