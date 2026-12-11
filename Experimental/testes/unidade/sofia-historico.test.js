@@ -119,3 +119,47 @@ test('SOF-14 se a IA pular a abertura na 1ª resposta, a SoFIA põe o cumpriment
   assert.match(ts, /if \(abertura\) \{\n    const antes = resposta;\n    resposta = garantirAbertura\(resposta, cumprimentoDoPeriodo\(\)\.cumprimento, promptBase\);/);
   assert.match(ts, /\(abertura\) \$\{telefone\}: 1ª resposta da sessão — abertura:/);
 });
+
+// SOF-18: mãe e filha na mesma conversa. Bueno, 11/12/2026: a SoFIA marcou a mãe, a trava
+// (que era por conversa) devolveu "já agendado" para a filha sem marcar, e a SoFIA disse que
+// a filha "já tinha experimental ativa". Agora a trava é por pessoa e a outra pessoa precisa
+// do telefone dela (o da conversa é de quem está falando).
+function funcaoQuemAgendar() {
+  const ts = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia.ts'), 'utf8');
+  const ini = ts.indexOf('export function quemAgendar(');
+  const corpo = ts.indexOf('} {\n', ini) + 4;
+  const fim = ts.indexOf('\n}\n', corpo);
+  assert.ok(ini > 0 && corpo > ini && fim > corpo, 'sofia.ts tem quemAgendar');
+  return { ts, f: new Function('agendados', 'jaAgendouNaConversa', 'nome', 'email', 'telInformado', 'telConversa', 'semTelefoneProprio', ts.slice(corpo, fim)) };
+}
+
+test('SOF-18 mãe e filha na mesma conversa: marca a 2ª pessoa com o telefone dela; a trava contra marcar em dobro é por pessoa', () => {
+  const { ts, f } = funcaoQuemAgendar();
+  const conv = '5562900000001';
+  // 1ª pessoa: telefone desta conversa
+  assert.deepStrictEqual(f([], false, 'Maria Teste Silva', 'maria@exemplo.com', '', conv, false), { telefone: conv });
+  const mae = [{ nome: 'Maria Teste Silva', email: 'maria@exemplo.com', telefone: conv }];
+  // a mesma pessoa de novo (e-mail ou nome, sem acento/maiúscula): não marca de novo
+  assert.ok(f(mae, true, 'Maria Teste Silva', 'MARIA@exemplo.com', '', conv, false).ja);
+  assert.ok(f(mae, true, 'Maria Teste Silva', 'novo@exemplo.com', '', conv, false).ja, 'mesmo nome completo');
+  // a filha: sem telefone → pede o telefone dela
+  assert.deepStrictEqual(f(mae, true, 'Joana Teste Silva', 'joana@exemplo.com', '', conv, false), { faltando: 'telefone_da_outra_pessoa' });
+  // o mesmo telefone da conversa não serve (é o da mãe)…
+  assert.deepStrictEqual(f(mae, true, 'Joana Teste Silva', 'joana@exemplo.com', '(62) 90000-0001', conv, false), { faltando: 'telefone_da_outra_pessoa' });
+  // …a não ser que a lead diga que a filha não tem telefone próprio
+  assert.deepStrictEqual(f(mae, true, 'Joana Teste Silva', 'joana@exemplo.com', '', conv, true), { telefone: conv });
+  // com o telefone dela (com DDD, sem o 55): marca com ele
+  assert.deepStrictEqual(f(mae, true, 'Joana Teste Silva', 'joana@exemplo.com', '62 900000002', conv, false), { telefone: '5562900000002' });
+  // telefone sem DDD: pede de novo
+  assert.deepStrictEqual(f(mae, true, 'Joana Teste Silva', 'joana@exemplo.com', '90000002', conv, false), { faltando: 'telefone_da_outra_pessoa' });
+  // conversa que já tinha agendado antes da atualização (sem a lista): fica como era
+  assert.ok(f(undefined, true, 'Joana Teste Silva', 'joana@exemplo.com', '62900000002', conv, false).ja);
+  // a ferramenta usa a função, guarda quem marcou e explica o "já agendado" à IA
+  assert.match(ts, /const q = quemAgendar\(conversa\?\.agendados, !!conversa\?\.resumoEnviado,/);
+  assert.match(ts, /\(conversa\.agendados = conversa\.agendados \|\| \[\]\)\.push\(\{ nome: nome_completo, email, telefone: tel \}\)/);
+  assert.match(ts, /NUNCA diga que ela 'já tinha experimental'/);
+  assert.doesNotMatch(ts, /if \(conversa && conversa\.resumoEnviado\) return json\(\{ ok: true, ja_agendado: true \}\)/, 'a trava por conversa não pode voltar');
+  for (const arq of ['sofia-prompt.default.txt', 'sofia-prompt.setorbueno.txt']) {
+    assert.match(fs.readFileSync(path.join(RAIZ, 'ChatBot', arq), 'utf8'), /Mais de uma pessoa \(mãe e filha, amigas\)[^\n]*\*telefone com DDD\*/, arq);
+  }
+});
