@@ -30,7 +30,7 @@ import requests
 from . import config
 from .util import agora_brasilia, br_phone_with_9, only_digits, parse_when
 
-VIRADA_LIBERADA = False  # mesmo valor do fonte-gestao.js (o teste confere os dois)
+VIRADA_LIBERADA = True  # mesmo valor do fonte-gestao.js (o teste confere os dois)
 
 _AQUI = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(_AQUI, "..", "..", "..", "data")

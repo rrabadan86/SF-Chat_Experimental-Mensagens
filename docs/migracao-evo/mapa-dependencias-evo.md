@@ -565,6 +565,13 @@ Grade do Circuito no Cadastro Express (`slots_circuito.py`): vem do Fitily (a co
 Conferido no Fitily de testes: experimentais, aniversários, renovação, ausentes/trancadas, cobrança,
 foto das ativas e o ensaio (botão em Sistema de gestão).
 
+## Virada e migração das experimentais (13/12/2026)
+
+`VIRADA_LIBERADA` passou a `true` no `fonte-gestao.js` e no `fitily.py`: cada loja continua no EVO
+até o admin apertar **Virar para o Fitily** no painel (FIT-02); o Guará é a primeira. Na virada, o
+botão **Migrar as experimentais** (FIT-08) leva ao Fitily as experimentais futuras já marcadas no EVO,
+a partir do histórico lido pelo robô e do nosso log de agendamentos (nenhuma leitura nova do EVO).
+
 ## 10. Próximo passo sugerido
 
 Antes de escrever a camada "fonte de gestão":

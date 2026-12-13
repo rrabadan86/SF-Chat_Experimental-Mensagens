@@ -42,7 +42,7 @@ const ALUNAS = [
   { ...pessoa('F4', 504, 'Duda Ex', '+5561999990004'), personStatus: 'ex_aluna', birthDate: '1992-12-09', contracts: [], suspensions: [] },
 ];
 
-test('FIT-07 o robô só lê do Fitily na loja que virou: travada, a fábrica dá o leitor do EVO', () => {
+test('FIT-07 o robô só lê do Fitily na loja que virou: no EVO, a fábrica dá o leitor do EVO', () => {
   const ant = fonte.sistema;
   try {
     fonte.sistema = () => 'evo';
@@ -51,8 +51,8 @@ test('FIT-07 o robô só lê do Fitily na loja que virou: travada, a fábrica d�
     assert.strictEqual(fonteRobo.ehFitily(), true);
     assert.ok(fonteRobo.novoLeitor() instanceof FitilyScraper);
   } finally { fonte.sistema = ant; }
-  // A trava da virada continua fechada nesta etapa (ativar tudo junto depois do Park Sul).
-  assert.match(fs.readFileSync(path.join(SRC, 'fonte-gestao.js'), 'utf8'), /const VIRADA_LIBERADA = false/);
+  // A virada está liberada (13/12/2026), mas cada loja só vira pelo painel (fonte-gestao.json).
+  assert.match(fs.readFileSync(path.join(SRC, 'fonte-gestao.js'), 'utf8'), /const VIRADA_LIBERADA = true/);
   // Todo job que lia a lista do EVO tem o desvio para o Fitily.
   for (const f of ['scheduler.js', 'followup-experimental.js', 'follow-up-no-show.js', 'historico-experimentais.js', 'comparecimento.js',
     'resumo-dia.js', 'enviar-circuito.js', 'aniversariantes.js', 'aniversario-ex.js', 'planilha-aniversarios.js', 'renovar-contratos.js',

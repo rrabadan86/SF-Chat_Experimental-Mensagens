@@ -57,15 +57,47 @@ test('FIT-01 sem chave salva, nenhum pedido sai', async () => {
   } finally { if (ant !== undefined) process.env.FITILY_API_KEY = ant; }
 });
 
-test('FIT-02 a unidade continua no EVO mesmo se o arquivo disser Fitily (virada ainda não liberada)', () => {
+test('FIT-02 virada loja por loja: começa no EVO; vira pelo painel só com a chave e as três origens; dá para voltar', () => {
   const dir = pastaTemp();
   try {
     const arq = path.join(dir, 'fonte-gestao.json');
-    assert.strictEqual(fonte.sistema(arq), 'evo'); // sem arquivo
-    fs.writeFileSync(arq, JSON.stringify({ sistema: 'fitily' }));
-    assert.strictEqual(fonte.VIRADA_LIBERADA, false);
+    assert.strictEqual(fonte.VIRADA_LIBERADA, true);
+    assert.strictEqual(fonte.sistema(arq), 'evo', 'sem arquivo: EVO');
+    // sem chave ou sem as origens: não vira
+    assert.match(fonte.virar('fitily', { hoje: '2026-12-13', chaveOk: false }, arq).erro, /chave do Fitily/);
+    fs.writeFileSync(arq, JSON.stringify({ sistema: 'evo', origens: { sofia: 'o1', formulario: 'o2' } }));
+    assert.match(fonte.virar('fitily', { hoje: '2026-12-13', chaveOk: true }, arq).erro, /Cadastro Express/);
     assert.strictEqual(fonte.sistema(arq), 'evo');
+    // com tudo: vira e anota o dia; virar de novo não muda o dia
+    fs.writeFileSync(arq, JSON.stringify({ sistema: 'evo', origens: { sofia: 'o1', formulario: 'o2', express: 'o3' }, origensLista: [{ id: 'o1', label: 'A' }] }));
+    assert.deepStrictEqual(fonte.virar('fitily', { hoje: '2026-12-13', chaveOk: true }, arq), { ok: true, sistema: 'fitily', desde: '2026-12-13' });
+    assert.strictEqual(fonte.sistema(arq), 'fitily');
+    assert.strictEqual(fonte.desdeVirada(arq), '2026-12-13');
+    fonte.virar('fitily', { hoje: '2026-12-20', chaveOk: true }, arq);
+    assert.strictEqual(fonte.ler(arq).desde, '2026-12-13');
+    assert.strictEqual(fonte.ler(arq).origensLista.length, 1, 'mantém o resto do arquivo');
+    // voltar para o EVO
+    assert.strictEqual(fonte.virar('evo', {}, arq).sistema, 'evo');
+    assert.strictEqual(fonte.sistema(arq), 'evo');
+    assert.strictEqual(fonte.desdeVirada(arq), '');
+    // a rota é só de admin e fica na auditoria
+    const pm = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'painel-mensagens.js'), 'utf8');
+    assert.match(pm, /if \(url === '\/wa\/fitily' \|\| url\.startsWith\('\/wa\/fitily\/'\)\) \{\n    if \(!sess\.admin\) return negarAcesso\(res, sess\);/);
+    assert.match(pm, /auditoria\.registrar\(sess\.usuario, 'fitily\.virada'/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// FIT-08: 01/01/2000 é a data padrão de quem migrou sem nascimento — não é aniversário.
+test('FIT-08 nascimento padrão 01/01/2000: o robô não manda parabéns nem põe na planilha', async () => {
+  const fa = require(path.join(__dirname, '..', '..', 'src', 'fitily-alunas.js'));
+  const pessoa = (id, nome, nasc, st) => ({ id, evoId: null, name: nome, phoneE164: '+55619999900' + id, birthDate: nasc, personStatus: st,
+    contracts: [{ contractId: 'c' + id, planName: 'SLIMFIT 3X', startDate: '2026-01-01', endDate: '2027-01-01' }], suspensions: [] });
+  const todas = [pessoa('01', 'Ana Padrão', '2000-01-01', 'ativa'), pessoa('02', 'Bia Real', '1990-01-01', 'ativa'), pessoa('03', 'Cris Ex', '2000-01-01', 'ex_aluna')];
+  assert.deepStrictEqual((await fa.aniversariantesHoje({ todas, hoje: '2027-01-01' })).map(a => a.nome), ['Bia Real']);
+  assert.deepStrictEqual(await fa.exAlunasAniversarioHoje({ todas, hoje: '2027-01-01' }), []);
+  const plan = await fa.alunasAniversario({ todas, hoje: '2026-12-13', env: {} });
+  assert.deepStrictEqual(plan.map(a => [a.nome, a.aniversario]), [['Ana Padrão', ''], ['Bia Real', '01/01']]);
+  assert.strictEqual(fa.NASC_PADRAO, '2000-01-01');
 });
 
 test('FIT-03 limite: períodos em blocos de 62 dias, todas as páginas, e nova tentativa no 429', comChave(async () => {

@@ -16,6 +16,9 @@ const quando = (ms) => ms ? new Date(ms).toLocaleString('pt-BR', { timeZone: 'Am
 const diaBR = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? `${m[3]}/${m[2]}` : esc(d); };
 const reais = (c) => (Number(c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const SIT = { agendada: '⏳ agendada', veio: '✅ veio', faltou: '❌ faltou', cancelada: '🚫 cancelada' };
+const MIGR_ARQ = require('path').resolve(__dirname, '..', 'data', 'fitily-migracao-exp.json');
+const SIT_MIGR = { vai: '✅ vai para o Fitily', migrada: '✅ migrada', ja_no_fitily: '✅ já estava no Fitily', sem_dados: '📞 recepção marca (sem telefone)', sem_email: '✉️ recepção marca (sem e-mail)', sem_turma: '⚠️ sem aula no Fitily', recusada: '🚫 não pode marcar', erro: '❌ erro' };
+function ultimaMigracao() { try { return JSON.parse(require('fs').readFileSync(MIGR_ARQ, 'utf8')) || null; } catch (_) { return null; } }
 
 // Cartão pequeno na Configuração do WhatsApp (só admin), que leva à tela.
 function cardLink() {
@@ -23,7 +26,9 @@ function cardLink() {
   if (!sess.admin) return '';
   const tem = !!api.chave();
   const ult = comparacao.ultima();
-  const selo = tem ? '<span class="sd-pill sd-ok" style="margin-left:auto">🟢 Fitily ligado (comparando)</span>' : '<span class="sd-pill sd-warn" style="margin-left:auto">⚪ só EVO</span>';
+  const emFitily = fonte.sistema() === 'fitily';
+  const selo = emFitily ? `<span class="sd-pill sd-ok" style="margin-left:auto">🟢 no Fitily desde ${esc(diaBR(fonte.ler().desde))}</span>`
+    : tem ? '<span class="sd-pill sd-ok" style="margin-left:auto">🟢 Fitily ligado (comparando)</span>' : '<span class="sd-pill sd-warn" style="margin-left:auto">⚪ só EVO</span>';
   return `<div class="card" id="cardFitily"><div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">🔄 Sistema de gestão: EVO e Fitily</h2>${selo}</div>
     <p class="quando" style="margin:2px 0 8px">Migração para o Fitily: chave da API, comparação diária com o EVO e origem das leads.${ult && ult.em ? ' Última comparação: ' + esc(quando(ult.em)) + '.' : ''}</p>
     <a class="ui-btn" href="/wa/fitily">Abrir</a></div>`;
@@ -95,6 +100,60 @@ function cardEnsaio(tem) {
   ${r && r.em ? `<div class="stats">${ensaio.ENVIOS.map(([k, l]) => st(k, l)).join('')}</div><div class="card">${tabela}</div>` : ''}`;
 }
 
+// FIT-02: virada desta loja (só admin). Para o Fitily: chave + origens dos 3 canais.
+function cardVirada(tem, cfg) {
+  const emFitily = fonte.sistema() === 'fitily';
+  const origensOk = fonte.CANAIS.every(([c]) => cfg.origens[c]);
+  const ens = ensaio.ultimo();
+  const item = (ok, txt) => `<li style="margin:4px 0">${ok ? '✅' : '⬜'} ${txt}</li>`;
+  if (emFitily) return `<div class="card" id="cardFiVirada">
+    <div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">🚀 Esta loja está no Fitily ${infoI('Desde a virada, o robô, a SoFIA, o formulário e o Cadastro Express leem e marcam no Fitily. Cobrança pelo robô, "boleto vence hoje", bloqueio do app, antecedência do FREE, grade de fixas e pagamento dos professores não rodam na loja Fitily (FIT-07). Voltar para o EVO só faz sentido enquanto o EVO desta loja existir.')}</h2><span class="sd-pill sd-ok" style="margin-left:auto">desde ${esc(diaBR(cfg.desde))}</span></div>
+    <p class="quando" style="margin:2px 0 8px">Leitura e agendamento pelo Fitily desde <b>${esc(diaBR(cfg.desde))}</b>.</p>
+    <button type="button" class="ui-btn sec" onclick="fiVirar('evo')">Voltar para o EVO</button>
+    <p class="quando" id="fiVirMsg" style="margin:8px 0 0"></p></div>`;
+  const pode = tem && origensOk;
+  return `<div class="card" id="cardFiVirada">
+    <div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">🚀 Virar esta loja para o Fitily ${infoI('Depois da virada, o robô, a SoFIA, o formulário e o Cadastro Express passam a ler e marcar no Fitily — nada mais no EVO. Faça à noite, fora do horário de envio. Em seguida, migre as experimentais (cartão abaixo). Dá para voltar para o EVO enquanto o EVO da loja existir.')}</h2><span class="sd-pill sd-warn" style="margin-left:auto">no EVO</span></div>
+    <ul style="margin:4px 0 10px;padding-left:4px;list-style:none">
+      ${item(tem, 'Chave do Fitily salva')}
+      ${item(origensOk, 'Origem das leads escolhida para SoFIA, formulário e Express')}
+      ${item(!!(ens && ens.em), 'Ensaio do robô conferido' + (ens && ens.em ? ' (' + esc(quando(ens.em)) + ')' : ' (recomendado)'))}
+    </ul>
+    <button type="button" class="save" style="padding:8px 18px" onclick="fiVirar('fitily')"${pode ? '' : ' disabled'}>Virar para o Fitily</button>
+    <p class="quando" id="fiVirMsg" style="margin:8px 0 0"></p></div>`;
+}
+
+// FIT-08: experimentais futuras do EVO → Fitily (simular / migrar).
+function cardMigracao(tem) {
+  const emFitily = fonte.sistema() === 'fitily';
+  const m = ultimaMigracao();
+  const itens = (m && m.itens) || [];
+  const nascPadrao = itens.filter(i => i.situacao === 'migrada' && i.nascimentoPadrao);
+  const recepcao = itens.filter(i => ['sem_dados', 'sem_email', 'sem_turma', 'recusada', 'erro'].includes(i.situacao));
+  const tab = (id, linhas, vazio) => uiTabela({ id, linhas: linhas.map(i => ({ dia: { valor: i.dia + ' ' + i.hora, html: diaBR(i.dia) + ' ' + esc(i.hora) }, nome: i.nome, tel: i.telefone || '', situacao: SIT_MIGR[i.situacao] || i.situacao, motivo: i.motivo || (i.nascimentoPadrao ? 'Lead nova sem data de nascimento: entra com 01/01/2000.' : '') })),
+    busca: 'Buscar pessoa…', vazio, ordem: { chave: 'dia' },
+    colunas: [
+      { chave: 'dia', titulo: 'Aula', info: 'Dia e horário da aula experimental.' },
+      { chave: 'nome', titulo: 'Pessoa', celular: 'titulo' },
+      { chave: 'tel', titulo: 'Telefone', info: 'Só o fim do número.' },
+      { chave: 'situacao', titulo: 'Situação', info: 'O que acontece (ou aconteceu) com esta aula na migração.' },
+      { chave: 'motivo', titulo: 'Observação', info: 'Por que a recepção precisa agir, ou o aviso da data de nascimento padrão.' },
+    ] });
+  const t = (m && m.totais) || {};
+  return `<div class="card" id="cardFiMigr">
+    <div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">📦 Migrar as experimentais do EVO ${infoI('Leva para o Fitily as aulas experimentais já marcadas no EVO de agora em diante (a agenda que o robô leu do EVO esta noite, mais os agendamentos do formulário, da SoFIA e do Express). Telefone, e-mail e nascimento vêm do nosso registro de agendamentos. Lead nova sem data de nascimento entra com <b>01/01/2000</b> e fica na lista "Nascimento a confirmar" — o robô não manda parabéns nessa data. Marcada direto no EVO (sem telefone no nosso registro), lead nova sem e-mail, aula que não existe no Fitily e telefone de aluna ou de outra pessoa ficam para a recepção. Simular não grava nada; Migrar só marca no Fitily (não mexe no EVO) e não marca duas vezes.')}</h2></div>
+    <p class="quando" style="margin:2px 0 8px">Antes de simular, rode o "Histórico de experimentais" em Envios automáticos (lê o EVO de novo) para pegar as marcadas hoje.</p>
+    <div class="ui-linha"><button type="button" class="ui-btn sec" id="fiMigSim" onclick="fiMigrar(false)"${tem ? '' : ' disabled'}>Simular</button>
+      <button type="button" class="save" id="fiMigExe" style="padding:8px 18px" onclick="fiMigrar(true)"${tem && emFitily && m && m.em ? '' : ' disabled'}>Migrar agora</button>
+      ${emFitily ? '' : '<span class="quando" style="margin:0">"Migrar agora" libera depois da virada.</span>'}</div>
+    <p class="quando" id="fiMigMsg" style="margin:8px 0 0"></p>
+    ${m && m.em ? `<p class="quando" style="margin:8px 0 0">${m.executado ? 'Última migração' : 'Última simulação'}: <b>${esc(quando(Date.parse(m.em)))}</b> · ${esc(itens.length)} aulas · ${Object.entries(t).map(([k, n]) => esc((SIT_MIGR[k] || k) + ': ' + n)).join(' · ')}</p>` : ''}
+  </div>
+  ${m && m.em ? `<details class="acc-sec" id="fiMigTodas"${recepcao.length ? '' : ' open'}><summary>📋 Todas as aulas <small>· ${esc(itens.length)}</small></summary><div class="card">${tab('tbFiMig', itens, 'Nenhuma experimental futura no EVO.')}</div></details>
+  <details class="acc-sec" id="fiMigRecep"${recepcao.length ? ' open' : ''}><summary>🙋 A recepção marca no Fitily <small>· ${esc(recepcao.length)}</small></summary><div class="card">${tab('tbFiMigRec', recepcao, 'Nada para a recepção. 🎉')}</div></details>
+  <details class="acc-sec" id="fiMigNasc"${nascPadrao.length ? ' open' : ''}><summary>🎂 Nascimento a confirmar <small>· ${esc(nascPadrao.length)}</small></summary><div class="card"><p class="quando" style="margin:0 0 8px">Entraram no Fitily com 01/01/2000. Pergunte a data no dia da aula e corrija no cadastro do Fitily.</p>${tab('tbFiMigNasc', nascPadrao, 'Ninguém com a data padrão.')}</div></details>` : ''}`;
+}
+
 function pagina() {
   const tem = !!api.chave();
   const cfg = fonte.ler();
@@ -103,7 +162,9 @@ function pagina() {
 
   const topo = uiTopo({
     titulo: '🔄 Sistema de gestão',
-    sub: 'Sistema em uso nesta unidade: <b>EVO</b>. O Fitily está em <b>modo comparação</b>: o painel lê o Fitily e mostra onde ele não bate com o EVO, sem mudar nada no robô, na SoFIA ou no formulário. A virada para o Fitily vem na próxima etapa.',
+    sub: fonte.sistema() === 'fitily'
+      ? `Sistema em uso nesta unidade: <b>Fitily</b>, desde ${esc(diaBR(cfg.desde))}. O robô, a SoFIA, o formulário e o Cadastro Express leem e marcam no Fitily.`
+      : 'Sistema em uso nesta unidade: <b>EVO</b>. O Fitily está em <b>modo comparação</b>: o painel lê o Fitily e mostra onde ele não bate com o EVO, sem mudar nada no robô, na SoFIA ou no formulário. Quando estiver tudo conferido, vire a loja no cartão "Virar esta loja para o Fitily".',
     acoes: '<a class="ui-btn sec" href="/?view=config">← Configuração</a>',
   });
 
@@ -170,6 +231,23 @@ function pagina() {
     catch(e){ fiMsg('fiEnsMsg',''); sfErroSalvar('Não consegui fazer o ensaio: '+(e.message||'erro de rede')); }
     finally{ b.disabled=false; }
   }
+  async function fiVirar(para){
+    var txt = para==='fitily'
+      ? 'Virar esta loja para o Fitily agora?\\n\\nO robô, a SoFIA, o formulário e o Cadastro Express passam a ler e marcar no Fitily. Faça fora do horário de envio. Depois, migre as experimentais.'
+      : 'Voltar esta loja para o EVO?\\n\\nO robô, a SoFIA, o formulário e o Cadastro Express voltam a ler e marcar no EVO.';
+    if(!confirm(txt)) return;
+    fiMsg('fiVirMsg', para==='fitily' ? 'Virando…' : 'Voltando…');
+    try{ var d=await fiPost('/wa/fitily/virada',{para:para}); if(!sfSalvou(d)){ fiMsg('fiVirMsg',''); return; } location.reload(); }
+    catch(e){ fiMsg('fiVirMsg',''); sfErroSalvar('Não consegui: '+(e.message||'erro de rede')); }
+  }
+  async function fiMigrar(executar){
+    if(executar && !confirm('Marcar no Fitily as experimentais da simulação que estão como "vai para o Fitily"?\\n\\nNão mexe no EVO e não marca ninguém duas vezes.')) return;
+    var b=document.getElementById(executar?'fiMigExe':'fiMigSim'); b.disabled=true;
+    fiMsg('fiMigMsg', executar ? 'Migrando… (pode levar alguns minutos)' : 'Simulando… (nada será gravado)');
+    try{ var d=await fiPost('/wa/fitily/migrar',{executar:!!executar}); if(!sfSalvou(d)){ fiMsg('fiMigMsg',''); return; } location.reload(); }
+    catch(e){ fiMsg('fiMigMsg',''); sfErroSalvar('Não consegui: '+(e.message||'erro de rede')); }
+    finally{ b.disabled=false; }
+  }
   async function fiSalvarOrigens(ev){
     ev.preventDefault(); var f=document.getElementById('fiOrigForm'); var dados={};
     ${JSON.stringify(fonte.CANAIS.map(c => c[0]))}.forEach(function(c){ var s=document.getElementById('fo-'+c); dados[c]=s?s.value:''; });
@@ -179,8 +257,8 @@ function pagina() {
   </script>`;
 
   const subnav = require('./painel-whatsapp').subnavMensagens('config'); // (aqui: o painel-whatsapp também usa este arquivo)
-  const corpo = `<div class="wrap">${subnav}${topo}${cardChave}${cardComp}${cardEnsaio(tem)}${cardOrig}</div>${script}`;
+  const corpo = `<div class="wrap">${subnav}${topo}${cardVirada(tem, cfg)}${cardMigracao(tem)}${cardChave}${cardComp}${cardEnsaio(tem)}${cardOrig}</div>${script}`;
   return chrome({ tab: 'Sistema de gestão', h1: 'Sistema de gestão — EVO e Fitily', p: 'Migração para o Fitily: chave, comparação com o EVO e origem das leads.' }, 'msg', corpo);
 }
 
-module.exports = { pagina, cardLink, blocoNumeros, listas, cardEnsaio };
+module.exports = { pagina, cardLink, blocoNumeros, listas, cardEnsaio, cardVirada, cardMigracao };

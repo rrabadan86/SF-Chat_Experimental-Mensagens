@@ -7,8 +7,8 @@
  *     origensLista: [{ id, label }], origensEm,    ← última lista lida do Fitily (para a tela)
  *     desde: 'AAAA-MM-DD' }                         ← dia da virada (presença de antes não conta)
  *
- * FIT-02: toda unidade começa (e fica) em EVO até a virada ser liberada. Nesta etapa
- * nenhum código lê do Fitily no lugar do EVO: a ligação serve só para comparar.
+ * FIT-02: toda unidade começa (e fica) em EVO até o admin virar a loja no painel
+ * (WhatsApp → Configuração → Sistema de gestão), que grava sistema 'fitily' e o dia da virada.
  * As origens servem só aos relatórios do Fitily; o funil do painel continua com as
  * nossas origens (decisão do dono, 08/12/2026).
  */
@@ -21,7 +21,7 @@ const CANAIS = [
   ['formulario', 'Formulário do site'],
   ['express', 'Cadastro Express (painel)'],
 ];
-const VIRADA_LIBERADA = false; // etapa 2 da migração
+const VIRADA_LIBERADA = true; // virada liberada loja por loja pelo painel (FIT-02, decisão do dono em 13/12/2026: Guará primeiro)
 
 function ler(arq = ARQ) {
   try {
@@ -69,4 +69,24 @@ function salvarOrigens(escolha, arq = ARQ) {
   return { ok: true, origens: o.origens };
 }
 
-module.exports = { ARQ, CANAIS, VIRADA_LIBERADA, ler, gravar, sistema, desdeVirada, guardarListaOrigens, salvarOrigens };
+// Virada da loja (só admin, pelo painel). Para o Fitily: precisa da chave salva e da origem
+// das leads dos três canais (o agendamento no Fitily exige a origem). `hoje` = dia da virada.
+// Voltar para o EVO é possível enquanto o EVO da loja existir (o plano previa a volta simples).
+function virar(para, { hoje, chaveOk } = {}, arq = ARQ) {
+  const o = ler(arq);
+  if (para === 'fitily') {
+    if (!chaveOk) return { ok: false, erro: 'Salve e teste a chave do Fitily antes de virar a loja.' };
+    const faltam = CANAIS.filter(([c]) => !o.origens[c]).map(([, rot]) => rot);
+    if (faltam.length) return { ok: false, erro: 'Escolha a origem das leads no Fitily de: ' + faltam.join(', ') + ' (cartão "Origem das leads").' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(hoje || ''))) return { ok: false, erro: 'Dia da virada inválido.' };
+    if (o.sistema !== 'fitily') o.desde = hoje;
+    o.sistema = 'fitily';
+  } else if (para === 'evo') {
+    o.sistema = 'evo';
+    o.desde = '';
+  } else return { ok: false, erro: 'Sistema desconhecido.' };
+  gravar(o, arq);
+  return { ok: true, sistema: o.sistema, desde: o.desde };
+}
+
+module.exports = { ARQ, CANAIS, VIRADA_LIBERADA, ler, gravar, sistema, desdeVirada, guardarListaOrigens, salvarOrigens, virar };
