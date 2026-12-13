@@ -904,6 +904,7 @@ def test_fit08_migracao_das_experimentais_futuras():
             "7": {"dia": "2030-01-10", "hora": "12:00", "nome": "Helena Cliente", "id": "17", "status": "Agendada"},
             "3": {"dia": "2030-01-10", "hora": "12:00", "nome": "Carla Modelo", "id": "13P", "status": "Agendada"},
             "8": {"dia": "2030-01-10", "hora": "12:00", "nome": "Iris Semmail", "id": "18P", "status": "Agendada"},
+            "9": {"dia": "2030-01-10", "hora": "12:00", "nome": "Joana Semp", "id": "19", "status": "Agendada"},
             "4": {"dia": "2030-01-10", "hora": "12:00", "nome": "Dora Cancelou", "id": "14", "status": "Cancelada"},
             "5": {"dia": "2030-01-08", "hora": "12:00", "nome": "Eva Passada", "id": "15", "status": "Agendada"},
         }
@@ -934,6 +935,12 @@ def test_fit08_migracao_das_experimentais_futuras():
                                   "email": "Bia@Exemplo.com", "birthday": "1992-04-05T00:00:00"}],
                             16: [{"idProspect": 16, "name": "Pessoa Diferente", "cellphone": "61977776666"}],
                             18: [{"idProspect": 18, "name": "Iris", "cellphone": "61999998888", "email": "iris@exemplo.com"}]}.get(params["idProspect"], [])
+                if rota == "/api/v1/members/19":
+                    raise RuntimeError("EVO GET /api/v1/members/19 -> HTTP 400: Member not found")
+                if rota == "/api/v1/prospects/19":
+                    return {"idProspect": 19, "name": "Joana", "cellphone": "61955554444", "email": "joana@exemplo.com"}
+                if rota.startswith("/api/v1/prospects/"):
+                    raise RuntimeError("HTTP 404")
                 if rota == "/api/v1/members/17":
                     return {"name": "Helena", "contacts": [{"contactType": "Celular", "ddi": "55", "description": "61966665555"},
                                                            {"contactType": "E-mail", "description": "helena@exemplo.com"}]}
@@ -943,11 +950,12 @@ def test_fit08_migracao_das_experimentais_futuras():
         ses = _FitSessao(_fit_rotas([_fit_aula("2030-01-10", "12:00")]))
         r = mig.rodar(executar=False, agora=agora, sessao=ses, evo=evo)
         assert r["ok"] and not r["executado"]
-        assert len(evo.pedidos) == 5, evo.pedidos   # só quem não tem telefone ou e-mail no nosso log
+        lidos = len(evo.pedidos)
+        assert "/api/v1/members/11" not in evo.pedidos, "quem tem telefone e e-mail no log não é procurada no EVO"
         assert not [p for p in ses.pedidos if p["metodo"] != "GET"], "simular não grava no Fitily"
         sit = {i["nome"]: i for i in r["itens"]}
         assert set(sit) == {"Ana Teste", "Bia Exemplo", "Carla Modelo", "Fabi Depois", "Gabi Outra",
-                            "Helena Cliente", "Iris Semmail"}   # cancelada e passada fora
+                            "Helena Cliente", "Iris Semmail", "Joana Semp"}   # cancelada e passada fora
         assert sit["Ana Teste"]["situacao"] == "vai" and sit["Ana Teste"]["nascimentoPadrao"]
         assert sit["Bia Exemplo"]["situacao"] == "vai" and not sit["Bia Exemplo"]["nascimentoPadrao"]   # achada no EVO
         assert sit["Gabi Outra"]["situacao"] == "sem_dados"   # o nome do cadastro não bate: não usa
@@ -955,6 +963,7 @@ def test_fit08_migracao_das_experimentais_futuras():
         assert sit["Helena Cliente"]["situacao"] == "vai"
         assert sit["Iris Semmail"]["situacao"] == "vai"     # e-mail achado no EVO
         assert sit["Carla Modelo"]["situacao"] == "sem_email"   # nem no EVO
+        assert sit["Joana Semp"]["situacao"] == "vai"   # número sem P que é de lead: acha em /prospects/{id}
         assert sit["Carla Modelo"]["situacao"] == "sem_email"
         assert sit["Fabi Depois"]["situacao"] == "vai" and not sit["Fabi Depois"]["nascimentoPadrao"]
         assert sit["Fabi Depois"]["fonte"] == "log"
@@ -977,8 +986,8 @@ def test_fit08_migracao_das_experimentais_futuras():
         ses = _FitSessao(_fit_rotas([_fit_aula("2030-01-10", "12:00")]))
         r = mig.rodar(executar=True, agora=agora, sessao=ses)
         posts = [p["json"] for p in ses.pedidos if p["metodo"] == "POST"]
-        assert len(posts) == 5 and r["totais"].get("migrada") == 5, r["totais"]
-        assert len(evo.pedidos) == 5, "depois da virada não lê o EVO: usa o que foi guardado"
+        assert len(posts) == 6 and r["totais"].get("migrada") == 6, r["totais"]
+        assert len(evo.pedidos) == lidos, "depois da virada não lê o EVO: usa o que foi guardado"
         bia = next(p for p in posts if p["lead"]["name"] == "Bia Exemplo")
         assert bia["lead"]["phone"] == "61988882222" and bia["lead"]["email"] == "bia@exemplo.com"
         assert bia["lead"]["birthDate"] == "1992-04-05"
@@ -993,7 +1002,7 @@ def test_fit08_migracao_das_experimentais_futuras():
         ses = _FitSessao(_fit_rotas([_fit_aula("2030-01-10", "12:00")]))
         r = mig.rodar(executar=True, agora=agora, sessao=ses)
         assert not [p for p in ses.pedidos if p["metodo"] == "POST"], "rodar de novo não marca em dobro"
-        assert r["totais"].get("migrada") == 5
+        assert r["totais"].get("migrada") == 6
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("test_fit08_migracao_das_experimentais_futuras OK")
