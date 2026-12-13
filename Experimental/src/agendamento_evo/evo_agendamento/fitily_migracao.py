@@ -339,12 +339,17 @@ def avaliar(linha, sessao=None, cache=None):
 
 
 def _marcar(l, sessao=None):
-    """POST /trial-bookings da linha avaliada como "vai" (a única gravação, FIT-06)."""
+    """POST /trial-bookings da linha avaliada como "vai" (a única gravação, FIT-06).
+    Lead que já existe no Fitily vai pelo leadId; se o cadastro dela no Fitily não tem
+    e-mail ou nascimento, o Fitily pede (BOOKING_CONTACT_REQUIRED) e a gente manda de novo
+    com o e-mail e o nascimento (01/01/2000 quando não temos — fica em "Nascimento a confirmar")."""
     corpo = {"sessionId": l["sessionId"], "notes": NOTA}
     if l.get("leadId"):
         corpo["leadId"] = l["leadId"]
         if l["email"]:
             corpo["email"] = l["email"]
+        if l["nascimento"]:
+            corpo["birthDate"] = l["nascimento"]
     else:
         origem = fitily.origem_do_canal(l.get("canal") or "formulario")
         if not origem:
@@ -354,9 +359,15 @@ def _marcar(l, sessao=None):
         corpo["lead"] = {"name": l["nome"], "phone": l["telefone"], "email": l["email"],
                          "birthDate": nasc, "leadSourceId": origem}
     st, j = fitily._pedido("POST", "/trial-bookings", corpo=corpo, sessao=sessao)
+    e = (j or {}).get("error") or {}
+    if st not in (200, 201) and str(e.get("code") or "") == "BOOKING_CONTACT_REQUIRED" and l.get("leadId") \
+            and l["email"] and "birthDate" not in corpo:
+        corpo["birthDate"] = NASC_PADRAO
+        l["nascimentoPadrao"] = True
+        st, j = fitily._pedido("POST", "/trial-bookings", corpo=corpo, sessao=sessao)
+        e = (j or {}).get("error") or {}
     if st in (200, 201):
         return (j.get("booking") or {}).get("bookingId") or "ok"
-    e = (j or {}).get("error") or {}
     if str(e.get("code") or "") == "ALREADY_BOOKED":
         return "ja_marcada"
     raise fitily.FitilyErro(e.get("message") or f"O Fitily respondeu HTTP {st}.", st, e.get("code"))
@@ -421,7 +432,10 @@ def rodar(executar=False, agora=None, sessao=None, evo=None, diag=None):
                 r = _marcar(a, sessao)
                 a.update(situacao="migrada", motivo="", bookingId=r if r not in ("ok", "ja_marcada") else "", em=agora.isoformat())
             except fitily.FitilyErro as e:
-                a.update(situacao="erro", motivo=str(e))
+                if e.codigo == "BOOKING_CONTACT_REQUIRED" and not a["email"]:
+                    a.update(situacao="sem_email", motivo="O cadastro dela no Fitily não tem e-mail e nós também não temos. A recepção marca no Fitily.")
+                else:
+                    a.update(situacao="erro", motivo=str(e))
         itens.append(a)
     # o que fica no arquivo e na tela: sem e-mail e com o telefone mascarado (DAD-03)
     limpos = []
