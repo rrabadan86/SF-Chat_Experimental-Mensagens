@@ -21,6 +21,11 @@ Lead nova sem data de nascimento entra com 01/01/2000 (NASC_PADRAO) e fica na li
 
 Só a função `rodar(executar=True)` grava no Fitily, e só POST /trial-bookings (FIT-01/06).
 Quem já foi migrada (data/fitily-migracao-exp.json) não é marcada de novo.
+
+A agenda do EVO precisa ser guardada ANTES da virada: depois dela o "Histórico de experimentais"
+passa a ler o Fitily e troca os dias futuros do arquivo. Por isso a simulação feita com a loja
+ainda no EVO guarda uma cópia (data/fitily-migracao-agenda-evo.json), e depois da virada a
+simulação e a migração usam essa cópia. Sem cópia, "Migrar agora" não roda.
 """
 import json
 import os
@@ -33,6 +38,7 @@ from .util import agora_brasilia, only_digits
 NASC_PADRAO = "2000-01-01"
 HIST_FILE = os.path.join(fitily.DATA_DIR, "experimentais-historico.json")
 RESULTADO_FILE = os.path.join(fitily.DATA_DIR, "fitily-migracao-exp.json")
+AGENDA_FILE = os.path.join(fitily.DATA_DIR, "fitily-migracao-agenda-evo.json")
 NOTA = "Migrada do EVO na virada para o Fitily"
 
 
@@ -235,7 +241,17 @@ def rodar(executar=False, agora=None, sessao=None):
         return {"ok": False, "erro": "Salve a chave do Fitily antes de migrar."}
     if executar and not fitily.ativo():
         return {"ok": False, "erro": "Vire a loja para o Fitily antes de migrar as experimentais."}
-    hist = _ler_json(HIST_FILE, {})
+    if fitily.ativo():
+        hist = _ler_json(AGENDA_FILE, {})
+        if not hist.get("aulas"):
+            if executar:
+                return {"ok": False, "erro": "Não há a agenda do EVO guardada: ela é guardada pelo \"Simular\" feito antes da virada. "
+                                            "Volte a loja para o EVO, rode o \"Histórico de experimentais\", simule e vire de novo."}
+            hist = _ler_json(HIST_FILE, {})
+    else:
+        hist = _ler_json(HIST_FILE, {})
+        _gravar_json(AGENDA_FILE, {"guardadaEm": agora.isoformat(), "aulas": (hist or {}).get("aulas") or {},
+                                   "status": (hist or {}).get("status") or {}})
     bookings = _ler_json(fitily.BOOKINGS_FILE, [])
     anterior = _ler_json(RESULTADO_FILE, {})
     feitas = {i["chave"]: i for i in (anterior.get("itens") or []) if i.get("situacao") == "migrada"}
@@ -266,6 +282,7 @@ def rodar(executar=False, agora=None, sessao=None):
     for x in limpos:
         tot[x["situacao"]] = tot.get(x["situacao"], 0) + 1
     res = {"ok": True, "executado": bool(executar), "em": agora.isoformat(), "totais": tot, "itens": limpos,
-           "leituraEvo": ((hist or {}).get("status") or {}).get("fim")}
+           "leituraEvo": ((hist or {}).get("status") or {}).get("fim"),
+           "agendaGuardada": (hist or {}).get("guardadaEm") or (agora.isoformat() if not fitily.ativo() else None)}
     _gravar_json(RESULTADO_FILE, res)
     return res

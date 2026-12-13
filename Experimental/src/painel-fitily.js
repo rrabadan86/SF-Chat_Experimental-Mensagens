@@ -111,13 +111,16 @@ function cardVirada(tem, cfg) {
     <p class="quando" style="margin:2px 0 8px">Leitura e agendamento pelo Fitily desde <b>${esc(diaBR(cfg.desde))}</b>.</p>
     <button type="button" class="ui-btn sec" onclick="fiVirar('evo')">Voltar para o EVO</button>
     <p class="quando" id="fiVirMsg" style="margin:8px 0 0"></p></div>`;
-  const pode = tem && origensOk;
+  const mig = ultimaMigracao();
+  const simulado = !!(mig && mig.agendaGuardada);
+  const pode = tem && origensOk && simulado;
   return `<div class="card" id="cardFiVirada">
     <div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">🚀 Virar esta loja para o Fitily ${infoI('Depois da virada, o robô, a SoFIA, o formulário e o Cadastro Express passam a ler e marcar no Fitily — nada mais no EVO. Faça à noite, fora do horário de envio. Em seguida, migre as experimentais (cartão abaixo). Dá para voltar para o EVO enquanto o EVO da loja existir.')}</h2><span class="sd-pill sd-warn" style="margin-left:auto">no EVO</span></div>
     <ul style="margin:4px 0 10px;padding-left:4px;list-style:none">
       ${item(tem, 'Chave do Fitily salva')}
       ${item(origensOk, 'Origem das leads escolhida para SoFIA, formulário e Express')}
       ${item(!!(ens && ens.em), 'Ensaio do robô conferido' + (ens && ens.em ? ' (' + esc(quando(ens.em)) + ')' : ' (recomendado)'))}
+      ${item(simulado, 'Experimentais simuladas (guarda a agenda do EVO para a migração)' + (simulado ? ' (' + esc(quando(Date.parse(mig.agendaGuardada))) + ')' : ''))}
     </ul>
     <button type="button" class="save" style="padding:8px 18px" onclick="fiVirar('fitily')"${pode ? '' : ' disabled'}>Virar para o Fitily</button>
     <p class="quando" id="fiVirMsg" style="margin:8px 0 0"></p></div>`;
@@ -142,7 +145,9 @@ function cardMigracao(tem) {
   const t = (m && m.totais) || {};
   return `<div class="card" id="cardFiMigr">
     <div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">📦 Migrar as experimentais do EVO ${infoI('Leva para o Fitily as aulas experimentais já marcadas no EVO de agora em diante (a agenda que o robô leu do EVO esta noite, mais os agendamentos do formulário, da SoFIA e do Express). Telefone, e-mail e nascimento vêm do nosso registro de agendamentos. Lead nova sem data de nascimento entra com <b>01/01/2000</b> e fica na lista "Nascimento a confirmar" — o robô não manda parabéns nessa data. Marcada direto no EVO (sem telefone no nosso registro), lead nova sem e-mail, aula que não existe no Fitily e telefone de aluna ou de outra pessoa ficam para a recepção. Simular não grava nada; Migrar só marca no Fitily (não mexe no EVO) e não marca duas vezes.')}</h2></div>
-    <p class="quando" style="margin:2px 0 8px">Antes de simular, rode o "Histórico de experimentais" em Envios automáticos (lê o EVO de novo) para pegar as marcadas hoje.</p>
+    <p class="quando" style="margin:2px 0 8px">${emFitily
+      ? (m && m.agendaGuardada ? `Usa a agenda do EVO guardada em <b>${esc(quando(Date.parse(m.agendaGuardada)))}</b>, antes da virada.` : '⚠️ A agenda do EVO não foi guardada antes da virada: volte para o EVO, rode o "Histórico de experimentais", simule e vire de novo.')
+      : 'Antes de virar: rode o "Histórico de experimentais" em Envios automáticos (lê o EVO de novo) e clique em Simular — a simulação guarda a agenda do EVO que a migração vai usar depois da virada.'}</p>
     <div class="ui-linha"><button type="button" class="ui-btn sec" id="fiMigSim" onclick="fiMigrar(false)"${tem ? '' : ' disabled'}>Simular</button>
       <button type="button" class="save" id="fiMigExe" style="padding:8px 18px" onclick="fiMigrar(true)"${tem && emFitily && m && m.em ? '' : ' disabled'}>Migrar agora</button>
       ${emFitily ? '' : '<span class="quando" style="margin:0">"Migrar agora" libera depois da virada.</span>'}</div>

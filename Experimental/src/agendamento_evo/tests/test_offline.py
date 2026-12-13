@@ -892,10 +892,11 @@ def test_fit08_migracao_das_experimentais_futuras():
     from datetime import datetime
     tmp = tempfile.mkdtemp(prefix="sf-")
     try:
-        fitily = _fit_preparar(tmp)
+        fitily = _fit_preparar(tmp, sistema="evo")
         from evo_agendamento import fitily_migracao as mig
         mig.HIST_FILE = os.path.join(tmp, "experimentais-historico.json")
         mig.RESULTADO_FILE = os.path.join(tmp, "fitily-migracao-exp.json")
+        mig.AGENDA_FILE = os.path.join(tmp, "fitily-migracao-agenda-evo.json")
         aulas = {
             "1": {"dia": "2030-01-10", "hora": "12:00", "nome": "Ana Teste", "id": "11", "status": "Agendada"},
             "2": {"dia": "2030-01-10", "hora": "12:00", "nome": "Bia Exemplo", "id": "12", "status": "Agendada"},
@@ -931,9 +932,17 @@ def test_fit08_migracao_das_experimentais_futuras():
         assert "ana@exemplo.com" not in txt and "999991111" not in txt and "…1111" in txt   # DAD-03
 
         # antes da virada não migra
-        fitily.VIRADA_LIBERADA, antes = False, fitily.VIRADA_LIBERADA
         assert not mig.rodar(executar=True, agora=agora, sessao=ses)["ok"]
-        fitily.VIRADA_LIBERADA = antes
+
+        # virada: o histórico passa a ler o Fitily e perde a agenda do EVO; a migração usa a cópia guardada
+        with open(fitily.FONTE_FILE, "w", encoding="utf-8") as f:
+            _j.dump({"sistema": "fitily", "origens": {"sofia": "instagram", "formulario": "site", "express": "walk-in"}}, f)
+        with open(mig.HIST_FILE, "w", encoding="utf-8") as f:
+            _j.dump({"aulas": {}}, f)
+        agenda, mig.AGENDA_FILE = mig.AGENDA_FILE, os.path.join(tmp, "nao-existe.json")
+        r0 = mig.rodar(executar=True, agora=agora, sessao=ses)
+        assert not r0["ok"] and "agenda do EVO" in r0["erro"], "sem a cópia guardada, não migra"
+        mig.AGENDA_FILE = agenda
 
         ses = _FitSessao(_fit_rotas([_fit_aula("2030-01-10", "12:00")]))
         r = mig.rodar(executar=True, agora=agora, sessao=ses)
