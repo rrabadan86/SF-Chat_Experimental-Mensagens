@@ -712,8 +712,8 @@ function paginaExpress(aviso, erro) {
         <input id="exNome" type="text" placeholder="Nome da aluna" autocomplete="off">
         <div style="display:flex;gap:14px;flex-wrap:wrap">
           <div style="flex:1 1 200px;min-width:0"><label>Telefone (WhatsApp)</label><input id="exTel" type="tel" inputmode="numeric" placeholder="(62) 99999-9999" maxlength="16"></div>
-          <div style="flex:1 1 200px;min-width:0"><label>E-mail <small style="font-weight:400;color:#c0392b">(obrigatório)</small></label><input id="exEmail" type="email" placeholder="email@exemplo.com" autocomplete="off" required></div>
-          <div style="flex:1 1 160px;min-width:0"><label>Nascimento <small style="font-weight:400" class="quando">(opcional)</small> ${infoI('O sistema de gestão novo (Fitily) pede a data de nascimento para marcar a aula experimental. No EVO ela é opcional.')}</label><input id="exNasc" type="date" max="${hoje}"></div>
+          <div style="flex:1 1 200px;min-width:0"><label>E-mail <small style="font-weight:400;color:var(--erro)">(obrigatório)</small></label><input id="exEmail" type="email" placeholder="email@exemplo.com" autocomplete="off" required></div>
+          <div style="flex:1 1 160px;min-width:0"><label>Nascimento <small style="font-weight:400;color:var(--erro)">(obrigatório)</small> ${infoI('O Fitily (sistema de gestão novo) exige a data de nascimento para marcar a aula experimental; o robô usa a data para o parabéns de aniversário.')}</label><input id="exNasc" type="date" max="${hoje}" required></div>
         </div>
         <div style="display:flex;gap:14px;flex-wrap:wrap">
           <div style="flex:1 1 170px;min-width:0"><label>Data</label><input type="date" id="exData" value="${hoje}" min="${hoje}" max="${(function(){ const d = new Date(hoje + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + gradeDias - 1); return d.toISOString().slice(0, 10); })()}"></div>
@@ -821,11 +821,12 @@ function paginaExpress(aviso, erro) {
     var hora=(document.getElementById('exHora').value||'').trim();
     if(!nome){ exStatus('Preencha o nome.','err'); return; }
     if(tel.length<12){ exStatus('Telefone inválido — inclua o DDD.','err'); return; }
-    if(!email||email.indexOf('@')<1){ exStatus('E-mail é obrigatório — o EVO exige para cadastrar.','err'); return; } // o EVO passou a exigir e-mail
+    if(!email||email.indexOf('@')<1){ exStatus('E-mail é obrigatório — o sistema de gestão exige para cadastrar.','err'); return; } // EVO e Fitily exigem e-mail
+    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(nasc)){ exStatus('Data de nascimento é obrigatória — o Fitily exige para marcar a aula.','err'); var n=document.getElementById('exNasc'); if(n) n.focus(); return; } // decisão do dono, 13/12/2026
     if(!data||!hora){ exStatus('Escolha a data e o horário.','err'); return; }
     var when=data+' '+hora; // AAAA-MM-DD HH:MM (o EVO/form entende)
     exBtnOn(false);
-    exStatus(acaoDup==='novo'?'⏳ Criando um cadastro novo…':(acaoDup==='sobrescrever'?'⏳ Atualizando o cadastro existente…':'⏳ Agendando no EVO…'));
+    exStatus(acaoDup==='novo'?'⏳ Criando um cadastro novo…':(acaoDup==='sobrescrever'?'⏳ Atualizando o cadastro existente…':'⏳ Agendando…'));
     fetch('/sofia/agendar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chave:tel,nome:nome,email:email,when:when,origem:'express',acao_duplicado:acaoDup,tipo:exTipo(),nascimento:nasc})})
       .then(function(r){return r.json();}).then(function(j){
         if(!j||!j.ok||!j.id){ exStatus('❌ '+exEsc((j&&j.erro)||'falha ao enviar'),'err'); exBtnOn(true); return; }
