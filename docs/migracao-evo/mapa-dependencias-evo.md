@@ -570,7 +570,7 @@ foto das ativas e o ensaio (botão em Sistema de gestão).
 `VIRADA_LIBERADA` passou a `true` no `fonte-gestao.js` e no `fitily.py`: cada loja continua no EVO
 até o admin apertar **Virar para o Fitily** no painel (FIT-02); o Guará é a primeira. Na virada, o
 botão **Migrar as experimentais** (FIT-08) leva ao Fitily as experimentais futuras já marcadas no EVO,
-a partir do histórico lido pelo robô e do nosso log de agendamentos (nenhuma leitura nova do EVO).
+a partir do histórico lido pelo robô e do nosso log de agendamentos; quem marcou direto no EVO tem telefone e e-mail lidos do cadastro do EVO (só leitura, `GET /api/v1/prospects?idProspect=` e `GET /api/v1/members/{id}`), na simulação antes da virada.
 
 ## 10. Próximo passo sugerido
 
