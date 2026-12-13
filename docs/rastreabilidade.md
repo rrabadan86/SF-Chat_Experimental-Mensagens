@@ -29,13 +29,13 @@ o teste que a garante e a cobertura.
 | Indicadores e tags | 12 | 11 | 0 | 1 | 0 |
 | Dados e segredos | 8 | 5 | 1 | 0 | 2 |
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
-| Publicar e atualizar | 11 | 2 | 5 | 1 | 3 |
+| Publicar e atualizar | 12 | 3 | 5 | 1 | 3 |
 | Testes | 10 | 5 | 0 | 0 | 5 |
-| **Total** | 140 | 64 | 38 | 24 | 14 |
+| **Total** | 141 | 65 | 38 | 24 | 14 |
 
-Regras de código (sem as de processo): **102 de 126** com teste (64 inteiras, 38 em parte); **24** sem teste.
+Regras de código (sem as de processo): **103 de 127** com teste (65 inteiras, 38 em parte); **24** sem teste.
 
-Testes: 252 no total, 211 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 254 no total, 213 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -209,6 +209,7 @@ Testes: 252 no total, 211 ligados a uma regra. Os outros 41 conferem funções q
 | DEP-06 | Comandos simples, um por linha; nada de backup sem pedido | `scripts/atualizar.js` | — | processo |
 | DEP-07 | Skills (subir-versao, conferir-pr, conferir-celular, nova-tela, textos-slimfit, revisar-prompt-sofia) e hooks (segredos, lembretes depois do git, limpeza) | `.claude/settings.json`, `.claude/hooks/depois-do-git.js`, `.claude/skills/conferir-pr/SKILL.md`, `scripts/revisar-prompt.js` | `skills-hooks.test.js` › DEP-07 skills<br>`skills-hooks.test.js` › DEP-07 hooks<br>`skills-hooks.test.js` › DEP-07 depois do commit<br>`skills-hooks.test.js` › DEP-07 revisar prompt | ✅ |
 | DEP-08 | GitHub: CI em todo PR, rodada noturna com aviso, botão de prints com relógio fixo | `.github/workflows/ci.yml`, `.github/workflows/noturno.yml`, `.github/workflows/prints.yml`, `testes/tela/relogio-fixo.js` | `skills-hooks.test.js` › DEP-08 GitHub<br>`skills-hooks.test.js` › DEP-08 relógio fixo | parcial: o workflow em si só roda no GitHub; aqui se confere a montagem e o relógio |
+| DEP-09 | Cache do navegador do WhatsApp até 100 MB; acima de 150 MB ao subir, apaga Cache e Code Cache sem tocar no login | `wa-cache-navegador.js`, `wa-client.js`, `ChatBot/sofia-listener.ts` | `wa-cache-navegador.test.js` › DEP-09 cache do navegador: apaga<br>`wa-cache-navegador.test.js` › DEP-09 cache do navegador: robô e SoFIA | ✅ |
 | NOV-01 | Nova loja pelo painel: senha só na 1ª vez, chave depois, impressão digital, segredos em arquivo apagado | `nova-loja-remoto.js`, `nova-loja.js`, `painel-nova-loja.js`, `setup-novo-studio.sh` | `nova-loja-remoto.test.js` › NOV-01 nova loja: dados<br>`nova-loja-remoto.test.js` › NOV-01 nova loja: segredos<br>`nova-loja-remoto.test.js` › NOV-01 nova loja: diagnóstico<br>`nova-loja-remoto.test.js` › NOV-01 setup-novo-studio.sh: --segredos<br>`nova-loja-remoto.test.js` › NOV-01 nova loja: num servidor<br>`nova-loja-remoto.test.js` › NOV-01 setup-novo-studio.sh: nunca<br>`nova-loja-remoto.test.js` › NOV-01 nova loja: leitura<br>`nova-loja.test.js` › NOV-01 nova loja: o formulário<br>`nova-loja.test.js` › NOV-01 nova loja: endereço primeiro<br>`nova-loja.test.js` › NOV-01 nova loja: andamento<br>`nova-loja.test.js` › NOV-01 nova loja: atividade<br>`nova-loja.test.js` › NOV-01 nova loja: só no painel<br>`nova-loja.test.js` › NOV-01 nova loja: na 1ª vez<br>`perfis.test.js` › PAI-01..04 cada perfil | parcial: o teste com servidor de verdade (SSH) só roda com `SF_TESTE_VPS` (Ubuntu em Docker) |
 | NOV-02 | Endereço no DuckDNS (2 contas, tokens só no .env), apontado e conferido antes de instalar | `nova-loja-duckdns.js`, `nova-loja.js` | `nova-loja.test.js` › NOV-02 duckdns | parcial: o DuckDNS de verdade não é chamado nos testes |
 | NOV-03 | Conferência no fim: https, --check, pm2, IA, 3 segmentos do EVO (só leitura), aquecimento ligado | `nova-loja-remoto.js`, `nova-loja.js`, `conferir-segmentos.js`, `painel-nova-loja.js` | `nova-loja.test.js` › NOV-03 conferência: lê<br>`nova-loja.test.js` › NOV-03 conferência: o script<br>`nova-loja.test.js` › NOV-03 conferência: concluiu | parcial: o EVO e a Anthropic de verdade não são chamados nos testes |

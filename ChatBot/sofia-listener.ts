@@ -25,6 +25,7 @@ import * as crypto from "node:crypto";
 import QRCode from "qrcode";
 import qrcodeTerminal from "qrcode-terminal";
 import qrTela from "../Experimental/src/wa-qr-tela.js";
+import cacheNavegador from "../Experimental/src/wa-cache-navegador.js";
 import aquecimento from "../Experimental/src/sofia-aquecimento.js"; // SOF-12: número em aquecimento + calma depois de conectar // SOF-08: QR pela tela nova de entrada do WhatsApp Web
 import { responderComMemoria, assumirConversa, registrarNaMemoria, drenarMidias, gerarVariacoes, gerarTextoCampanha, deveResponder, janelaSessaoMs, resumirEClassificar, fichaDaLead, simularResposta, pareceMensagemAutomatica, pareceMensagemDoSistema, gerarFollowup, classificarIntencaoTags, agendarManual, temTagSemInteresse, definirAvisoContaIA } from "./sofia";
 
@@ -325,7 +326,7 @@ const client = new Client({
   puppeteer: {
     headless: HEADLESS,
     executablePath: process.env.CHROMIUM_PATH || undefined,
-    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
+    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-gpu", ...cacheNavegador.ARGS], // cache até 100 MB (DEP-09)
   },
 });
 
@@ -3216,6 +3217,7 @@ for (const [lid, tel] of lidMap) fundirConversaLid(lid, tel);
 setStatus("iniciando");
 limparLoginSePedido(); // só apaga se um LOGOUT/Desconectar tiver deixado o bilhete
 limparTravaSingleton(); // remove trava velha do Chromium (queda suja OU troca de nome do host)
+try { cacheNavegador.limparSeGrande(AUTH_DIR, { log }); } catch { /* sem cache para limpar */ } // DEP-09
 log("iniciando a conexão do WhatsApp da Sofia...");
 armarWatchdogBoot(); // se não chegar em PRONTA a tempo, limpa cache e reinicia sozinho
 (async () => {

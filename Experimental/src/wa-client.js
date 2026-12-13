@@ -254,6 +254,7 @@ function criarClient() {
         '--disable-setuid-sandbox',
         '--disable-dev-shm-usage',
         '--disable-gpu',
+        ...require('./wa-cache-navegador').ARGS, // cache do navegador até 100 MB (DEP-09)
       ],
     },
   });
@@ -339,6 +340,7 @@ function initWhatsApp() {
   if (initPromise) return initPromise;
   limparTravaSingleton(); // remove trava velha do Chromium (queda suja OU troca de nome do host)
   limparCacheVersaoSeOff(); // em `off`: começa limpo (Bueno). Com versão fixa (lagosul): não toca.
+  try { require('./wa-cache-navegador').limparSeGrande(AUTH_DIR, { log: (m) => console.log('[wa] ' + m) }); } catch (_) {} // DEP-09
   client = criarClient();
   iniciarWatcherComando(); // escuta o pedido de "desconectar" vindo do painel
 
