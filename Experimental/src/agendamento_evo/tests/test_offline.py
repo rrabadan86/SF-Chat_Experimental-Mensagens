@@ -951,6 +951,7 @@ def test_fit08_migracao_das_experimentais_futuras():
         assert sit["Ana Teste"]["situacao"] == "vai" and sit["Ana Teste"]["nascimentoPadrao"]
         assert sit["Bia Exemplo"]["situacao"] == "vai" and not sit["Bia Exemplo"]["nascimentoPadrao"]   # achada no EVO
         assert sit["Gabi Outra"]["situacao"] == "sem_dados"   # o nome do cadastro não bate: não usa
+        assert "outro nome" in sit["Gabi Outra"]["motivo"]      # a tela diz por que não achou
         assert sit["Helena Cliente"]["situacao"] == "vai"
         assert sit["Iris Semmail"]["situacao"] == "vai"     # e-mail achado no EVO
         assert sit["Carla Modelo"]["situacao"] == "sem_email"   # nem no EVO

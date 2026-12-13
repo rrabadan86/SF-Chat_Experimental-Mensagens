@@ -199,46 +199,68 @@ def _email_do_registro(reg):
     return ""
 
 
-def contato_no_evo(evo_id, nome, evo):
-    """Telefone, e-mail e nascimento do cadastro do EVO (SÓ LEITURA). None se não achar
-    ou se o primeiro nome do cadastro não bater com o da agenda."""
+def contato_no_evo(evo_id, nome, evo, diag=None):
+    """Telefone, e-mail e nascimento do cadastro do EVO (SÓ LEITURA). Devolve o dicionário
+    com "busca" = o que aconteceu (vai para a tela quando não achou). Confere o primeiro
+    nome: cadastro de outra pessoa não é usado. `diag` (lista) recebe o formato da resposta,
+    sem os valores, para o comando --diag-evo."""
     m = re.match(r"^(\d+)([A-Za-z]*)$", str(evo_id or "").strip())
-    if not m or evo is None:
-        return None
+    if not m:
+        return {"busca": "a agenda não tem o número do EVO dessa pessoa"}
+    if evo is None:
+        return {"busca": "a integração do EVO (API) não está configurada"}
     num, suf = m.group(1), m.group(2).upper()
     if suf == "P":
+        rota = "/api/v1/prospects?idProspect="
         regs = evo._request("GET", "/api/v1/prospects", params={"idProspect": int(num), "take": 5}) or []
         regs = regs if isinstance(regs, list) else []
         reg = next((r for r in regs if isinstance(r, dict) and str(r.get("idProspect")) == num), None)
+        if diag is not None:
+            diag.append({"id": evo_id, "rota": rota, "itens": len(regs),
+                         "idsVindos": [str((r or {}).get("idProspect")) for r in regs[:5]],
+                         "campos": sorted((regs[0] or {}).keys()) if regs and isinstance(regs[0], dict) else []})
     else:
+        rota = "/api/v1/members/{id}"
         reg = evo._request("GET", f"/api/v1/members/{int(num)}")
         if isinstance(reg, list):
             reg = reg[0] if reg else None
+        if diag is not None:
+            diag.append({"id": evo_id, "rota": rota, "itens": 1 if isinstance(reg, dict) else 0,
+                         "campos": sorted(reg.keys()) if isinstance(reg, dict) else [],
+                         "contatos": [sorted((c or {}).keys()) for c in (reg or {}).get("contacts") or []][:3] if isinstance(reg, dict) else []})
     if not isinstance(reg, dict):
-        return None
-    if not _primeiro(reg.get("name") or reg.get("firstName")) or _primeiro(reg.get("name") or reg.get("firstName")) != _primeiro(nome):
-        return None
+        return {"busca": f"o EVO não devolveu o cadastro {evo_id}"}
+    nome_evo = reg.get("name") or reg.get("firstName") or ""
+    if not _primeiro(nome_evo) or _primeiro(nome_evo) != _primeiro(nome):
+        return {"busca": f"o cadastro {evo_id} do EVO é de outro nome"}
     nasc = str(reg.get("birthday") or reg.get("birthDate") or reg.get("dateOfBirth") or "")[:10]
-    return {"telefone": _tel_do_registro(reg), "email": _email_do_registro(reg),
-            "nascimento": nasc if re.match(r"^\d{4}-\d{2}-\d{2}$", nasc) and nasc > "1900" else ""}
+    tel = _tel_do_registro(reg)
+    return {"telefone": tel, "email": _email_do_registro(reg),
+            "nascimento": nasc if re.match(r"^\d{4}-\d{2}-\d{2}$", nasc) and nasc > "1900" else "",
+            "busca": "" if tel else f"o cadastro {evo_id} do EVO não tem celular"}
 
 
-def completar_pelo_evo(linhas, evo, contatos):
+def completar_pelo_evo(linhas, evo, contatos, erro_evo="", diag=None):
     """Preenche quem não tem telefone (ou e-mail) com o cadastro do EVO. `contatos` (evoId → dados) é a
     memória guardada com a agenda: o que já está nela não é lido de novo."""
     for l in linhas:
         if (l["telefone"] and l["email"]) or not l.get("evoId"):
+            if not l["telefone"] and not l.get("evoId"):
+                l["buscaEvo"] = "a agenda não tem o número do EVO dessa pessoa"
             continue
-        if l["evoId"] not in contatos and evo is not None:
+        if l["evoId"] not in contatos and (evo is not None or erro_evo):
             try:
-                contatos[l["evoId"]] = contato_no_evo(l["evoId"], l["nome"], evo) or {}
-            except Exception:  # noqa: BLE001 — EVO fora do ar: a pessoa fica para a recepção
-                contatos[l["evoId"]] = {}
+                contatos[l["evoId"]] = contato_no_evo(l["evoId"], l["nome"], evo, diag) if evo is not None \
+                    else {"busca": erro_evo}
+            except Exception as e:  # noqa: BLE001 — EVO fora do ar: a pessoa fica para a recepção
+                contatos[l["evoId"]] = {"busca": f"erro ao ler o EVO: {str(e)[:120]}"}
         c = contatos.get(l["evoId"]) or {}
         if not l["telefone"] and c.get("telefone"):
             l.update(telefone=c["telefone"], canal=l["canal"] or "formulario", fonte="evo+cadastro")
         if l["telefone"] and c:
             l.update(email=l["email"] or c.get("email") or "", nascimento=l["nascimento"] or c.get("nascimento") or "")
+        if not l["telefone"] or not l["email"]:
+            l["buscaEvo"] = c.get("busca") or ""
     return linhas
 
 
@@ -260,7 +282,8 @@ def avaliar(linha, sessao=None, cache=None):
     cache = cache if cache is not None else {}
     out = dict(linha)
     if not linha["telefone"]:
-        out.update(situacao="sem_dados", motivo="Sem telefone no nosso registro nem no cadastro do EVO. A recepção marca no Fitily.")
+        porque = f" (EVO: {linha['buscaEvo']})" if linha.get("buscaEvo") else ""
+        out.update(situacao="sem_dados", motivo=f"Sem telefone no nosso registro nem no cadastro do EVO{porque}. A recepção marca no Fitily.")
         return out
     dia = linha["dia"]
     d = datetime.strptime(dia, "%Y-%m-%d").date()
@@ -285,7 +308,8 @@ def avaliar(linha, sessao=None, cache=None):
         return out
     out["leadId"] = c.get("id") if c.get("kind") == "lead" else ""
     if not out["leadId"] and not linha["email"]:
-        out.update(situacao="sem_email", motivo="Lead nova no Fitily precisa de e-mail, e não temos o dela. A recepção marca no Fitily.")
+        porque = f" (EVO: {linha['buscaEvo']})" if linha.get("buscaEvo") else ""
+        out.update(situacao="sem_email", motivo=f"Lead nova no Fitily precisa de e-mail, e não temos o dela{porque}. A recepção marca no Fitily.")
         return out
     out["nascimentoPadrao"] = not out["leadId"] and not linha["nascimento"]
     out.update(situacao="vai", motivo="")
@@ -322,14 +346,15 @@ def _mascara(tel):
 
 
 def _evo_cliente():
+    """(cliente, erro): sem a integração do EVO, segue só com o nosso log e diz o porquê."""
     try:
         from .evo_client import EvoClient
-        return EvoClient()
-    except Exception:  # noqa: BLE001 — sem a integração do EVO: segue só com o nosso log
-        return None
+        return EvoClient(), ""
+    except Exception as e:  # noqa: BLE001
+        return None, f"a integração do EVO (API) não abriu: {str(e)[:120]}"
 
 
-def rodar(executar=False, agora=None, sessao=None, evo=None):
+def rodar(executar=False, agora=None, sessao=None, evo=None, diag=None):
     """Simula (padrão) ou migra. Grava o resultado em data/fitily-migracao-exp.json."""
     agora = agora or agora_brasilia()
     if not fitily._chave():
@@ -351,8 +376,9 @@ def rodar(executar=False, agora=None, sessao=None, evo=None):
     linhas = aulas_do_evo(hist, bookings, agora)
     if not fitily.ativo():
         # antes da virada: busca no cadastro do EVO quem não está no nosso log e guarda junto com a agenda
-        if any(not (l["telefone"] and l["email"]) and l.get("evoId") for l in linhas):
-            completar_pelo_evo(linhas, evo if evo is not None else _evo_cliente(), contatos)
+        if any(not (l["telefone"] and l["email"]) for l in linhas):
+            cli, erro = (evo, "") if evo is not None else _evo_cliente()
+            completar_pelo_evo(linhas, cli, contatos, erro, diag)
         _gravar_json(AGENDA_FILE, {"guardadaEm": agora.isoformat(), "aulas": (hist or {}).get("aulas") or {},
                                    "status": (hist or {}).get("status") or {}, "contatos": contatos})
     else:
