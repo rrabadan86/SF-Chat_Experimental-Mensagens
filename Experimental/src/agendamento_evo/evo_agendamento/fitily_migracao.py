@@ -210,24 +210,46 @@ def contato_no_evo(evo_id, nome, evo, diag=None):
     if evo is None:
         return {"busca": "a integração do EVO (API) não está configurada"}
     num, suf = m.group(1), m.group(2).upper()
-    if suf == "P":
-        rota = "/api/v1/prospects?idProspect="
+
+    def _lead():
+        # 1º: a lista de leads filtrada pelo número; 2º: o cadastro direto (/prospects/{id})
         regs = evo._request("GET", "/api/v1/prospects", params={"idProspect": int(num), "take": 5}) or []
         regs = regs if isinstance(regs, list) else []
-        reg = next((r for r in regs if isinstance(r, dict) and str(r.get("idProspect")) == num), None)
+        r = next((x for x in regs if isinstance(x, dict) and str(x.get("idProspect")) == num), None)
         if diag is not None:
-            diag.append({"id": evo_id, "rota": rota, "itens": len(regs),
-                         "idsVindos": [str((r or {}).get("idProspect")) for r in regs[:5]],
+            diag.append({"id": evo_id, "rota": "/api/v1/prospects?idProspect=", "itens": len(regs),
+                         "idsVindos": [str((x or {}).get("idProspect")) for x in regs[:5]],
                          "campos": sorted((regs[0] or {}).keys()) if regs and isinstance(regs[0], dict) else []})
-    else:
-        rota = "/api/v1/members/{id}"
-        reg = evo._request("GET", f"/api/v1/members/{int(num)}")
-        if isinstance(reg, list):
-            reg = reg[0] if reg else None
+        if r is None:
+            try:
+                d = evo._request("GET", f"/api/v1/prospects/{int(num)}")
+            except Exception as e:  # noqa: BLE001 — a rota pode não existir: fica o "não devolveu"
+                d = None
+                if diag is not None:
+                    diag.append({"id": evo_id, "rota": "/api/v1/prospects/{id}", "erro": str(e)[:120]})
+            d = d[0] if isinstance(d, list) and d else d
+            if isinstance(d, dict) and str(d.get("idProspect") or num) == num:
+                r = d
+        return r
+
+    def _cliente():
+        r = evo._request("GET", f"/api/v1/members/{int(num)}")
+        r = r[0] if isinstance(r, list) and r else r
         if diag is not None:
-            diag.append({"id": evo_id, "rota": rota, "itens": 1 if isinstance(reg, dict) else 0,
-                         "campos": sorted(reg.keys()) if isinstance(reg, dict) else [],
-                         "contatos": [sorted((c or {}).keys()) for c in (reg or {}).get("contacts") or []][:3] if isinstance(reg, dict) else []})
+            diag.append({"id": evo_id, "rota": "/api/v1/members/{id}", "itens": 1 if isinstance(r, dict) else 0,
+                         "campos": sorted(r.keys()) if isinstance(r, dict) else []})
+        return r if isinstance(r, dict) else None
+
+    if suf == "P":
+        reg = _lead()
+    else:
+        # Sem o "P" pode ser cliente ou lead (no Guará a agenda mostra o número da lead sem o P)
+        try:
+            reg = _cliente()
+        except Exception:  # noqa: BLE001 — "Member not found": tenta como lead
+            reg = None
+        if reg is None:
+            reg = _lead()
     if not isinstance(reg, dict):
         return {"busca": f"o EVO não devolveu o cadastro {evo_id}"}
     nome_evo = reg.get("name") or reg.get("firstName") or ""
