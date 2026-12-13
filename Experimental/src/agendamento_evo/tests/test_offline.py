@@ -1008,6 +1008,40 @@ def test_fit08_migracao_das_experimentais_futuras():
     print("test_fit08_migracao_das_experimentais_futuras OK")
 
 
+def test_fit08_lead_que_ja_existe_no_fitily_sem_nascimento():
+    """FIT-08: lead que já existe no Fitily sem nascimento: o Fitily pede o dado e a migração manda
+    de novo com o e-mail e 01/01/2000 (fica em "Nascimento a confirmar"); sem e-mail, vai para a recepção."""
+    import tempfile, shutil, json as _j
+    from datetime import datetime
+    from evo_agendamento import fitily_migracao as mig
+    tmp = tempfile.mkdtemp(prefix="sf-")
+    try:
+        fitily = _fit_preparar(tmp)
+        l = {"chave": "k", "dia": "2030-01-10", "hora": "12:00", "nome": "Ana Teste", "telefone": "61999991111",
+             "email": "ana@exemplo.com", "nascimento": "", "circuito": False, "canal": "sofia", "fonte": "evo",
+             "sessionId": "2030-01-10#12:00", "leadId": "L9", "situacao": "vai"}
+
+        def post(q, b):
+            if not b.get("birthDate") or not b.get("email"):
+                return 422, {"error": {"code": "BOOKING_CONTACT_REQUIRED", "message": "Informe e-mail e data de nascimento para agendar."}}
+            return 201, {"leadId": "L9", "booking": {"sessionId": b["sessionId"], "bookingId": "B1"}}
+        ses = _FitSessao(_fit_rotas([], post=post))
+        assert mig._marcar(dict(l), ses) == "B1"
+        posts = [p["json"] for p in ses.pedidos if p["metodo"] == "POST"]
+        assert len(posts) == 2 and posts[1]["birthDate"] == mig.NASC_PADRAO and posts[1]["leadId"] == "L9"
+        assert "lead" not in posts[1], "lead que já existe vai pelo leadId"
+
+        sem = dict(l, email="")
+        try:
+            mig._marcar(sem, _FitSessao(_fit_rotas([], post=post)))
+            assert False, "sem e-mail não marca"
+        except fitily.FitilyErro as e:
+            assert e.codigo == "BOOKING_CONTACT_REQUIRED"
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("test_fit08_lead_que_ja_existe_no_fitily_sem_nascimento OK")
+
+
 if __name__ == "__main__":
     test_util()
     test_parse_when_ptbr()
@@ -1037,4 +1071,5 @@ if __name__ == "__main__":
     test_fit07_grade_do_circuito_no_express_sem_evo()
     test_fit07_ensaio_foto_do_fitily_so_no_arquivo_a_parte()
     test_fit08_migracao_das_experimentais_futuras()
+    test_fit08_lead_que_ja_existe_no_fitily_sem_nascimento()
     print("\nTodos os testes offline passaram. ✅")
