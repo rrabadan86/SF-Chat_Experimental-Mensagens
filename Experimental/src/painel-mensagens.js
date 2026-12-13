@@ -3102,6 +3102,21 @@ const server = http.createServer(protegido((req, res) => {
         json(r.ok ? { ok: true } : { ok: false, erro: r.erro || 'A comparação não deu certo.' });
       }).catch(e => json({ ok: false, erro: (e && e.message) || String(e) }));
     }
+    // Assinaturas EVO × Fitily (FIT-09): só lê os dois e monta a lista para a recepção marcar à mão.
+    if (req.method === 'POST' && url === '/wa/fitily/assinaturas') {
+      try { req.resume(); } catch (_) {}
+      return require('./fitily-assinaturas-evo').rodar().then(r => {
+        try { auditoria.registrar(sess.usuario, 'fitily.assinaturas', 'Assinaturas EVO × Fitily', r.ok ? 'ok' : String(r.erro || '')); } catch (_) {}
+        json(r.ok ? { ok: true } : { ok: false, erro: r.erro || 'A comparação não deu certo.' });
+      }).catch(e => json({ ok: false, erro: (e && e.message) || String(e) }));
+    }
+    if (req.method === 'GET' && url === '/wa/fitily/assinaturas.csv') {
+      const ass = require('./fitily-assinaturas-evo');
+      const lista = new URLSearchParams(req.url.split('?')[1] || '').get('lista') || '';
+      const k = Object.prototype.hasOwnProperty.call(ass.LISTAS, lista) ? lista : '';
+      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="assinaturas-${k || 'todas'}-${hojeSP()}.csv"`, 'Cache-Control': 'no-store' });
+      return res.end(ass.csv(k));
+    }
     // Ensaio (FIT-07): lê o Fitily e mostra quem o robô avisaria hoje — nunca envia.
     if (req.method === 'POST' && url === '/wa/fitily/ensaio') {
       try { req.resume(); } catch (_) {}

@@ -8,6 +8,7 @@ const api = require('./fitily-api');
 const fonte = require('./fonte-gestao');
 const comparacao = require('./fitily-comparar');
 const ensaio = require('./fitily-ensaio');
+const assinaturas = require('./fitily-assinaturas-evo');
 const E = require('./painel-estado');
 const { esc, infoI, chrome, uiTopo } = require('./painel-base');
 const { uiTabela } = require('./painel-componentes');
@@ -159,6 +160,34 @@ function cardMigracao(tem) {
   <details class="acc-sec" id="fiMigNasc"${nascPadrao.length ? ' open' : ''}><summary>🎂 Nascimento a confirmar <small>· ${esc(nascPadrao.length)}</small></summary><div class="card"><p class="quando" style="margin:0 0 8px">Entraram no Fitily com 01/01/2000. Pergunte a data no dia da aula e corrija no cadastro do Fitily.</p>${tab('tbFiMigNasc', nascPadrao, 'Ninguém com a data padrão.')}</div></details>` : ''}`;
 }
 
+// FIT-09: assinaturas do EVO × Fitily — lista para a recepção marcar à mão no Fitily.
+function cardAssinaturas(tem) {
+  const r = assinaturas.ultima();
+  const itens = (r && r.itens) || [];
+  const t = (r && r.totais) || {};
+  const simNao = (v) => v === null ? '—' : (v ? '✅ sim' : '❌ não');
+  const tab = (id, lista, vazio) => uiTabela({ id, busca: 'Buscar aluna…', vazio, ordem: { chave: 'nome' },
+    linhas: lista.map(i => ({ nome: i.nome, plano: i.plano, fim: { valor: i.fim, html: diaBR(i.fim) }, evo: simNao(i.assinadoEvo), fitily: i.fitily, obs: i.obs || '' })),
+    colunas: [
+      { chave: 'nome', titulo: 'Aluna', celular: 'titulo' },
+      { chave: 'plano', titulo: 'Plano', info: 'Contrato valendo hoje no EVO.' },
+      { chave: 'fim', titulo: 'Fim', info: 'Fim do contrato no EVO.' },
+      { chave: 'evo', titulo: 'Assinado no EVO', info: 'O que a API do EVO informa (campo de assinatura do contrato).' },
+      { chave: 'fitily', titulo: 'No Fitily', info: 'Situação da assinatura do mesmo contrato no Fitily.' },
+      { chave: 'obs', titulo: 'Observação', info: 'Por que conferir à mão.' },
+    ] });
+  const baixar = (k) => `<a class="ui-btn sec" style="text-decoration:none" href="/wa/fitily/assinaturas.csv?lista=${k}" download>⬇️ Baixar planilha</a>`;
+  const secao = (k, aberta, vazio) => `<details class="acc-sec" id="fiAss-${k}"${aberta ? ' open' : ''}><summary>${esc(assinaturas.LISTAS[k])} <small>· ${esc(t[k] || 0)}</small></summary><div class="card">${(t[k] || 0) ? `<div class="ui-linha" style="margin:0 0 8px">${baixar(k)}</div>` : ''}${tab('tbFiAss-' + k, itens.filter(i => i.lista === k), vazio)}</div></details>`;
+  return `<div class="card" id="cardFiAss">
+    <div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">✍️ Assinaturas: EVO × Fitily ${infoI('Na migração os contratos foram para o Fitily sem a assinatura: quem assinou no EVO aparece como pendente lá. A integração do Fitily não consegue marcar contrato como assinado, então a recepção marca à mão, seguindo a lista "Assinou no EVO". Só lê o EVO e o Fitily: não envia nada nem grava em nenhum dos dois. Contratos valendo hoje de quem está ativa no EVO.')}</h2>
+      <button type="button" class="save" id="fiAssBtn" style="margin-left:auto;padding:6px 14px" onclick="fiAssinaturas()"${tem ? '' : ' disabled'}>Comparar assinaturas</button></div>
+    ${r && r.em ? `<p class="quando" style="margin:2px 0 0">Última comparação: <b>${esc(quando(Date.parse(r.em)))}</b> · ${esc(itens.length)} contratos de ${esc(r.ativasEvo || 0)} ativas no EVO.</p>` : `<p class="vazio" style="margin:6px 0 0">${tem ? 'Ainda não comparou. Clique em "Comparar assinaturas".' : 'Salve a chave do Fitily para comparar.'}</p>`}
+    ${r && r.ok === false && r.erro ? `<div class="aviso err" style="margin:10px 0 0">⚠️ A última tentativa${r.erroEm ? ' (' + esc(quando(Date.parse(r.erroEm))) + ')' : ''} não deu certo: ${esc(r.erro)}</div>` : ''}
+    <p class="quando" id="fiAssMsg" style="margin:8px 0 0"></p>
+  </div>
+  ${r && r.em ? secao('marcar', true, 'Ninguém para marcar. 🎉') + secao('naoAssinou', false, 'Todas assinaram no EVO.') + secao('conferir', false, 'Nada para conferir.') + secao('ok', false, 'Nenhum contrato assinado nos dois ainda.') : ''}`;
+}
+
 function pagina() {
   const tem = !!api.chave();
   const cfg = fonte.ler();
@@ -230,6 +259,13 @@ function pagina() {
     catch(e){ fiMsg('fiCompMsg',''); sfErroSalvar('Não consegui comparar: '+(e.message||'erro de rede')); }
     finally{ b.disabled=false; }
   }
+  async function fiAssinaturas(){
+    var b=document.getElementById('fiAssBtn'); b.disabled=true; fiMsg('fiAssMsg','Lendo o EVO e o Fitily… (pode levar até 1 minuto; nada é gravado)');
+    try{ var d=await fiPost('/wa/fitily/assinaturas'); if(!sfSalvou(d)){ fiMsg('fiAssMsg',''); return; } location.reload(); }
+    catch(e){ fiMsg('fiAssMsg',''); sfErroSalvar('Não consegui comparar: '+(e.message||'erro de rede')); }
+    finally{ b.disabled=false; }
+  }
+  window.fiAssinaturas=fiAssinaturas;
   async function fiEnsaio(){
     var b=document.getElementById('fiEnsBtn'); b.disabled=true; fiMsg('fiEnsMsg','Lendo o Fitily… (nada será enviado)');
     try{ var d=await fiPost('/wa/fitily/ensaio'); if(!sfSalvou(d)){ fiMsg('fiEnsMsg',''); return; } location.reload(); }
@@ -262,8 +298,8 @@ function pagina() {
   </script>`;
 
   const subnav = require('./painel-whatsapp').subnavMensagens('config'); // (aqui: o painel-whatsapp também usa este arquivo)
-  const corpo = `<div class="wrap">${subnav}${topo}${cardVirada(tem, cfg)}${cardMigracao(tem)}${cardChave}${cardComp}${cardEnsaio(tem)}${cardOrig}</div>${script}`;
+  const corpo = `<div class="wrap">${subnav}${topo}${cardVirada(tem, cfg)}${cardMigracao(tem)}${cardAssinaturas(tem)}${cardChave}${cardComp}${cardEnsaio(tem)}${cardOrig}</div>${script}`;
   return chrome({ tab: 'Sistema de gestão', h1: 'Sistema de gestão — EVO e Fitily', p: 'Migração para o Fitily: chave, comparação com o EVO e origem das leads.' }, 'msg', corpo);
 }
 
-module.exports = { pagina, cardLink, blocoNumeros, listas, cardEnsaio, cardVirada, cardMigracao };
+module.exports = { pagina, cardLink, blocoNumeros, listas, cardEnsaio, cardVirada, cardMigracao, cardAssinaturas };
