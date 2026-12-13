@@ -899,8 +899,11 @@ def test_fit08_migracao_das_experimentais_futuras():
         mig.AGENDA_FILE = os.path.join(tmp, "fitily-migracao-agenda-evo.json")
         aulas = {
             "1": {"dia": "2030-01-10", "hora": "12:00", "nome": "Ana Teste", "id": "11", "status": "Agendada"},
-            "2": {"dia": "2030-01-10", "hora": "12:00", "nome": "Bia Exemplo", "id": "12", "status": "Agendada"},
-            "3": {"dia": "2030-01-10", "hora": "12:00", "nome": "Carla Modelo", "id": "13", "status": "Agendada"},
+            "2": {"dia": "2030-01-10", "hora": "12:00", "nome": "Bia Exemplo", "id": "12P", "status": "Agendada"},
+            "6": {"dia": "2030-01-10", "hora": "12:00", "nome": "Gabi Outra", "id": "16P", "status": "Agendada"},
+            "7": {"dia": "2030-01-10", "hora": "12:00", "nome": "Helena Cliente", "id": "17", "status": "Agendada"},
+            "3": {"dia": "2030-01-10", "hora": "12:00", "nome": "Carla Modelo", "id": "13P", "status": "Agendada"},
+            "8": {"dia": "2030-01-10", "hora": "12:00", "nome": "Iris Semmail", "id": "18P", "status": "Agendada"},
             "4": {"dia": "2030-01-10", "hora": "12:00", "nome": "Dora Cancelou", "id": "14", "status": "Cancelada"},
             "5": {"dia": "2030-01-08", "hora": "12:00", "nome": "Eva Passada", "id": "15", "status": "Agendada"},
         }
@@ -912,19 +915,45 @@ def test_fit08_migracao_das_experimentais_futuras():
                  "when": "2030-01-10 12:00", "activity": "SlimFit", "origem": "sofia", "idProspect": "11"},
                 {"nome": "Carla Modelo", "telefone": "61 99999-3333", "email": "", "nascimento": "05/03/1990",
                  "when": "2030-01-10 12:00", "activity": "SlimFit", "origem": "formulario", "idProspect": "13"},
+                {"nome": "Iris Semmail", "telefone": "61 99999-8888", "email": "", "nascimento": "",
+                 "when": "2030-01-10 12:00", "activity": "SlimFit", "origem": "sofia", "idProspect": "18"},
                 {"nome": "Fabi Depois", "telefone": "61 99999-6666", "email": "fabi@exemplo.com", "nascimento": "07/08/1995",
                  "when": "2030-01-10 12:00", "activity": "SlimFit", "origem": "express"},
             ], f)
         agora = datetime(2030, 1, 9, 10, 0)
 
+        class _EvoFalso:   # cadastro do EVO: só leitura
+            def __init__(self):
+                self.pedidos = []
+
+            def _request(self, metodo, rota, params=None, json=None):
+                assert metodo == "GET", "a migração só lê o EVO"
+                self.pedidos.append(rota)
+                if rota == "/api/v1/prospects":
+                    return {12: [{"idProspect": 12, "name": "Bia", "cellphone": "(61) 98888-2222", "ddi": "55",
+                                  "email": "Bia@Exemplo.com", "birthday": "1992-04-05T00:00:00"}],
+                            16: [{"idProspect": 16, "name": "Pessoa Diferente", "cellphone": "61977776666"}],
+                            18: [{"idProspect": 18, "name": "Iris", "cellphone": "61999998888", "email": "iris@exemplo.com"}]}.get(params["idProspect"], [])
+                if rota == "/api/v1/members/17":
+                    return {"name": "Helena", "contacts": [{"contactType": "Celular", "ddi": "55", "description": "61966665555"},
+                                                           {"contactType": "E-mail", "description": "helena@exemplo.com"}]}
+                return None
+        evo = _EvoFalso()
+
         ses = _FitSessao(_fit_rotas([_fit_aula("2030-01-10", "12:00")]))
-        r = mig.rodar(executar=False, agora=agora, sessao=ses)
+        r = mig.rodar(executar=False, agora=agora, sessao=ses, evo=evo)
         assert r["ok"] and not r["executado"]
+        assert len(evo.pedidos) == 5, evo.pedidos   # só quem não tem telefone ou e-mail no nosso log
         assert not [p for p in ses.pedidos if p["metodo"] != "GET"], "simular não grava no Fitily"
         sit = {i["nome"]: i for i in r["itens"]}
-        assert set(sit) == {"Ana Teste", "Bia Exemplo", "Carla Modelo", "Fabi Depois"}   # cancelada e passada fora
+        assert set(sit) == {"Ana Teste", "Bia Exemplo", "Carla Modelo", "Fabi Depois", "Gabi Outra",
+                            "Helena Cliente", "Iris Semmail"}   # cancelada e passada fora
         assert sit["Ana Teste"]["situacao"] == "vai" and sit["Ana Teste"]["nascimentoPadrao"]
-        assert sit["Bia Exemplo"]["situacao"] == "sem_dados"
+        assert sit["Bia Exemplo"]["situacao"] == "vai" and not sit["Bia Exemplo"]["nascimentoPadrao"]   # achada no EVO
+        assert sit["Gabi Outra"]["situacao"] == "sem_dados"   # o nome do cadastro não bate: não usa
+        assert sit["Helena Cliente"]["situacao"] == "vai"
+        assert sit["Iris Semmail"]["situacao"] == "vai"     # e-mail achado no EVO
+        assert sit["Carla Modelo"]["situacao"] == "sem_email"   # nem no EVO
         assert sit["Carla Modelo"]["situacao"] == "sem_email"
         assert sit["Fabi Depois"]["situacao"] == "vai" and not sit["Fabi Depois"]["nascimentoPadrao"]
         assert sit["Fabi Depois"]["fonte"] == "log"
@@ -947,7 +976,13 @@ def test_fit08_migracao_das_experimentais_futuras():
         ses = _FitSessao(_fit_rotas([_fit_aula("2030-01-10", "12:00")]))
         r = mig.rodar(executar=True, agora=agora, sessao=ses)
         posts = [p["json"] for p in ses.pedidos if p["metodo"] == "POST"]
-        assert len(posts) == 2 and r["totais"].get("migrada") == 2
+        assert len(posts) == 5 and r["totais"].get("migrada") == 5, r["totais"]
+        assert len(evo.pedidos) == 5, "depois da virada não lê o EVO: usa o que foi guardado"
+        bia = next(p for p in posts if p["lead"]["name"] == "Bia Exemplo")
+        assert bia["lead"]["phone"] == "61988882222" and bia["lead"]["email"] == "bia@exemplo.com"
+        assert bia["lead"]["birthDate"] == "1992-04-05"
+        hel = next(p for p in posts if p["lead"]["name"] == "Helena Cliente")
+        assert hel["lead"]["phone"] == "61966665555" and hel["lead"]["email"] == "helena@exemplo.com"
         ana = next(p for p in posts if p["lead"]["name"] == "Ana Teste")
         assert ana["lead"]["birthDate"] == mig.NASC_PADRAO and ana["lead"]["leadSourceId"] == "instagram"
         assert ana["notes"] == mig.NOTA
@@ -957,7 +992,7 @@ def test_fit08_migracao_das_experimentais_futuras():
         ses = _FitSessao(_fit_rotas([_fit_aula("2030-01-10", "12:00")]))
         r = mig.rodar(executar=True, agora=agora, sessao=ses)
         assert not [p for p in ses.pedidos if p["metodo"] == "POST"], "rodar de novo não marca em dobro"
-        assert r["totais"].get("migrada") == 2
+        assert r["totais"].get("migrada") == 5
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("test_fit08_migracao_das_experimentais_futuras OK")

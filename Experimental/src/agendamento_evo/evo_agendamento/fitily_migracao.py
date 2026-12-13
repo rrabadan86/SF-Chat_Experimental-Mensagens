@@ -8,10 +8,15 @@ De onde vêm os dados (nada é lido do EVO aqui):
   pelo Cadastro Express: telefone, e-mail e data de nascimento da pessoa. Agendamento do
   log com horário futuro que a última leitura do EVO ainda não pegou também entra.
 
+- o cadastro da pessoa no EVO (SÓ LEITURA, pela API), só para quem marcou direto no EVO e
+  por isso não está no nosso log: telefone, e-mail e nascimento pelo número do EVO da agenda
+  (ex.: "431770P" = cadastro de lead; sem o P = cliente), conferindo o primeiro nome. Essa
+  leitura é feita na simulação antes da virada e guardada junto com a agenda.
+
 Cada aula vira uma linha com a situação:
   vai          — dá para marcar no Fitily (simulação) / marcada (migrada);
   ja_no_fitily — o Fitily já tem essa pessoa nessa aula;
-  sem_dados    — não achamos o telefone (marcada direto no EVO): a recepção marca no Fitily;
+  sem_dados    — não achamos o telefone nem no nosso log nem no cadastro do EVO: a recepção marca;
   sem_email    — o Fitily exige e-mail para lead nova e não temos: a recepção marca;
   sem_turma    — o Fitily não tem aula nesse dia e horário;
   recusada     — o telefone é de aluna/ex-aluna ou de outra pessoa no Fitily (FIT-06);
@@ -29,11 +34,12 @@ simulação e a migração usam essa cópia. Sem cópia, "Migrar agora" não rod
 """
 import json
 import os
+import re
 import unicodedata
 from datetime import datetime
 
 from . import fitily
-from .util import agora_brasilia, only_digits
+from .util import agora_brasilia, br_phone_with_9, only_digits
 
 NASC_PADRAO = "2000-01-01"
 HIST_FILE = os.path.join(fitily.DATA_DIR, "experimentais-historico.json")
@@ -124,7 +130,9 @@ def aulas_do_evo(hist, bookings, agora):
         b = achar_booking(dia, hora, a.get("nome"), str(a.get("id") or ""))
         if b:
             usados.add(id(b))
-        linhas.append(_linha(dia, hora, a.get("nome") or (b or {}).get("nome"), b, "evo"))
+        l = _linha(dia, hora, a.get("nome") or (b or {}).get("nome"), b, "evo")
+        l["evoId"] = str(a.get("id") or "").strip()
+        linhas.append(l)
     # Agendados pelo nosso sistema depois da última leitura do EVO
     for b in futuros:
         if id(b) in usados:
@@ -155,6 +163,85 @@ def _linha(dia, hora, nome, b, fonte):
     }
 
 
+def _tel_local(v):
+    """Só dígitos, sem o 55 e com o 9 do celular (o mesmo formato do nosso log)."""
+    d = only_digits(v)
+    if d.startswith("55") and len(d) in (12, 13):
+        d = d[2:]
+    return br_phone_with_9(d) if 10 <= len(d) <= 11 else ""
+
+
+def _tel_do_registro(reg):
+    for k in ("cellphone", "cellPhone", "mobile", "phone", "telephone"):
+        t = _tel_local(reg.get(k))
+        if t:
+            return t
+    for c in reg.get("contacts") or []:
+        if not isinstance(c, dict):
+            continue
+        val = str(c.get("description") or c.get("value") or c.get("contact") or "")
+        if "@" in val:
+            continue
+        t = _tel_local(str(c.get("ddi") or "") + val) or _tel_local(val)
+        if t:
+            return t
+    return ""
+
+
+def _email_do_registro(reg):
+    e = str(reg.get("email") or "").strip().lower()
+    if "@" in e:
+        return e
+    for c in reg.get("contacts") or []:
+        val = str((c or {}).get("description") or (c or {}).get("value") or "").strip().lower()
+        if "@" in val:
+            return val
+    return ""
+
+
+def contato_no_evo(evo_id, nome, evo):
+    """Telefone, e-mail e nascimento do cadastro do EVO (SÓ LEITURA). None se não achar
+    ou se o primeiro nome do cadastro não bater com o da agenda."""
+    m = re.match(r"^(\d+)([A-Za-z]*)$", str(evo_id or "").strip())
+    if not m or evo is None:
+        return None
+    num, suf = m.group(1), m.group(2).upper()
+    if suf == "P":
+        regs = evo._request("GET", "/api/v1/prospects", params={"idProspect": int(num), "take": 5}) or []
+        regs = regs if isinstance(regs, list) else []
+        reg = next((r for r in regs if isinstance(r, dict) and str(r.get("idProspect")) == num), None)
+    else:
+        reg = evo._request("GET", f"/api/v1/members/{int(num)}")
+        if isinstance(reg, list):
+            reg = reg[0] if reg else None
+    if not isinstance(reg, dict):
+        return None
+    if not _primeiro(reg.get("name") or reg.get("firstName")) or _primeiro(reg.get("name") or reg.get("firstName")) != _primeiro(nome):
+        return None
+    nasc = str(reg.get("birthday") or reg.get("birthDate") or reg.get("dateOfBirth") or "")[:10]
+    return {"telefone": _tel_do_registro(reg), "email": _email_do_registro(reg),
+            "nascimento": nasc if re.match(r"^\d{4}-\d{2}-\d{2}$", nasc) and nasc > "1900" else ""}
+
+
+def completar_pelo_evo(linhas, evo, contatos):
+    """Preenche quem não tem telefone (ou e-mail) com o cadastro do EVO. `contatos` (evoId → dados) é a
+    memória guardada com a agenda: o que já está nela não é lido de novo."""
+    for l in linhas:
+        if (l["telefone"] and l["email"]) or not l.get("evoId"):
+            continue
+        if l["evoId"] not in contatos and evo is not None:
+            try:
+                contatos[l["evoId"]] = contato_no_evo(l["evoId"], l["nome"], evo) or {}
+            except Exception:  # noqa: BLE001 — EVO fora do ar: a pessoa fica para a recepção
+                contatos[l["evoId"]] = {}
+        c = contatos.get(l["evoId"]) or {}
+        if not l["telefone"] and c.get("telefone"):
+            l.update(telefone=c["telefone"], canal=l["canal"] or "formulario", fonte="evo+cadastro")
+        if l["telefone"] and c:
+            l.update(email=l["email"] or c.get("email") or "", nascimento=l["nascimento"] or c.get("nascimento") or "")
+    return linhas
+
+
 def _ja_no_fitily(linha, trials_do_dia):
     tel = only_digits(linha["telefone"])[-8:]
     for t in trials_do_dia:
@@ -173,7 +260,7 @@ def avaliar(linha, sessao=None, cache=None):
     cache = cache if cache is not None else {}
     out = dict(linha)
     if not linha["telefone"]:
-        out.update(situacao="sem_dados", motivo="Marcada direto no EVO: não temos o telefone. A recepção marca no Fitily.")
+        out.update(situacao="sem_dados", motivo="Sem telefone no nosso registro nem no cadastro do EVO. A recepção marca no Fitily.")
         return out
     dia = linha["dia"]
     d = datetime.strptime(dia, "%Y-%m-%d").date()
@@ -234,15 +321,25 @@ def _mascara(tel):
     return ("…" + t[-4:]) if len(t) >= 4 else ""
 
 
-def rodar(executar=False, agora=None, sessao=None):
+def _evo_cliente():
+    try:
+        from .evo_client import EvoClient
+        return EvoClient()
+    except Exception:  # noqa: BLE001 — sem a integração do EVO: segue só com o nosso log
+        return None
+
+
+def rodar(executar=False, agora=None, sessao=None, evo=None):
     """Simula (padrão) ou migra. Grava o resultado em data/fitily-migracao-exp.json."""
     agora = agora or agora_brasilia()
     if not fitily._chave():
         return {"ok": False, "erro": "Salve a chave do Fitily antes de migrar."}
     if executar and not fitily.ativo():
         return {"ok": False, "erro": "Vire a loja para o Fitily antes de migrar as experimentais."}
+    contatos = {}
     if fitily.ativo():
         hist = _ler_json(AGENDA_FILE, {})
+        contatos = dict(hist.get("contatos") or {})
         if not hist.get("aulas"):
             if executar:
                 return {"ok": False, "erro": "Não há a agenda do EVO guardada: ela é guardada pelo \"Simular\" feito antes da virada. "
@@ -250,13 +347,20 @@ def rodar(executar=False, agora=None, sessao=None):
             hist = _ler_json(HIST_FILE, {})
     else:
         hist = _ler_json(HIST_FILE, {})
-        _gravar_json(AGENDA_FILE, {"guardadaEm": agora.isoformat(), "aulas": (hist or {}).get("aulas") or {},
-                                   "status": (hist or {}).get("status") or {}})
     bookings = _ler_json(fitily.BOOKINGS_FILE, [])
+    linhas = aulas_do_evo(hist, bookings, agora)
+    if not fitily.ativo():
+        # antes da virada: busca no cadastro do EVO quem não está no nosso log e guarda junto com a agenda
+        if any(not (l["telefone"] and l["email"]) and l.get("evoId") for l in linhas):
+            completar_pelo_evo(linhas, evo if evo is not None else _evo_cliente(), contatos)
+        _gravar_json(AGENDA_FILE, {"guardadaEm": agora.isoformat(), "aulas": (hist or {}).get("aulas") or {},
+                                   "status": (hist or {}).get("status") or {}, "contatos": contatos})
+    else:
+        completar_pelo_evo(linhas, None, contatos)   # depois da virada: só o que foi guardado
     anterior = _ler_json(RESULTADO_FILE, {})
     feitas = {i["chave"]: i for i in (anterior.get("itens") or []) if i.get("situacao") == "migrada"}
     cache, itens = {}, []
-    for l in aulas_do_evo(hist, bookings, agora):
+    for l in linhas:
         if l["chave"] in feitas:
             itens.append(feitas[l["chave"]])
             continue
