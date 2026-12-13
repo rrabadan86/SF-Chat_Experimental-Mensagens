@@ -244,6 +244,7 @@ Erros e lacunas encontrados. Cada um sai daqui quando for resolvido (com PR).
 - **R20** `renovar-contratos.js` não tira as trancadas no código (ENV-08); conferir se o segmento "Vencimento de Contrato Semana Atual" do EVO já as exclui.
 - **R21** Código parado: `ChatBot/rota_book_sofia.py`, `escala-professoras.js` e `listar-contratos-vencendo.js` não são usados; `FORM_SLOTS_BUDGET` e `FORM_EXP_TTL` ignoram o `.env`; a fila do Express grava `canal:'express'` também para agendamentos da tela Conversas.
 - **R18** A biblioteca do WhatsApp (`whatsapp-web.js`) não tem versão fixa: o `package.json` pede `#main` e o `package-lock.json` aponta outro repositório, então cada `npm install` (loja nova, ou `slimfit-atualizar` quando as dependências mudam) baixa a versão do dia — cada loja pode ficar com uma diferente. Sorocaba (26/11/2026) subiu sem as peças da biblioteca na página (ENV-09).
+- **R22** Formulário rodando de cópia antiga separada (`/root/sf-form-<loja>`, repositório `sf-formularioexperimental`): não recebe as atualizações. Park Sul, 13/12/2026: depois da virada para o Fitily a SoFIA continuou marcando no EVO; trocado para rodar de `Experimental/src/agendamento_evo` (com o `.env` copiado). O `slimfit-atualizar` agora avisa. Conferir as outras lojas (`pm2 describe <loja>-form`).
 
 **Regras de envio sem teste** — pedem separar a leitura do EVO da decisão, como foi feito
 na cobrança (`inadimplentes.enfileirar`):

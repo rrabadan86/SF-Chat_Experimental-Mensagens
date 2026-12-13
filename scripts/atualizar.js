@@ -88,6 +88,17 @@ if (!repos.size) { console.log(aviso('Nenhum processo do SlimFit encontrado no P
 console.log(neg(`\n🔄 Atualizando ${repos.size} pasta(s) do SlimFit neste servidor${SIMULAR ? ' (SIMULAÇÃO — nada será alterado)' : ''}\n`));
 if (fora.length) console.log(`   (fora do SlimFit, não mexo: ${fora.join(', ')})\n`);
 
+// Formulário rodando de uma cópia antiga separada (ex.: /root/sf-form-parksul, repositório
+// sf-formularioexperimental): ele não recebe as atualizações do sistema (no Park Sul, em
+// 13/12/2026, continuou marcando no EVO depois da virada para o Fitily). Só avisa.
+for (const r of repos.values()) {
+  if (fs.existsSync(path.join(r.raiz, 'Experimental', 'src', 'agendamento_evo'))) continue;
+  for (const nome of r.procs.filter(n => /-form$/.test(n))) {
+    console.log(erro(`⚠️  O formulário ${nome} roda de uma cópia antiga separada (${r.raiz}) e NÃO recebe as atualizações do sistema.`));
+    console.log(aviso(`   Ele precisa rodar de <pasta do sistema>/Experimental/src/agendamento_evo — peça ao Claude os comandos para trocar.\n`));
+  }
+}
+
 // ── 2. atualiza o código de cada repositório ────────────────────────────────
 const reiniciar = [];
 const pendentesDe = new Map(); // raiz → quem continua na versão antiga depois desta rodada
