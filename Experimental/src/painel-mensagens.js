@@ -3110,6 +3110,30 @@ const server = http.createServer(protegido((req, res) => {
         json(r.erro && !r.itens ? { ok: false, erro: r.erro } : { ok: true });
       }).catch(e => json({ ok: false, erro: (e && e.message) || String(e) }));
     }
+    // FIT-02: virada desta loja para o Fitily (ou volta para o EVO). Só admin; fica na auditoria.
+    if (req.method === 'POST' && url === '/wa/fitily/virada') {
+      return lerCorpo(req, 1e4, corpo => {
+        let o = {}; try { o = JSON.parse(corpo || '{}') || {}; } catch (_) {}
+        const r = fonteG.virar(o.para === 'fitily' ? 'fitily' : o.para === 'evo' ? 'evo' : '', { hoje: hojeSP(), chaveOk: !!fapi.chave() });
+        if (r.ok) { try { auditoria.registrar(sess.usuario, 'fitily.virada', 'Sistema de gestão', r.sistema === 'fitily' ? 'loja virada para o Fitily em ' + r.desde : 'loja de volta para o EVO'); } catch (_) {} }
+        return json(r);
+      });
+    }
+    // FIT-08: migrar as experimentais futuras do EVO para o Fitily — simular (não grava) ou executar.
+    if (req.method === 'POST' && url === '/wa/fitily/migrar') {
+      return lerCorpo(req, 1e4, corpo => {
+        let o = {}; try { o = JSON.parse(corpo || '{}') || {}; } catch (_) {}
+        const executar = o.executar === true;
+        const { py, dir } = _gradePyBin();
+        const args = [path.join(dir, 'migrar_experimentais_fitily.py')].concat(executar ? ['--executar'] : []);
+        require('child_process').execFile(py, args, { cwd: dir, timeout: 300000, maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
+          let r = null; try { r = JSON.parse(String(stdout || '').trim().split('\n').filter(Boolean).pop()); } catch (_) {}
+          if (!r) r = { ok: false, erro: 'A migração não respondeu: ' + String((err && err.message) || stderr || 'sem saída').slice(0, 300) };
+          if (executar) { try { auditoria.registrar(sess.usuario, 'fitily.migrar', 'Experimentais do EVO → Fitily', r.ok ? JSON.stringify(r.totais || {}) : String(r.erro || '')); } catch (_) {} }
+          json(r.ok ? { ok: true, totais: r.totais || {} } : { ok: false, erro: r.erro || 'A migração não deu certo.' });
+        });
+      });
+    }
     if (req.method === 'POST' && url === '/wa/fitily/origens') {
       return lerCorpo(req, 1e4, corpo => {
         let o = {}; try { o = JSON.parse(corpo || '{}') || {}; } catch (_) {}

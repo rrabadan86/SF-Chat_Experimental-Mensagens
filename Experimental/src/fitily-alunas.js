@@ -32,7 +32,11 @@ async function lerTodas(opc) { return opc.todas || fitily.alunas('all', opc); }
 
 // Aniversário hoje (dia e mês do birthDate, em Brasília). EVO-02: a data vem do campo de
 // nascimento do cadastro — no Fitily, birthDate.
-function fazAniversario(a, hoje) { return !!a.birthDate && String(a.birthDate).slice(5, 10) === String(hoje).slice(5, 10); }
+// FIT-08: 01/01/2000 é a data de nascimento PADRÃO de quem migrou do EVO sem a data: não é
+// aniversário de verdade — o robô não manda parabéns nem põe na planilha (fica "desconhecido").
+const NASC_PADRAO = '2000-01-01';
+const nascimento = (a) => { const d = String((a && a.birthDate) || '').slice(0, 10); return d === NASC_PADRAO ? '' : d; };
+function fazAniversario(a, hoje) { const d = nascimento(a); return !!d && d.slice(5, 10) === String(hoje).slice(5, 10); }
 
 async function aniversariantesHoje(opc = {}) {
   const hoje = opc.hoje || hojeSP();
@@ -52,7 +56,7 @@ async function alunasAniversario(opc = {}) {
   const ign = ignorados(opc.env || process.env);
   return (await lerTodas(opc))
     .filter(a => ehAtivaOuTrancada(a) && (a.contracts || []).some(c => contratoValeHoje(c, hoje, ign)))
-    .map(a => ({ id: idDe(a), nome: nomeLimpo(a.name), aniversario: a.birthDate ? `${a.birthDate.slice(8, 10)}/${a.birthDate.slice(5, 7)}` : '', telefone: tel(a) }));
+    .map(a => ({ id: idDe(a), nome: nomeLimpo(a.name), aniversario: nascimento(a) ? `${nascimento(a).slice(8, 10)}/${nascimento(a).slice(5, 7)}` : '', telefone: tel(a) }));
 }
 
 // Contrato que vence entre `de` e `ate` (AAAA-MM-DD), de aluna ATIVA (trancada fica de fora,
@@ -101,4 +105,4 @@ async function ausentes(dias, opc = {}) {
   return { ausentes: lista, trancadas, trancOk: true };
 }
 
-module.exports = { aniversariantesHoje, exAlunasAniversarioHoje, alunasAniversario, contratosVencendo, ausentes, idDe, brDeIso };
+module.exports = { NASC_PADRAO, nascimento, aniversariantesHoje, exAlunasAniversarioHoje, alunasAniversario, contratosVencendo, ausentes, idDe, brDeIso };

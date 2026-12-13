@@ -885,6 +885,75 @@ def test_fit07_grade_do_circuito_no_express_sem_evo():
 
 
 
+def test_fit08_migracao_das_experimentais_futuras():
+    """FIT-08: leva ao Fitily as experimentais futuras do EVO; simular não grava; nascimento padrão 01/01/2000;
+    sem telefone ou sem e-mail fica para a recepção; rodar de novo não marca em dobro."""
+    import tempfile, shutil, json as _j
+    from datetime import datetime
+    tmp = tempfile.mkdtemp(prefix="sf-")
+    try:
+        fitily = _fit_preparar(tmp)
+        from evo_agendamento import fitily_migracao as mig
+        mig.HIST_FILE = os.path.join(tmp, "experimentais-historico.json")
+        mig.RESULTADO_FILE = os.path.join(tmp, "fitily-migracao-exp.json")
+        aulas = {
+            "1": {"dia": "2030-01-10", "hora": "12:00", "nome": "Ana Teste", "id": "11", "status": "Agendada"},
+            "2": {"dia": "2030-01-10", "hora": "12:00", "nome": "Bia Exemplo", "id": "12", "status": "Agendada"},
+            "3": {"dia": "2030-01-10", "hora": "12:00", "nome": "Carla Modelo", "id": "13", "status": "Agendada"},
+            "4": {"dia": "2030-01-10", "hora": "12:00", "nome": "Dora Cancelou", "id": "14", "status": "Cancelada"},
+            "5": {"dia": "2030-01-08", "hora": "12:00", "nome": "Eva Passada", "id": "15", "status": "Agendada"},
+        }
+        with open(mig.HIST_FILE, "w", encoding="utf-8") as f:
+            _j.dump({"aulas": aulas, "status": {"fim": "2030-01-09T02:30:00"}}, f)
+        with open(fitily.BOOKINGS_FILE, "w", encoding="utf-8") as f:
+            _j.dump([
+                {"nome": "Ana Teste", "telefone": "61 99999-1111", "email": "ana@exemplo.com", "nascimento": "",
+                 "when": "2030-01-10 12:00", "activity": "SlimFit", "origem": "sofia", "idProspect": "11"},
+                {"nome": "Carla Modelo", "telefone": "61 99999-3333", "email": "", "nascimento": "05/03/1990",
+                 "when": "2030-01-10 12:00", "activity": "SlimFit", "origem": "formulario", "idProspect": "13"},
+                {"nome": "Fabi Depois", "telefone": "61 99999-6666", "email": "fabi@exemplo.com", "nascimento": "07/08/1995",
+                 "when": "2030-01-10 12:00", "activity": "SlimFit", "origem": "express"},
+            ], f)
+        agora = datetime(2030, 1, 9, 10, 0)
+
+        ses = _FitSessao(_fit_rotas([_fit_aula("2030-01-10", "12:00")]))
+        r = mig.rodar(executar=False, agora=agora, sessao=ses)
+        assert r["ok"] and not r["executado"]
+        assert not [p for p in ses.pedidos if p["metodo"] != "GET"], "simular não grava no Fitily"
+        sit = {i["nome"]: i for i in r["itens"]}
+        assert set(sit) == {"Ana Teste", "Bia Exemplo", "Carla Modelo", "Fabi Depois"}   # cancelada e passada fora
+        assert sit["Ana Teste"]["situacao"] == "vai" and sit["Ana Teste"]["nascimentoPadrao"]
+        assert sit["Bia Exemplo"]["situacao"] == "sem_dados"
+        assert sit["Carla Modelo"]["situacao"] == "sem_email"
+        assert sit["Fabi Depois"]["situacao"] == "vai" and not sit["Fabi Depois"]["nascimentoPadrao"]
+        assert sit["Fabi Depois"]["fonte"] == "log"
+        txt = open(mig.RESULTADO_FILE, encoding="utf-8").read()
+        assert "ana@exemplo.com" not in txt and "999991111" not in txt and "…1111" in txt   # DAD-03
+
+        # antes da virada não migra
+        fitily.VIRADA_LIBERADA, antes = False, fitily.VIRADA_LIBERADA
+        assert not mig.rodar(executar=True, agora=agora, sessao=ses)["ok"]
+        fitily.VIRADA_LIBERADA = antes
+
+        ses = _FitSessao(_fit_rotas([_fit_aula("2030-01-10", "12:00")]))
+        r = mig.rodar(executar=True, agora=agora, sessao=ses)
+        posts = [p["json"] for p in ses.pedidos if p["metodo"] == "POST"]
+        assert len(posts) == 2 and r["totais"].get("migrada") == 2
+        ana = next(p for p in posts if p["lead"]["name"] == "Ana Teste")
+        assert ana["lead"]["birthDate"] == mig.NASC_PADRAO and ana["lead"]["leadSourceId"] == "instagram"
+        assert ana["notes"] == mig.NOTA
+        fabi = next(p for p in posts if p["lead"]["name"] == "Fabi Depois")
+        assert fabi["lead"]["birthDate"] == "1995-08-07" and fabi["lead"]["leadSourceId"] == "walk-in"
+
+        ses = _FitSessao(_fit_rotas([_fit_aula("2030-01-10", "12:00")]))
+        r = mig.rodar(executar=True, agora=agora, sessao=ses)
+        assert not [p for p in ses.pedidos if p["metodo"] == "POST"], "rodar de novo não marca em dobro"
+        assert r["totais"].get("migrada") == 2
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("test_fit08_migracao_das_experimentais_futuras OK")
+
+
 if __name__ == "__main__":
     test_util()
     test_parse_when_ptbr()
@@ -913,4 +982,5 @@ if __name__ == "__main__":
     test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo()
     test_fit07_grade_do_circuito_no_express_sem_evo()
     test_fit07_ensaio_foto_do_fitily_so_no_arquivo_a_parte()
+    test_fit08_migracao_das_experimentais_futuras()
     print("\nTodos os testes offline passaram. ✅")
