@@ -23,3 +23,11 @@ test('FIT-06 Cadastro Express na loja do Fitily: botão e textos dizem Fitily; n
     assert.ok(!/value="circuito" disabled/.test(fit), 'Circuito liberado no Fitily');
   } finally { amb.limpar(); }
 });
+
+test('FIT-06 SoFIA: a data de nascimento que a lead já deu (prompt da loja pede junto com nome e e-mail) vai no agendamento', () => {
+  const ts = require('fs').readFileSync(require('path').resolve(__dirname, '..', '..', '..', 'ChatBot', 'sofia.ts'), 'utf8');
+  assert.match(ts, /se a lead já informou \(o prompt da loja pode pedir junto com nome e e-mail\), passe em/);
+  assert.match(ts, /nascimento: z\.string\(\)\.optional\(\)\.describe\("Data de nascimento AAAA-MM-DD — passe sempre que a lead tiver informado/);
+  assert.ok(!/só pergunte quando o retorno vier com faltando=nascimento/.test(ts), 'a ferramenta não manda mais esperar o Fitily pedir');
+  assert.match(ts, /if \(extra\.nascimento && \/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(extra\.nascimento\)\) corpo\.nascimento = extra\.nascimento;/);
+});

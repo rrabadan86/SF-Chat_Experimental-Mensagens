@@ -405,7 +405,8 @@ const solicitarAgendamento = tool(
     "o retorno: ok=agendado (confirme com alegria); lotada=ofereça as 'alternativas' e, " +
     "quando a aluna escolher, chame de novo com o novo horário; erro=peça para falar com a " +
     "secretária; faltando=peça só o dado que faltou (não invente nada) e chame de novo com ele. " +
-    "Data de nascimento: só pergunte quando o retorno vier com faltando=nascimento. " +
+    "Data de nascimento: se a lead já informou (o prompt da loja pode pedir junto com nome e e-mail), passe em " +
+    "'nascimento' (AAAA-MM-DD); se o retorno vier com faltando=nascimento, pergunte e chame de novo com ela. " +
     "MAIS DE UMA PESSOA (mãe e filha, amigas): marque UMA de cada vez (uma chamada por pessoa). O telefone " +
     "desta conversa é de quem está falando — para a OUTRA pessoa, peça o telefone DELA com DDD junto com nome " +
     "completo e e-mail e passe em 'telefone'. faltando=telefone_da_outra_pessoa → pergunte o telefone (com DDD) " +
@@ -422,7 +423,7 @@ const solicitarAgendamento = tool(
     telefone: z.string().optional().describe("Telefone com DDD da OUTRA pessoa, quando você marca mais alguém além de quem está conversando (filha, amiga). Para quem está conversando, não precisa."),
     sem_telefone_proprio: z.boolean().optional().describe("true só se a lead disser que a outra pessoa não tem telefone próprio (aí usa o desta conversa)"),
     indicacao: z.string().optional(),
-    nascimento: z.string().optional().describe("Data de nascimento AAAA-MM-DD — só quando o retorno pedir (faltando=nascimento)"),
+    nascimento: z.string().optional().describe("Data de nascimento AAAA-MM-DD — passe sempre que a lead tiver informado; obrigatória quando o retorno pedir (faltando=nascimento)"),
   },
   async ({ nome_completo, email, data, horario, telefone, sem_telefone_proprio, nascimento }) => {
     const conversa = _conversaDaVez;
