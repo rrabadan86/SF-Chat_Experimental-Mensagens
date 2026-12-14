@@ -90,16 +90,20 @@ test('FIT-07 listas de alunas: aniversário pelo nascimento, renovação sem que
   assert.deepStrictEqual(aniv.map(a => [a.id, a.aniversario]), [['501', '09/12'], ['F2', '01/03'], ['503', '09/12']]);
 });
 
-test('FIT-07 ausentes depois da virada: presença de antes (no EVO) não conta; sem presença no Fitily conta do dia da virada', async () => {
+test('FIT-07 ausentes depois da virada: vale a última presença do Fitily (que trouxe o histórico do EVO); sem presença conta da virada; quase todas ausentes = não envia', async () => {
   const o = { hoje: HOJE, todas: ALUNAS, env: {} };
-  // virou há 20 dias: Ana (última presença no Fitily 20/11, depois da virada) está ausente;
+  // Ana (última presença 20/11, trazida do EVO) está ausente mesmo com a virada há 5 dias
+  assert.deepStrictEqual((await listas.ausentes(10, { ...o, desde: '2026-12-04' })).ausentes.map(a => a.nome), ['Ana Lima']);
   assert.deepStrictEqual((await listas.ausentes(10, { ...o, desde: '2026-11-19' })).ausentes.map(a => a.nome), ['Ana Lima']);
-  // virou há 5 dias: ninguém tem 10 dias sem vir contando da virada.
-  assert.deepStrictEqual((await listas.ausentes(10, { ...o, desde: '2026-12-04' })).ausentes, []);
-  // virou há 30 dias e Ana não tem presença no Fitily: ausente desde a virada.
+  // sem presença nenhuma no Fitily: conta do dia da virada
   const semPres = ALUNAS.map(a => a.id === 'F1' ? { ...a, lastAttendanceDate: null } : a);
   const r = (await listas.ausentes(10, { ...o, todas: semPres, desde: '2026-11-09' })).ausentes;
   assert.deepStrictEqual(r.map(a => [a.nome, a.ultima, a.desdeVirada]), [['Ana Lima', '09/11/2026', true]]);
+  assert.deepStrictEqual((await listas.ausentes(10, { ...o, todas: semPres, desde: '2026-12-04' })).ausentes, [], 'virou há 5 dias e sem presença: ainda não');
+  // 12 ativas todas sem vir há mais de 10 dias: as presenças não estão sendo lançadas → erro, nada enviado
+  const base = ALUNAS.find(a => a.id === 'F1');
+  const muitas = Array.from({ length: 12 }, (_, i) => ({ ...base, id: 'M' + i, evoId: null, name: 'Aluna ' + i, phoneE164: '+5561999990' + String(100 + i), lastAttendanceDate: '2026-11-01' }));
+  await assert.rejects(listas.ausentes(10, { ...o, todas: muitas, desde: '2026-12-04' }), /presenças não estão sendo lançadas/);
 });
 
 test('FIT-07 cobrança: só parcela não paga vencida há X+ dias, soma por pessoa, sem link (saldo devedor)', () => {
@@ -151,9 +155,10 @@ test('FIT-07 ensaio nunca envia: só GET no Fitily, não enfileira e grava só o
   assert.strictEqual(r.totais.resumoDia, 0); assert.strictEqual(r.totais.circuito, 0);
   assert.strictEqual(r.totais.vencerMes, 0, 'trancada e quem já renovou não entram'); assert.strictEqual(r.totais.anivMes, 0);
   for (const [k] of ensaio.ENVIOS) assert.ok(k in r.totais, 'todo envio tem total: ' + k);
-  // Antes da virada o ensaio faz de conta que a loja virou hoje: ninguém está ausente ainda,
-  // e os contratos sem assinatura de agora ficam com a recepção (sem criar a base de verdade).
-  assert.strictEqual(r.desde, HOJE); assert.strictEqual(r.totais.ausentes, 0); assert.strictEqual(r.totais.assinatura, 0);
+  // Antes da virada o ensaio faz de conta que a loja virou hoje: a última presença do Fitily
+  // (com o histórico do EVO) já vale — Ana sem vir desde 20/11 está ausente; os contratos sem
+  // assinatura de agora ficam com a recepção (sem criar a base de verdade).
+  assert.strictEqual(r.desde, HOJE); assert.strictEqual(r.totais.ausentes, 1); assert.strictEqual(r.totais.assinatura, 0);
   assert.ok(r.avisos.some(a => /virada/.test(a)));
   assert.strictEqual(require(path.join(SRC, 'fitily-assinatura')).lerBase(), null, 'o ensaio não anota a base das assinaturas');
   assert.ok(r.itens.every(i => typeof i.celular === 'boolean' || i.celular === null), 'o ensaio guarda só se tem celular, não o número');
