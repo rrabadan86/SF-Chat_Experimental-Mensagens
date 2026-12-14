@@ -19,7 +19,7 @@ const RODAR = {
   morning: ['confirmacaoHoje', false], afternoon: ['confirmacaoAmanha', false], followupMorning: ['followupMorning', false], followupAfternoon: ['followupAfternoon', false],
   noShowMorning: ['noShowMorning', false], noShowAfternoon: ['noShowAfternoon', false], aniversariantes: ['aniversariantes', false], aniversarioEx: ['aniversarioEx', false],
   renewal: ['renovacao', false], resumoDia: ['resumoDia', false], venceHoje: ['venceHoje', true], assinaturas: ['assinaturas', true], saidaGrupos: ['saidaGrupos', true],
-  sentimosFalta: ['sentimosFalta', true], inadimplentes: ['inadimplentes', true], inadimplentesHoje: ['inadimplentesHoje', true], freeAntecedencia: ['freeAntecedencia', true],
+  sentimosFalta: ['sentimosFalta', true], ausentes10: ['ausentes', false], inadimplentes: ['inadimplentes', true], inadimplentesHoje: ['inadimplentesHoje', true], freeAntecedencia: ['freeAntecedencia', true],
   encerramentoManha: ['encerramento', true], encerramentoTarde: ['encerramento', true], noShowEncerraManha: ['encerramento', true], noShowEncerraTarde: ['encerramento', true], retomadaEncerra: ['encerramento', true],
   semResposta1: ['semResposta', true], semResposta2: ['semResposta', true], semRespostaEquipe1: ['semRespostaEquipe', true], semRespostaEquipe2: ['semRespostaEquipe', true],
   slotsPushDia: ['slotsPush', true], slotsPushNoite: ['slotsPush', true], gradeFixas: ['gradeFixas', true], ativasFoto: ['ativasFoto', true],

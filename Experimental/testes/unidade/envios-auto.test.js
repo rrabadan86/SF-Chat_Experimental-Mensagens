@@ -51,4 +51,5 @@ test('PAI-13 todo ▶️ Rodar agora da Saúde e do Log aponta para um job que o
     assert.match(exec, new RegExp('\\b' + job + ':'), `${chave} → ${job}: o robô sabe rodar`);
   }
   assert.ok(RODAR.circuitoConvoca && RODAR.circuitoLembrete, 'Circuito tem o botão');
+  assert.ok(RODAR.ausentes10, 'Ausentes há mais de 10 dias tem o botão');
 });
