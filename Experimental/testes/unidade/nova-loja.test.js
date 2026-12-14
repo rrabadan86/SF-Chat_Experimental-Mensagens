@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const { ambienteIsolado } = require('../ajuda');
 
-const FORM = { host: '203.0.113.10', usuario: 'root', senha: 'exemplo-senha-root', studio: 'Studio SlimFit Marista', slug: 'marista', endereco: 'painel-marista', contaDuck: '1', evoUrl: 'https://evo.w12app.com.br/#/app/slimfit/22/inicio', evoEmail: 'robo@x.com', evoSenha: 'exemplo-evo-1', painelSenha: 'exemplo-painel-1', evoDns: 'exemplo-dns', evoToken: 'exemplo-token-1' };
+const FORM = { host: '203.0.113.10', usuario: 'root', senha: 'exemplo-senha-root', studio: 'Studio SlimFit Marista', slug: 'marista', endereco: 'painel-marista', contaDuck: '1', fitilyChave: 'ffk_exemploexemplo1', painelSenha: 'exemplo-painel-1' };
 const TOKEN = '00000000-0000-0000-0000-000000000000'; // token de exemplo (só zeros)
 
 async function comAmb(fn) { const amb = ambienteIsolado(); try { return await fn(amb); } finally { delete process.env.DUCKDNS_TOKEN_1; delete process.env.DUCKDNS_NOME_1; try { fs.rmSync(amb.raiz, { recursive: true, force: true }); } catch (_) {} } }
@@ -34,16 +34,17 @@ test('NOV-02 duckdns: tokens só no .env (nunca para a tela), endereço apontado
   assert.strictEqual(await duck.esperarDns('x.duckdns.org', '203.0.113.10', { tempoMs: 0, resolver: async () => { throw new Error('NXDOMAIN'); }, dormir: async () => {} }), false);
 }));
 
-test('NOV-01 nova loja: o formulário vira dados conferidos (EVO pelo link, endereço do DuckDNS) e aponta o campo com erro', () => comAmb(async (amb) => {
+test('NOV-01 nova loja: o formulário vira dados conferidos (chave do Fitily, endereço do DuckDNS) e aponta o campo com erro', () => comAmb(async (amb) => {
   process.env.DUCKDNS_TOKEN_1 = TOKEN;
   const nl = amb.req('nova-loja');
   const r = nl.lerFormulario(FORM);
   assert.deepStrictEqual(r.erros, []);
   assert.strictEqual(r.d.dominio, 'painel-marista.duckdns.org');
-  assert.deepStrictEqual([r.d.evoTenant, r.d.evoBranch, r.d.porta], ['slimfit', '22', '']);
-  assert.strictEqual(r.segredos.EVO_PASSWORD, 'exemplo-evo-1');
+  assert.strictEqual(r.d.porta, '');
+  assert.strictEqual(r.segredos.FITILY_API_KEY, 'ffk_exemploexemplo1');
+  assert.ok(!Object.keys(r.segredos).some((k) => /^EVO_/.test(k)), 'loja nova não leva nada do EVO');
   assert.strictEqual(nl.lerFormulario({ ...FORM, segundaLoja: '1' }).d.porta, '8081');
-  assert.strictEqual(nl.lerFormulario({ ...FORM, evoUrl: 'https://evo.com/' }).erros[0].campo, 'evoUrl');
+  assert.strictEqual(nl.lerFormulario({ ...FORM, fitilyChave: 'chave-errada' }).erros[0].campo, 'fitilyChave');
   assert.strictEqual(nl.lerFormulario({ ...FORM, slug: 'Loja Nova' }).erros[0].campo, 'slug');
   assert.strictEqual(nl.lerFormulario({ ...FORM, endereco: 'painel marista' }).erros[0].campo, 'endereco');
   delete process.env.DUCKDNS_TOKEN_1;
@@ -56,7 +57,7 @@ test('NOV-01 nova loja: endereço primeiro, depois o servidor; DuckDNS recusou =
   const ordem = [];
   const duckFn = { subdominioDe: (d) => d.replace(/\.duckdns\.org$/, ''), tokenDa: () => TOKEN, atualizarIp: async (o) => { ordem.push('duck:' + o.subdominio + '>' + o.ip); return 'OK'; }, esperarDns: async () => { ordem.push('dns'); return true; } };
   let liberar; const segura = new Promise((r) => { liberar = r; });
-  const remotoFn = { lerEstado: () => null, instalar: async (d, o) => { ordem.push('instalar:' + d.slug + ':' + (o.senha ? 'com-senha' : 'sem')); assert.strictEqual(o.segredos.EVO_PASSWORD, 'exemplo-evo-1'); await segura; return { ok: true, etapa: 'rodando' }; } };
+  const remotoFn = { lerEstado: () => null, instalar: async (d, o) => { ordem.push('instalar:' + d.slug + ':' + (o.senha ? 'com-senha' : 'sem')); assert.strictEqual(o.segredos.FITILY_API_KEY, 'ffk_exemploexemplo1'); await segura; return { ok: true, etapa: 'rodando' }; } };
   assert.deepStrictEqual(nl.iniciar(FORM, { duckFn, remotoFn }), { ok: true, slug: 'marista' });
   await esperar(() => ordem.length === 3);
   assert.strictEqual(nl.iniciar(FORM, { duckFn, remotoFn }).erro, 'Essa instalação já está em andamento.');
@@ -119,12 +120,37 @@ test('NOV-03 conferência: lê o resultado do servidor em itens ✅/❌ com o qu
   assert.match(semEvo.find((i) => i.id === 'evo').detalhe, /recusada/);
 }));
 
+test('NOV-03 conferência da loja no Fitily: chave aceita, origens escolhidas pelo nome e nada de segmentos do EVO', () => comAmb(async (amb) => {
+  const nl = amb.req('nova-loja-remoto');
+  const ok = nl.lerConferencia(['@@FI', 'FITILY_JSON=' + JSON.stringify({ ok: true, total: 5, escolhidas: ['sofia', 'formulario', 'express'], faltam: [] }), '@@SEG', 'SEG=fitily']);
+  const por = Object.fromEntries(ok.map((i) => [i.id, i]));
+  assert.strictEqual(por.fitily.ok, true); assert.strictEqual(por.origens.ok, true);
+  assert.match(por.origens.detalhe, /SofIA, Formulário, Balcão/);
+  assert.ok(!ok.some((i) => i.id === 'evo' || /^seg-/.test(i.id)), 'sem item do EVO');
+  const falta = nl.lerConferencia(['@@FI', 'FITILY_JSON=' + JSON.stringify({ ok: true, total: 2, escolhidas: [], faltam: ['express'] }), '@@SEG', 'SEG=fitily']);
+  assert.match(falta.find((i) => i.id === 'origens').detalhe, /Cadastro Express — escolha em WhatsApp/);
+  const ruim = nl.lerConferencia(['@@FI', 'FITILY_JSON={"ok":false,"erro":"sem-chave"}', '@@SEG', 'SEG=fitily']);
+  assert.match(ruim.find((i) => i.id === 'fitily').detalhe, /Sem a chave do Fitily/);
+  // origens pelo nome: SofIA, Formulário, Balcão; nunca troca o que já foi escolhido
+  const fg = amb.req('fonte-gestao'); const arq = require('path').join(amb.exp, 'data', 'fonte-gestao.json');
+  fg.gravar({ sistema: 'fitily', origens: { sofia: '', formulario: '', express: 'escolhida' } }, arq);
+  const r = fg.preencherOrigensPadrao([{ id: 'a', label: 'SofIA' }, { id: 'b', label: 'Formulario' }, { id: 'c', label: 'Balcão' }, { id: 'escolhida', label: 'Instagram' }], arq);
+  assert.deepStrictEqual(r.origens, { sofia: 'a', formulario: 'b', express: 'escolhida' });
+  assert.deepStrictEqual(r.faltam, []);
+  const fo = amb.req('fitily-origens-padrao');
+  assert.deepStrictEqual(await fo.rodar({ arq, apiFn: { chave: () => '', origens: async () => [] } }), { ok: false, erro: 'sem-chave' });
+  fg.gravar({ sistema: 'evo' }, arq);
+  assert.deepStrictEqual(await fo.rodar({ arq, apiFn: { chave: () => 'ffk_x', origens: async () => { throw new Error('não deveria ler'); } } }), { ok: true, pulado: true }, 'loja no EVO: não mexe');
+}));
+
 test('NOV-03 conferência: o script só lê, não leva segredo na linha de comando e só liga o aquecimento quando pedido', () => comAmb(async (amb) => {
   const nl = amb.req('nova-loja-remoto');
   const est = { slug: 'marista', segundaLoja: false };
   const sc = nl.scriptConferencia(est, { ligarAquecimento: true });
   assert.match(sc, /setup-novo-studio\.sh --slug 'marista' --check --no-git-pull/);
   assert.match(sc, /node src\/conferir-segmentos\.js/);
+  assert.match(sc, /node src\/fitily-origens-padrao\.js/);
+  assert.match(sc, /ehFitily\(\)\?0:1\)" 2>\/dev\/null; then echo "SEG=fitily"/, 'loja no Fitily não procura segmentos no EVO');
   assert.match(sc, /a\.gravar\(d,7\)/, 'aquecimento de 7 dias');
   assert.doesNotMatch(sc, /x-api-key: \$|curl/, 'a chave da IA é lida pelo node, não vai na linha de comando');
   assert.match(nl.scriptConferencia(est, { ligarAquecimento: false }), /AQ=nao-pedido/);
@@ -150,21 +176,19 @@ test('NOV-03 conferência: concluiu → confere sozinha uma vez; o botão não r
   assert.deepStrictEqual([s2.conferindo, s2.conferencia.itens[0].id, conferencias], [false, 'https', 1], 'não confere de novo sozinha');
 }));
 
-test('NOV-01 nova loja: atividade e serviço da experimental (nome ou número) e o serviço do Circuito Slim', () => comAmb(async (amb) => {
-  process.env.DUCKDNS_TOKEN_1 = TOKEN;
-  const nl = amb.req('nova-loja');
-  const a = nl.lerFormulario({ ...FORM, evoAtividade: 'SLIMFIT B', evoServico: '128', circuitoServico: '316' });
-  assert.deepStrictEqual(a.erros, []);
-  assert.deepStrictEqual([a.segredos.EVO_ACTIVITY, a.segredos.EVO_ACTIVITY_ID, a.segredos.EVO_SERVICE, a.segredos.EVO_SERVICE_ID, a.segredos.CIRCUITO_SERVICO], ['SLIMFIT B', undefined, undefined, '128', '316']);
-  assert.deepStrictEqual([a.d.evoAtividade, a.d.evoServico, a.d.circuitoServico], ['SLIMFIT B', '128', '316'], 'guardados para o "Continuar daqui"');
-  assert.strictEqual(nl.lerFormulario({ ...FORM, circuitoServico: 'circuito' }).erros[0].campo, 'circuitoServico');
-  const arq = amb.req('nova-loja-remoto').arquivoSegredos({ CIRCUITO_SERVICO: '316', EVO_ACTIVITY: 'SLIMFIT B' });
-  assert.match(arq, /^EVO_ACTIVITY=/m); assert.match(arq, /^CIRCUITO_SERVICO=/m);
+test('NOV-01 nova loja: nasce no Fitily — o script grava a chave, marca a loja como virada e o --check não exige o EVO', () => comAmb(async (amb) => {
+  const arq = amb.req('nova-loja-remoto').arquivoSegredos({ FITILY_API_KEY: 'ffk_exemploexemplo1' });
+  assert.match(arq, /^FITILY_API_KEY=/m);
   const sh = fs.readFileSync(require('path').resolve(__dirname, '..', '..', 'setup-novo-studio.sh'), 'utf8');
-  assert.match(sh, /CIRCUITO_SERVICO\) CIRCUITO_SERVICO_IN="\$_d"/);
-  assert.match(sh, /> "\$EXP_DIR\/data\/circuito-servico\.txt"/, 'o script grava o serviço onde o painel e o formulário leem');
+  assert.match(sh, /FITILY_API_KEY\) FITILY_KEY_IN="\$_d"; FITILY=1 ;;/);
+  assert.match(sh, /set_env FITILY_API_KEY    "\$FITILY_KEY_IN"   "\$EXP_DIR\/\.env"/);
+  assert.match(sh, /if \[ "\$FITILY" = "1" \] && \[ ! -f "\$EXP_DIR\/data\/fonte-gestao\.json" \]; then/, 'marca a loja como Fitily só se ainda não existir');
+  assert.match(sh, /"sistema": "fitily"/);
+  assert.match(sh, /req FITILY_API_KEY/);
+  assert.match(sh, /if \[ "\$fit" = "1" \]; then\n    echo "  · Fitily \(sistema de gestão\):"/, 'no Fitily o --check não pede EVO');
   assert.match(sh, /scripts\/atualizar\.js" --instalar/, 'a loja nova já sai com o comando slimfit-atualizar');
   assert.match(sh, /scripts\/sofia\.js" --instalar/, 'e com o slimfit-sofia');
+  assert.match(amb.req('nova-loja-remoto').comandoInstalacao({ slug: 'marista', studio: 'X', dominio: 'p.duckdns.org' }), / --fitily --port '8080'/);
 }));
 
 test('NOV-01 nova loja: só no painel do Bueno (NOVA_LOJA liga/desliga; sem ela, segue o Pagamento dos professores)', () => comAmb(async (amb) => {
@@ -179,18 +203,15 @@ test('NOV-01 nova loja: só no painel do Bueno (NOVA_LOJA liga/desliga; sem ela,
   assert.match(rotas, /url\.startsWith\('\/perfis\/novaloja\/'\) && !require\('\.\/nova-loja'\)\.ativa\(\)\) \{ res\.writeHead\(404/, 'e as rotas respondem 404 fora do Bueno');
 }));
 
-test('NOV-01 nova loja: na 1ª vez pede o que o script exige (login e integração do EVO); IA e grupo podem ficar para depois', () => comAmb(async (amb) => {
+test('NOV-01 nova loja: na 1ª vez pede o que o script exige (chave do Fitily); IA e grupo podem ficar para depois', () => comAmb(async (amb) => {
   process.env.DUCKDNS_TOKEN_1 = TOKEN;
   const nl = amb.req('nova-loja');
   const remotoFn = { lerEstado: () => null, instalar: async () => ({ ok: true }) };
   const duckFn = { subdominioDe: () => '', tokenDa: () => TOKEN };
-  for (const [campo] of [['evoDns'], ['evoToken'], ['evoEmail'], ['evoSenha']]) {
-    const r = nl.iniciar({ ...FORM, slug: 'x' + campo.toLowerCase(), [campo]: '' }, { duckFn, remotoFn });
-    assert.strictEqual(r.campo, campo, campo + ' é obrigatório na 1ª vez');
-  }
+  assert.strictEqual(nl.iniciar({ ...FORM, slug: 'semchave', fitilyChave: '' }, { duckFn, remotoFn }).campo, 'fitilyChave', 'chave do Fitily é obrigatória na 1ª vez');
   assert.strictEqual(nl.iniciar({ ...FORM, slug: 'semia', iaChave: '', grupoEquipe: '' }, { duckFn, remotoFn }).ok, true, 'sem IA e sem grupo instala');
   // no "Continuar" (já lançada) não pede de novo: o que já foi gravado vale
-  assert.strictEqual(nl.iniciar({ ...FORM, slug: 'cont', evoDns: '', evoToken: '', evoSenha: '', senha: '', painelSenha: '' }, { duckFn, remotoFn: { ...remotoFn, lerEstado: () => ({ host: FORM.host, passos: { chave: {}, lancada: {} } }) } }).ok, true);
+  assert.strictEqual(nl.iniciar({ ...FORM, slug: 'cont', fitilyChave: '', senha: '', painelSenha: '' }, { duckFn, remotoFn: { ...remotoFn, lerEstado: () => ({ host: FORM.host, passos: { chave: {}, lancada: {} } }) } }).ok, true);
   const sh = fs.readFileSync(require('path').resolve(__dirname, '..', '..', 'setup-novo-studio.sh'), 'utf8');
   assert.doesNotMatch(sh, /\n\s*req ANTHROPIC_API_KEY/, 'a chave da IA vazia não reprova a instalação');
   assert.match(sh, /ANTHROPIC_API_KEY vazio — a SoFIA só responde depois/);

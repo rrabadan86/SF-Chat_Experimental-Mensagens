@@ -8,21 +8,21 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const { ambienteIsolado } = require('../ajuda');
 
-const BOM = { host: '203.0.113.10', usuario: 'root', slug: 'marista', studio: 'Studio SlimFit Marista', dominio: 'painel-marista.duckdns.org', evoTenant: 'slimfit', evoBranch: '22' };
+const BOM = { host: '203.0.113.10', usuario: 'root', slug: 'marista', studio: 'Studio SlimFit Marista', dominio: 'painel-marista.duckdns.org' };
 
 function comAmb(fn) { const amb = ambienteIsolado(); try { return fn(amb, amb.req('nova-loja-remoto')); } finally { try { fs.rmSync(amb.raiz, { recursive: true, force: true }); } catch (_) {} } }
 async function comAmbAsync(fn) { const amb = ambienteIsolado(); try { return await fn(amb, amb.req('nova-loja-remoto')); } finally { try { fs.rmSync(amb.raiz, { recursive: true, force: true }); } catch (_) {} } }
 
 test('NOV-01 nova loja: dados que vão para o comando são conferidos (nada de shell escondido)', () => comAmb((amb, nl) => {
   assert.deepStrictEqual(nl.validar(BOM), []);
-  for (const [campo, ruim] of [['slug', 'Marista'], ['slug', 'a;rm -rf /'], ['host', '1.2.3.4; reboot'], ['dominio', 'x.com/$(id)'], ['evoBranch', '22 && ls'], ['evoTenant', "a'b"], ['usuario', 'root;id'], ['studio', 'linha\nquebrada']]) {
+  for (const [campo, ruim] of [['slug', 'Marista'], ['slug', 'a;rm -rf /'], ['host', '1.2.3.4; reboot'], ['dominio', 'x.com/$(id)'], ['usuario', 'root;id'], ['studio', 'linha\nquebrada']]) {
     const e = nl.validar({ ...BOM, [campo]: ruim });
     assert.ok(e.some((x) => x.campo === campo), `${campo}="${ruim}" devia ser recusado`);
   }
   // o nome da loja pode ter aspas/$ — vai entre aspas simples, nunca interpretado
   const cmd = nl.comandoInstalacao({ ...BOM, studio: `Studio D'Ávila $(reboot) \`id\`` });
   assert.match(cmd, /--studio 'Studio D'\\''Ávila \$\(reboot\) `id`'/);
-  assert.match(cmd, /--tudo --slug 'marista' .*--install-deps --evo-tenant 'slimfit' --evo-branch '22' --port '8080' --domain 'painel-marista\.duckdns\.org' --segredos '\/root\/\.sf-nova-loja-segredos' <\/dev\/null/);
+  assert.match(cmd, /--tudo --slug 'marista' .*--install-deps --fitily --port '8080' --domain 'painel-marista\.duckdns\.org' --segredos '\/root\/\.sf-nova-loja-segredos' <\/dev\/null/);
   assert.match(cmd, /timedatectl set-timezone America\/Sao_Paulo/, 'acerta o fuso antes de subir o pm2');
   assert.doesNotMatch(cmd, /EVO_PASSWORD|ANTHROPIC/, 'segredo nenhum no comando');
   assert.match(nl.comandoInstalacao({ ...BOM, segundaLoja: true }), /git clone -q '[^']+' '\/root\/slimfit-marista'[\s\S]*--port '8081'/);

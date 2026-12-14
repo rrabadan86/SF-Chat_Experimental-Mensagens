@@ -69,19 +69,9 @@ function secaoNovaLoja({ demo = false } = {}) {
         <div><label for="nl_contaDuck">Conta do DuckDNS</label><select id="nl_contaDuck" name="contaDuck" style="width:100%">${opcDuck}</select></div>
         ${campo('endereco', 'Endereço', { ph: 'painel-marista', obrig: true, dica: 'Só o nome (fica nome.duckdns.org). Crie antes no duckdns.org, na conta escolhida.' })}
       </div>
-      <h3 class="nl-t">4. EVO da loja</h3>
+      <h3 class="nl-t">4. Fitily da loja</h3>
       <div class="cfg-grid">
-        ${campo('evoUrl', 'Link do EVO', { ph: 'https://…/#/app/slimfit/22/…', obrig: true, dica: 'Abra o EVO da loja no navegador e copie o endereço da barra: o painel tira dali a rede e o número da unidade.' })}
-        ${campo('evoDns', 'DNS da integração', { dica: 'EVO → Configurações → Integração (API). Obrigatório: sem ele a instalação não liga a loja.' })}
-        ${campo('evoToken', 'Secret Key da integração', { tipo: 'password' })}
-        ${campo('evoEmail', 'E-mail do robô no EVO', { ph: 'robo@loja.com.br' })}
-        ${campo('evoSenha', 'Senha do robô no EVO', { tipo: 'password' })}
-      </div>
-      <p class="quando" style="margin:14px 0 8px"><b>Aula experimental no EVO</b> — pode deixar para depois (WhatsApp → Express, no painel da loja).</p>
-      <div class="cfg-grid">
-        ${campo('evoAtividade', 'Atividade SlimFit', { ph: 'ex.: Aula - SlimFit ou 207', dica: 'A atividade das TURMAS SlimFit no EVO (o nome que aparece em cada turma da agenda), não o nome da loja. Melhor o número: dá para trocar depois em WhatsApp → Cadastro Express.' })}
-        ${campo('evoServico', 'Serviço da aula experimental', { ph: 'Aula experimental', dica: 'O serviço que o EVO "vende" (grátis) na aula experimental do SlimFit. O nome ou o número.' })}
-        ${campo('circuitoServico', 'Serviço do Circuito Slim (número)', { ph: '316', dica: 'O número do serviço da aula experimental do Circuito Slim no EVO (cada loja tem o seu). Sem ele, o Express não marca Circuito. Loja sem Circuito: deixe em branco.' })}
+        ${campo('fitilyChave', 'Chave da API do Fitily', { tipo: 'password', ph: 'ffk_…', dica: 'A gerente cria no Fitily, em Ferramentas → Integrações. Obrigatória na primeira vez: sem ela a instalação não liga a loja. A loja já nasce no Fitily e as origens das leads (SofIA, Formulário, Balcão) são escolhidas sozinhas na conferência.' })}
       </div>
       <h3 class="nl-t">5. SoFIA e equipe <small style="font-weight:400;color:var(--cinza)">— pode deixar para depois</small></h3>
       <div class="cfg-grid">
@@ -106,12 +96,12 @@ function secaoNovaLoja({ demo = false } = {}) {
     t('nlBotao').disabled=true;
     fetch('/perfis/novaloja/iniciar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)}).then(function(r){return r.json();}).then(function(j){
       t('nlBotao').disabled=false; if(!window.sfSalvou(j,f))return;
-      ['senha','evoToken','evoSenha','iaChave','painelSenha'].forEach(function(n){var c=f.elements[n];if(c)c.value='';});
+      ['senha','fitilyChave','iaChave','painelSenha'].forEach(function(n){var c=f.elements[n];if(c)c.value='';});
       nlVer(j.slug);
     }).catch(function(){t('nlBotao').disabled=false;window.sfErroSalvar('Sem resposta do painel. Tente de novo.',{});});
     return false;};
   window.nlContinuar=function(d){var f=t('nlForm');Object.keys(d||{}).forEach(function(k){var c=f.elements[k==='dominio'?'endereco':k];if(!c)return;if(c.type==='checkbox')c.checked=!!d[k];else c.value=(k==='dominio'?String(d[k]).replace(/\\.duckdns\\.org$/,''):d[k]);});
-    if(d.evoTenant)f.elements.evoUrl.value='/app/'+d.evoTenant+'/'+d.evoBranch+'/';f.scrollIntoView({behavior:'smooth'});};
+    f.scrollIntoView({behavior:'smooth'});};
   window.nlVer=function(slug){var a=t('nlAnd');a.hidden=false;a.scrollIntoView({behavior:'smooth'});vez++;var minha=vez;if(timer)clearTimeout(timer);
     (function puxa(){fetch('/perfis/novaloja/status?slug='+encodeURIComponent(slug)).then(function(r){return r.json();}).then(function(s){if(minha!==vez)return;mostra(s);
       var fim=s.fase==='concluida'||s.fase==='parou'||s.fase==='nao-iniciada';timer=setTimeout(puxa,fim?30000:3000);}).catch(function(){if(minha===vez)timer=setTimeout(puxa,5000);});})();};
@@ -124,7 +114,7 @@ function secaoNovaLoja({ demo = false } = {}) {
     var linhas=[].concat(s.painel?s.painel.linhas:[]);if(s.remoto)linhas=linhas.concat(['— no servidor —'],s.remoto.linhas);if(s.erro&&s.fase==='sem-contato')linhas.push('⚠️ '+s.erro);
     var cf=t('nlConf');cf.hidden=s.fase!=='concluida';if(!cf.hidden){cf.textContent='';var h=document.createElement('div');h.className='ui-linha';var b=document.createElement('b');b.textContent='🔎 Conferência da loja';h.appendChild(b);
       var bt=document.createElement('button');bt.type='button';bt.className='ui-btn sec';bt.textContent=s.conferindo?'Conferindo… (até 5 min)':'Conferir de novo';bt.disabled=!!s.conferindo;bt.onclick=function(){bt.disabled=true;bt.textContent='Conferindo… (até 5 min)';fetch('/perfis/novaloja/conferir',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug:s.slug})});};h.appendChild(bt);cf.appendChild(h);
-      var it=(s.conferencia&&s.conferencia.itens)||[];if(!it.length){var p0=document.createElement('p');p0.className='quando';p0.textContent=s.conferindo?'Conferindo o painel, o EVO, a IA e os processos da loja nova…':'Ainda não conferida.';cf.appendChild(p0);}
+      var it=(s.conferencia&&s.conferencia.itens)||[];if(!it.length){var p0=document.createElement('p');p0.className='quando';p0.textContent=s.conferindo?'Conferindo o painel, o Fitily, a IA e os processos da loja nova…':'Ainda não conferida.';cf.appendChild(p0);}
       var ul=document.createElement('ul');ul.style.cssText='margin:8px 0 0;padding-left:0;list-style:none';it.forEach(function(i){var li=document.createElement('li');li.style.cssText='margin:6px 0;overflow-wrap:anywhere';var bb=document.createElement('b');bb.textContent=(i.ok?'✅ ':'❌ ')+i.titulo;li.appendChild(bb);var sp=document.createElement('div');sp.className='quando';sp.textContent=i.detalhe;li.appendChild(sp);ul.appendChild(li);});cf.appendChild(ul);
       if(s.dominio){var lk=document.createElement('div');lk.className='ui-linha';lk.style.marginTop='10px';[['Abrir o painel da loja ↗','/'],['QR do robô ↗','/?view=config'],['QR da SoFIA ↗','/sofia?view=config']].forEach(function(x){var a=document.createElement('a');a.className='ui-btn sec';a.target='_blank';a.rel='noopener';a.href='https://'+s.dominio+x[1];a.textContent=x[0];lk.appendChild(a);});cf.appendChild(lk);
         var dica=document.createElement('p');dica.className='quando';dica.style.margin='8px 0 0';dica.textContent='Para entrar no painel da loja: usuário admin e a senha que você escolheu aqui. Escaneie primeiro o QR do robô (número do Studio) e depois o da SoFIA, com o aquecimento ligado.';cf.appendChild(dica);}}
