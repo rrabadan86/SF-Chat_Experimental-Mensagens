@@ -54,3 +54,10 @@ test('FIT-07 loja no Fitily: Saúde sem a linha do EVO e comparação EVO × Fit
   assert.ok(i > 0);
   assert.match(sch.slice(i, i + 700), /if \(require\('\.\/fonte-robo'\)\.ehFitily\(\)\) \{ log\('🔄 Fitily × EVO: loja já virou/);
 });
+
+test('FIT-07 loja no Fitily: na Saúde a leitura das alunas ativas diz Fitily', () => {
+  const { envioProblemas } = require(path.resolve(__dirname, '..', '..', 'src', 'envios-auto.js'));
+  const sit = { desde: 0, boot: 0, itens: [{ chave: 'ativasFoto', estado: 'ok', previsto: 1, disparo: 1, falha: null }] };
+  assert.match(envioProblemas({ sit, titulos: {}, ativo: () => true, noFitily: true }).todos, /Alunas ativas \(leitura do Fitily\)/);
+  assert.match(envioProblemas({ sit, titulos: {}, ativo: () => true, noFitily: false }).todos, /Alunas ativas \(leitura do EVO\)/);
+});
