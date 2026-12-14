@@ -94,12 +94,30 @@ const FAIXA_PORTAS = [41000, 41999];
 function portaEstaLivre(porta) {
   return new Promise((ok) => { const srv = require('net').createServer(); srv.once('error', () => ok(false)); srv.listen(porta, '127.0.0.1', () => srv.close(() => ok(true))); });
 }
+// Reserva da porta entre os testes que rodam AO MESMO TEMPO (o node --test roda cada
+// arquivo num processo): sem ela, dois testes podiam sortear a mesma porta e um falava com o
+// painel do outro — no CI de 14/12/2026 o perfis.test.js "não conseguiu entrar" com nenhum
+// usuário (eram os do outro teste). A reserva é um arquivo sf-porta-<n>.lock na pasta
+// temporária, criado só se não existe (wx), apagado quando o processo termina; reserva com
+// mais de 10 min é de teste interrompido e pode ser tomada.
+const reservadas = new Set();
+function reservar(porta) {
+  const arq = path.join(os.tmpdir(), `sf-porta-${porta}.lock`);
+  try { fs.writeFileSync(arq, String(process.pid), { flag: 'wx' }); }
+  catch (_) {
+    try { if (Date.now() - fs.statSync(arq).mtimeMs < 10 * 60 * 1000) return false; fs.writeFileSync(arq, String(process.pid)); } catch (_) { return false; }
+  }
+  if (!reservadas.size) process.on('exit', () => { for (const a of reservadas) { try { fs.rmSync(a, { force: true }); } catch (_) {} } });
+  reservadas.add(arq);
+  return true;
+}
 async function portaLivre() {
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 80; i++) {
     const p = FAIXA_PORTAS[0] + Math.floor(Math.random() * (FAIXA_PORTAS[1] - FAIXA_PORTAS[0] + 1));
+    if (!reservar(p)) continue;
     if (await portaEstaLivre(p)) return p;
   }
   throw new Error('nenhuma porta livre na faixa dos testes');
 }
 
-module.exports = { ambienteIsolado, semEsperas, HORA, DIA, aparelhoPush, portaLivre, FAIXA_PORTAS };
+module.exports = { ambienteIsolado, semEsperas, HORA, DIA, aparelhoPush, portaLivre, reservar, FAIXA_PORTAS };
