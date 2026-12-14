@@ -37,6 +37,12 @@ test('PAI-13 envios automáticos com problema: a mesma lista na Saúde e no Log 
   const ok = envioProblemas({ sit: { ...sit, itens: [sit.itens[2]] }, titulos, ativo: () => true });
   assert.strictEqual(ok.problemas.length, 0);
   assert.strictEqual(ok.nota, '');
+  // tabela "Ver todos os horários": ▶️ Rodar agora em toda linha, mesmo sem problema
+  // (Lago Sul 1, 14/12/2026: Ausentes rodou na versão antiga e não havia como forçar)
+  assert.match(ok.todos, /Confirmação — hoje.*▶️ Rodar/s);
+  assert.match(ok.todos, /function sdRodar/, 'o script do botão vem junto quando não há problema');
+  assert.doesNotMatch(r.todos, /function sdRodar/, 'com problema o script já vem na nota (uma vez só)');
+  assert.match(r.todos, /Aniversário — ex-alunas.*▶️ Rodar/s);
 });
 
 test('PAI-13 todo ▶️ Rodar agora da Saúde e do Log aponta para um job que o painel aceita e o robô sabe rodar (Circuito incluído)', () => {

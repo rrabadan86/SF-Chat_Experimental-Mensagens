@@ -63,7 +63,10 @@ function envioProblemas(opts = {}) {
   const falhas = itens.filter(i => i.estado === 'falhou'), perdidos = itens.filter(i => i.estado === 'perdeu');
   const cor = falhas.length ? 'erro' : perdidos.length ? 'warn' : 'ok';
   const pill = falhas.length ? `🔴 ${falhas.length} com falha` : perdidos.length ? `🟡 ${perdidos.length} não rodou` : '🟢 Em dia';
-  const btnRodar = (i) => { const r = RODAR[i.chave]; return r ? ` <button type="button" class="ui-btn sec" style="padding:3px 10px;font-size:.78rem;margin-left:6px" onclick="sdRodar(this,'${r[0]}',${r[1] ? 'true' : 'false'},'${esc(i.chave)}')">▶️ Rodar agora</button><span class="sd-muted sd-rodar-msg" style="margin-left:6px"></span>` : ''; };
+  // curto: na tabela (cabe no celular) — botão menor e o resultado embaixo dele.
+  const btnRodar = (i, curto) => { const r = RODAR[i.chave]; if (!r) return ''; const on = `onclick="sdRodar(this,'${r[0]}',${r[1] ? 'true' : 'false'},'${esc(i.chave)}')"`;
+    return curto ? `<button type="button" class="ui-btn sec" style="padding:2px 8px;font-size:.74rem" title="Rodar agora" ${on}>▶️ Rodar</button><span class="sd-muted sd-rodar-msg" style="display:block;font-size:.74rem;white-space:normal"></span>`
+      : ` <button type="button" class="ui-btn sec" style="padding:3px 10px;font-size:.78rem;margin-left:6px" ${on}>▶️ Rodar agora</button><span class="sd-muted sd-rodar-msg" style="margin-left:6px"></span>`; };
   const linhaProb = (i) => (i.estado === 'falhou'
     ? `🔴 <b>${esc(nomeDe(i.chave))}</b> — falhou em ${dh(i.falha.em)}: <span class="sd-muted">${esc(i.falha.msg)}</span>`
     : `🟡 <b>${esc(nomeDe(i.chave))}</b> — deveria ter rodado em <b>${dh(i.previsto)}</b> e não rodou${i.disparo ? ` <span class="sd-muted">(último disparo: ${dh(i.disparo)})</span>` : ''}`) + btnRodar(i);
@@ -72,8 +75,10 @@ function envioProblemas(opts = {}) {
     ? '<span class="sd-muted">"Não rodou" = o robô estava fora do ar, travado ou reiniciou depois do horário. <b>▶️ Rodar agora</b> pede ao robô para rodar o envio na hora (o resultado aparece ao lado e no <a href="/hoje">Log</a>). Falhas somem daqui no próximo horário do envio (ou depois de 24h).</span>' + SCRIPT_RODAR
     : '';
   const resumo = `${itens.length} envio(s) ligado(s) conferido(s): ${itens.length - falhas.length - perdidos.length} em dia${perdidos.length ? `, <b>${perdidos.length} não rodou</b>` : ''}${falhas.length ? `, <b>${falhas.length} falhou</b>` : ''}.`;
-  const tabela = itens.map(i => `<tr><td>${i.estado === 'falhou' ? '🔴' : i.estado === 'perdeu' ? '🟡' : i.estado === 'aguardando' ? '⚪' : '🟢'} ${esc(nomeDe(i.chave))}</td><td class="sd-muted">${i.previsto ? dh(i.previsto) : '—'}</td><td class="sd-muted">${i.disparo ? dh(i.disparo) : 'ainda não'}</td></tr>`).join('');
-  const todos = `<details><summary class="sd-muted" style="cursor:pointer">Ver todos os horários</summary><div><table style="width:100%;font-size:.84rem;margin-top:6px"><tr><th style="text-align:left">Envio</th><th style="text-align:left">Último horário previsto</th><th style="text-align:left">Último disparo</th></tr>${tabela}</table></div><span class="sd-muted">Conferindo desde ${dh(sit.desde)} · robô iniciado em ${dh(sit.boot)}.</span></details>`;
+  // PAI-13: o ▶️ Rodar agora aparece em TODA linha da tabela (não só quando falhou),
+  // para forçar um envio na hora — ex.: depois de atualizar o robô (decisão do dono, 14/12/2026).
+  const tabela = itens.map(i => `<tr><td>${i.estado === 'falhou' ? '🔴' : i.estado === 'perdeu' ? '🟡' : i.estado === 'aguardando' ? '⚪' : '🟢'} ${esc(nomeDe(i.chave))}</td><td class="sd-muted">${i.previsto ? dh(i.previsto) : '—'}</td><td class="sd-muted">${i.disparo ? dh(i.disparo) : 'ainda não'}</td><td>${btnRodar(i, true)}</td></tr>`).join('');
+  const todos = `<details><summary class="sd-muted" style="cursor:pointer">Ver todos os horários</summary><div><table style="width:100%;font-size:.84rem;margin-top:6px"><tr><th style="text-align:left">Envio</th><th style="text-align:left">Último horário previsto</th><th style="text-align:left">Último disparo</th><th></th></tr>${tabela}</table></div><span class="sd-muted">Conferindo desde ${dh(sit.desde)} · robô iniciado em ${dh(sit.boot)}. <b>▶️ Rodar</b> pede ao robô para rodar o envio na hora (o resultado aparece embaixo do botão e no <a href="/hoje">Log</a>).</span>${problemas.length ? '' : SCRIPT_RODAR}</details>`;
   return { itens, falhas, perdidos, cor, pill, resumo, problemas, nota, todos };
 }
 
