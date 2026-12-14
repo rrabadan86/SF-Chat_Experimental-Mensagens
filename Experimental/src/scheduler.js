@@ -375,7 +375,16 @@ function iniciarFilaJobs() {
 const ERRO_PASSAGEIRO = /navigation timeout|timeout of \d+ ?ms exceeded|net::err_|detached|target closed|protocol error|protocolerror|callfunctionon timed out|runtime\.\w+ timed out|session closed|execution context was destroyed|waiting failed|waiting for selector .* failed|tela de login do evo|econnreset|econnrefused|etimedout|socket hang up|connection closed|most likely because of a navigation|browser has disconnected/i;
 const RETRY_ESPERAS_MS = [2 * 60 * 1000, 5 * 60 * 1000];
 const dormir = (ms) => new Promise(r => setTimeout(r, ms));
-async function comRetry(nome, fn, { antesDeEsperar, depoisDeEsperar } = {}) {
+// PAI-16: anota o que o job fez (quantas mensagens saíram ou por que nenhuma) para o Log.
+function acompanhar(nome) {
+  try { return require('./jobs-resultado').iniciar(nome); } catch (_) { return { fim() {} }; }
+}
+async function comRetry(nome, fn, opts = {}) {
+  const acomp = acompanhar(nome);
+  try { const r = await comRetryExec(nome, fn, opts); acomp.fim(); return r; }
+  catch (e) { acomp.fim(e); throw e; }
+}
+async function comRetryExec(nome, fn, { antesDeEsperar, depoisDeEsperar } = {}) {
   const ctx = atividade.contextoAtual();
   for (let t = 0; ; t++) {
     const enviosAntes = atividade.enviosOk();
@@ -442,7 +451,7 @@ async function runJob(jobName, jobFn, timeoutMs, { retry = true, esperar = true 
 
   try {
     if (retry) await comRetry(jobName, jobFn, { antesDeEsperar: () => { clearTimeout(timeoutHandle); clearTimeout(liberarHandle); }, depoisDeEsperar: () => { minhaVez = donoDaVez; timeoutHandle = armarTimeout(); } });
-    else await jobFn();
+    else { const acomp = acompanhar(jobName); try { await jobFn(); acomp.fim(); } catch (e) { acomp.fim(e); throw e; } }
     log(`✅ Job ${jobName} concluído com sucesso`);
   } catch (error) {
     logError(`Erro no job ${jobName}`, error);

@@ -22,7 +22,7 @@ o teste que a garante e a cobertura.
 | Área | Regras | ✅ | parcial | ❌ | processo |
 |---|---|---|---|---|---|
 | Envios a clientes | 32 | 16 | 8 | 8 | 0 |
-| Painel | 15 | 8 | 2 | 3 | 2 |
+| Painel | 16 | 9 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
 | SoFIA | 20 | 1 | 16 | 3 | 0 |
 | EVO e aula experimental | 22 | 12 | 3 | 7 | 0 |
@@ -31,11 +31,11 @@ o teste que a garante e a cobertura.
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 12 | 3 | 5 | 1 | 3 |
 | Testes | 10 | 5 | 0 | 0 | 5 |
-| **Total** | 142 | 66 | 38 | 24 | 14 |
+| **Total** | 143 | 67 | 38 | 24 | 14 |
 
-Regras de código (sem as de processo): **104 de 128** com teste (66 inteiras, 38 em parte); **24** sem teste.
+Regras de código (sem as de processo): **105 de 129** com teste (67 inteiras, 38 em parte); **24** sem teste.
 
-Testes: 256 no total, 215 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 258 no total, 217 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -94,6 +94,7 @@ Testes: 256 no total, 215 ligados a uma regra. Os outros 41 conferem funções q
 | PAI-13 | Log de envios de hoje mostra os envios automáticos com problema (mesma lista da Saúde) | `envios-auto.js`, `painel-whatsapp.js`, `painel-indicadores.js` | `envios-auto.test.js` › PAI-13 envios automáticos com problema<br>`envios-auto.test.js` › PAI-13 todo ▶️ Rodar agora | ✅ |
 | PAI-14 | Slim Club desligado na unidade (`SLIMCLUB_DESLIGADO=1`): sem aba e páginas com 404 | `slimclub.js`, `painel-mensagens.js`, `painel-base.js` | `slimclub-desligado.test.js` › PAI-14 Slim Club desligado | ✅ |
 | PAI-15 | Menu lateral (`PAINEL_MENU_LATERAL=1`): mesmas telas e permissões, grupo da tela atual aberto | `painel-base.js` | `menu-lateral.test.js` › PAI-15 menu lateral | ✅ |
+| PAI-16 | Log de envios: envios automáticos que rodaram no dia, com quantas mensagens saíram ou "nada a enviar" e o motivo | `jobs-resultado.js`, `scheduler.js`, `painel-whatsapp.js` | `jobs-resultado.test.js` › PAI-16 envios que rodaram: anota<br>`jobs-resultado.test.js` › PAI-16 envios que rodaram: o scheduler | ✅ |
 
 ## Padrão visual (`visual.md`)
 

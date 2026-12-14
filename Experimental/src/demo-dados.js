@@ -528,6 +528,17 @@ gravar(path.join(DATA, 'slimclub-avaliacoes.json'), { recs: recsClub, reclamacoe
 for (const [off, g] of Object.entries(gradeSemanas)) gravar(path.join(DATA, Number(off) === 0 ? 'grade-fixas.json' : `grade-fixas.s${off}.json`), g);
 // Metas do mês (Indicadores → Metas): uma batida, duas no ritmo e duas abaixo, para a tela ter o que mostrar.
 gravar(path.join(DATA, 'metas.json'), { meses: { [hoje.slice(0, 7)]: { ativas: 140, entradas: 26, agendamentos: 45, recebido: 80000, ocupacao: 70 } }, investimento: { [hoje.slice(0, 7)]: 1800 } });
+// PAI-16: o que cada envio automático fez hoje (o Log mostra "nada a enviar" com o motivo)
+{
+  const h = (hh, mm) => new Date(`${hoje}T${hh}:${mm}:00-03:00`).getTime();
+  const um = (ini, enviados, motivo) => ({ vezes: 1, enviados, ultimo: { ini, fim: ini + 4000, enviados, erro: '', motivo } });
+  gravar(path.join(DATA, 'jobs-resultados.json'), { [hoje]: {
+    'Ausentes 10 dias': um(h('06', '10'), 0, 'Nenhuma aluna ativa ausente no período. Nada a enviar.'),
+    'Aniversariantes': um(h('08', '01'), 3, ''),
+    'Job Manhã (hoje)': um(h('08', '32'), 0, 'Sem experimental para o período.'),
+    'Confirmação Aula Experimental': { vezes: 36, enviados: 2, ultimo: { ini: h('09', '00'), fim: h('09', '00'), enviados: 0, erro: '', motivo: 'fila vazia — nada a enviar.' } },
+  } });
+}
 gravar(path.join(DATA, 'jobs-disparos.json'), { desde: new Date(AGORA - 30 * 86400e3).toISOString(), boot: new Date(AGORA - 3 * 86400e3).toISOString(), registrados, disparos, falhas: {} });
 
 // Migração EVO → Fitily (WhatsApp → Configuração → Sistema de gestão): comparação fictícia.

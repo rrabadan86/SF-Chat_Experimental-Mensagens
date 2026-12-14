@@ -1483,6 +1483,32 @@ function paginaHoje(dia) {
     } catch (_) { problemasAuto = ''; }
   }
 
+  // PAI-16: cada envio automático que rodou no dia — quantas mensagens saíram ou por que
+  // nenhuma ("nada a enviar"). O Log só mostrava mensagens que saíram.
+  let rodaram = '';
+  try {
+    const jr = require('./jobs-resultado').doDia(d);
+    if (jr.length) {
+      const { uiTabela } = require('./painel-componentes');
+      const hm = (ms) => ms ? new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }) : '';
+      const res = (r) => {
+        const u = r.ultimo || {};
+        if (u.erro) return { valor: 'erro', html: `<span style="color:var(--erro)">❌ ${esc(u.erro)}</span>` };
+        if (r.enviados) return { valor: 'enviou', html: `✅ ${esc(r.enviados)} mensagem(ns)` };
+        return { valor: 'nada', html: `➖ nada a enviar${u.motivo ? ` <span class="quando" style="margin:0">— ${esc(u.motivo)}</span>` : ''}` };
+      };
+      rodaram = `<div class="sec-t">Envios automáticos que rodaram ${ehHoje ? 'hoje' : 'no dia'} (${jr.length}) ${infoI('Cada envio automático do robô que rodou: quantas mensagens saíram ou por que não saiu nenhuma (ninguém ausente, sem experimental marcada…). O resultado é o da última vez que rodou.')}</div>
+    <div class="card">${uiTabela({ id: 'tbJobsDia', busca: 'Buscar envio…', ordem: { chave: 'hora', dir: 'desc' },
+        linhas: jr.map(r => ({ nome: r.nome, hora: { valor: String((r.ultimo && r.ultimo.ini) || 0), html: hm(r.ultimo && r.ultimo.ini) }, vezes: String(r.vezes), res: res(r) })),
+        colunas: [
+          { chave: 'nome', titulo: 'Envio', celular: 'titulo' },
+          { chave: 'hora', titulo: 'Última vez', info: 'Horário em que rodou pela última vez neste dia.' },
+          { chave: 'vezes', titulo: 'Vezes', num: true, info: 'Quantas vezes rodou no dia (a fila de confirmações roda a cada 15 min).' },
+          { chave: 'res', titulo: 'Resultado', info: 'Mensagens que saíram no dia, ou o motivo de não ter saído nenhuma.' },
+        ] })}</div>`;
+    }
+  } catch (_) { rodaram = ''; }
+
   const corpo = `<div class="wrap">
     <style>
       .pvmore{margin-top:2px}
@@ -1518,6 +1544,7 @@ function paginaHoje(dia) {
     </div>
     <div class="ui-secoes">
     ${problemasAuto}
+    ${rodaram}
     <div class="sec-t">Por tipo de envio</div>
     <div class="card">
       ${jobs || '<div class="vazio">Nenhum envio registrado ' + (ehHoje ? 'hoje' : 'neste dia') + ' ainda.</div>'}
