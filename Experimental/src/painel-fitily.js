@@ -214,7 +214,7 @@ function pagina() {
   </div>`;
 
   const cardComp = `<div class="card" id="cardFiComp">
-    <div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">🔍 Comparação EVO × Fitily ${infoI('Todo dia às 06:20 (depois da foto das alunas ativas do EVO) o robô lê o Fitily e compara. Só lê: não envia mensagem e não muda nada no Fitily nem no EVO. O botão "Comparar agora" faz o mesmo na hora.')}</h2>
+    <div class="chead" style="margin-bottom:2px"><h2 style="font-size:.98rem">🔍 Comparação EVO × Fitily ${infoI('Todo dia às 06:20 (depois da foto das alunas ativas do EVO) o robô lê o Fitily e compara. Só lê: não envia mensagem e não muda nada no Fitily nem no EVO. O botão "Comparar agora" faz o mesmo na hora. Depois da virada a comparação diária não roda mais (o EVO deixa de ser atualizado); o botão continua.')}</h2>
       <button type="button" class="ui-btn" id="fiCompBtn" onclick="fiComparar()" style="margin-left:auto"${tem ? '' : ' disabled'}>Comparar agora</button></div>
     ${r && r.em ? `<p class="quando" style="margin:2px 0 0">Última comparação: <b>${esc(quando(r.em))}</b>.</p>` : `<p class="vazio" style="margin:6px 0 0">${tem ? 'Ainda não comparou. Clique em "Comparar agora".' : 'Salve a chave do Fitily para começar a comparar.'}</p>`}
     ${r && r.ok === false && r.erro ? `<div class="aviso err" style="margin:10px 0 0">⚠️ A última tentativa (${esc(quando(r.erroEm))}) não deu certo: ${esc(r.erro)}${r.em ? ' Os números abaixo são da comparação anterior.' : ''}</div>` : ''}
