@@ -84,13 +84,16 @@ async function ausentes(dias, opc = {}) {
   const trancDias = Math.max(parseInt((opc.env || process.env).TRANC_LOOKBACK_DIAS || '30', 10), dias + 20);
   const desdeTranc = somarDias(hoje, -trancDias);
   const lista = [], trancadas = [];
-  // Dia da virada: as presenças de antes ficaram no EVO, então a contagem começa nele —
-  // ninguém vira ausente só porque o Fitily ainda não tem as presenças dela.
+  // A última presença do Fitily já traz o histórico do EVO (a migração levou as presenças:
+  // Lago Sul 1, 14/12/2026 — as 91 ativas com presença até 12/12), então vale como está
+  // (decisão do dono, 14/12/2026). Só quem NÃO tem presença no Fitily conta do dia da virada.
   const desde = opc.desde !== undefined ? opc.desde : require('./fonte-gestao').desdeVirada();
+  let ativas = 0;
   for (const a of await lerTodas(opc)) {
     if (!ehAtivaOuTrancada(a)) continue;
+    ativas++;
     let ult = String(a.lastAttendanceDate || '').slice(0, 10);
-    const semPresenca = !!desde && (!ult || ult < desde);
+    const semPresenca = !ult && !!desde;
     if (semPresenca) ult = desde;
     if (!ult || ult > corte) continue;      // sem presença registrada (e sem virada) não entra: não dá para dizer há quantos dias
     const item = { nome: nomeLimpo(a.name), ultima: brDeIso(ult), telefone: tel(a) };
@@ -101,6 +104,11 @@ async function ausentes(dias, opc = {}) {
       trancadas.push({ ...item, nomeNorm: norm(a.name), fim: tr ? brDeIso(tr.endDate) : '', motivo: tr ? (tr.kind || '') : '',
         status: tr && tr.endDate && tr.endDate < hoje ? 'Encerrado' : 'Ativo' });
     } else lista.push(item);
+  }
+  // Leitura suspeita: quase todas "ausentes" quer dizer que as presenças não estão sendo
+  // lançadas no Fitily — não envia (ENV-02) e o erro avisa a equipe.
+  if (lista.length >= 10 && lista.length > ativas * 0.4) {
+    throw new Error(`${lista.length} de ${ativas} alunas sem presença há ${dias}+ dias no Fitily — parece que as presenças não estão sendo lançadas lá; não enviei nada.`);
   }
   return { ausentes: lista, trancadas, trancOk: true };
 }

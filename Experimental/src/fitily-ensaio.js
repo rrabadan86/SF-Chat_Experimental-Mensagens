@@ -148,7 +148,7 @@ async function montar({ hoje = hojeSP(), opc = {}, env = process.env, apiMod = a
       const lista = (await listas.ausentes(cfg.diasAusente, o)).ausentes;
       for (const d of sf.decidir(lista, { hoje, cfg })) if (d.etapa) add('sentimosFalta', d.nome, `${d.etapa}ª mensagem · ${d.dias} dias sem vir`, d.telefone);
     });
-    if (desde >= hoje) avisos.push('Ausentes e "Sentimos sua falta": as presenças contam a partir do dia da virada (as de antes ficaram no EVO). Por isso, nos primeiros dias depois da virada, ninguém entra nessas listas.');
+    avisos.push('Ausentes e "Sentimos sua falta": vale a última presença do Fitily, que já traz o histórico do EVO. Depois da virada, as presenças precisam ser lançadas no Fitily — se quase todas aparecerem sem presença, o robô não envia e avisa.');
   }
 
   await passo('foto', async () => {

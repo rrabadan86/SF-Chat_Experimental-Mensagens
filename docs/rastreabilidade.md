@@ -22,7 +22,7 @@ o teste que a garante e a cobertura.
 | Área | Regras | ✅ | parcial | ❌ | processo |
 |---|---|---|---|---|---|
 | Envios a clientes | 32 | 16 | 8 | 8 | 0 |
-| Painel | 15 | 8 | 2 | 3 | 2 |
+| Painel | 16 | 9 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
 | SoFIA | 20 | 1 | 16 | 3 | 0 |
 | EVO e aula experimental | 22 | 12 | 3 | 7 | 0 |
@@ -30,12 +30,12 @@ o teste que a garante e a cobertura.
 | Dados e segredos | 8 | 5 | 1 | 0 | 2 |
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 12 | 3 | 5 | 1 | 3 |
-| Testes | 10 | 5 | 0 | 0 | 5 |
-| **Total** | 142 | 66 | 38 | 24 | 14 |
+| Testes | 10 | 6 | 0 | 0 | 4 |
+| **Total** | 143 | 68 | 38 | 24 | 13 |
 
-Regras de código (sem as de processo): **104 de 128** com teste (66 inteiras, 38 em parte); **24** sem teste.
+Regras de código (sem as de processo): **106 de 130** com teste (68 inteiras, 38 em parte); **24** sem teste.
 
-Testes: 256 no total, 215 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 260 no total, 219 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -94,6 +94,7 @@ Testes: 256 no total, 215 ligados a uma regra. Os outros 41 conferem funções q
 | PAI-13 | Log de envios de hoje mostra os envios automáticos com problema (mesma lista da Saúde) | `envios-auto.js`, `painel-whatsapp.js`, `painel-indicadores.js` | `envios-auto.test.js` › PAI-13 envios automáticos com problema<br>`envios-auto.test.js` › PAI-13 todo ▶️ Rodar agora | ✅ |
 | PAI-14 | Slim Club desligado na unidade (`SLIMCLUB_DESLIGADO=1`): sem aba e páginas com 404 | `slimclub.js`, `painel-mensagens.js`, `painel-base.js` | `slimclub-desligado.test.js` › PAI-14 Slim Club desligado | ✅ |
 | PAI-15 | Menu lateral (`PAINEL_MENU_LATERAL=1`): mesmas telas e permissões, grupo da tela atual aberto | `painel-base.js` | `menu-lateral.test.js` › PAI-15 menu lateral | ✅ |
+| PAI-16 | Log de envios: envios automáticos que rodaram no dia, com quantas mensagens saíram ou "nada a enviar" e o motivo | `jobs-resultado.js`, `scheduler.js`, `painel-whatsapp.js` | `jobs-resultado.test.js` › PAI-16 envios que rodaram: anota<br>`jobs-resultado.test.js` › PAI-16 envios que rodaram: o scheduler | ✅ |
 
 ## Padrão visual (`visual.md`)
 
@@ -154,7 +155,7 @@ Testes: 256 no total, 215 ligados a uma regra. Os outros 41 conferem funções q
 | FIT-03 | Fitily: até 4 pedidos/s, nova tentativa no 429/5xx, blocos de 62 dias, todas as páginas | `fitily-api.js` | `fitily.test.js` › FIT-03 limite | ✅ |
 | FIT-04 | Comparação EVO × Fitily só lê; ativas pelo critério do EVO, casadas pelo número do EVO | `fitily-comparar.js`, `scheduler.js`, `painel-fitily.js` | `fitily.test.js` › FIT-04 comparação:<br>`fitily.test.js` › FIT-04 comparação nunca | ✅ |
 | FIT-05 | Origem das leads no Fitily: uma por canal, só da lista do Fitily | `fonte-gestao.js`, `painel-fitily.js` | `fitily.test.js` › FIT-05 origem | ✅ |
-| FIT-06 | Experimental pelo Fitily: mesma grade/retorno; só POST /trial-bookings; telefone de outra pessoa, aluna ou ex-aluna não marca; nascimento; AGE-01 pelo nosso log | `agendamento_evo/evo_agendamento/fitily.py`, `agendamento_evo/evo_agendamento/orchestrator.py`, `agendamento_evo/formulario_web/app.py`, `ChatBot/sofia.ts`, `painel-whatsapp.js` | `test_offline.py` › test_fit06_grade_do_fitily_no_formato_do_evo<br>`test_offline.py` › test_fit06_marcar_lead_nova_com_origem_do_canal<br>`test_offline.py` › test_fit06_telefone_de_outra_pessoa_aluna_e_ex_aluna_nao_marca<br>`test_offline.py` › test_fit06_respostas_do_fitily<br>`test_offline.py` › test_fit06_age01_no_fitily_pelo_nosso_log<br>`test_offline.py` › test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada | parcial: rotas do Flask sem teste (o CI não tem Flask); conferido no Fitily de testes |
+| FIT-06 | Experimental pelo Fitily: mesma grade/retorno; só POST /trial-bookings; telefone de outra pessoa, aluna ou ex-aluna não marca; nascimento; AGE-01 pelo nosso log | `agendamento_evo/evo_agendamento/fitily.py`, `agendamento_evo/evo_agendamento/orchestrator.py`, `agendamento_evo/formulario_web/app.py`, `ChatBot/sofia.ts`, `painel-whatsapp.js` | `test_offline.py` › test_fit06_grade_do_fitily_no_formato_do_evo<br>`test_offline.py` › test_fit06_marcar_lead_nova_com_origem_do_canal<br>`test_offline.py` › test_fit06_telefone_de_outra_pessoa_aluna_e_ex_aluna_nao_marca<br>`test_offline.py` › test_fit06_respostas_do_fitily<br>`test_offline.py` › test_fit06_age01_no_fitily_pelo_nosso_log<br>`test_offline.py` › test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada<br>`express-sistema.test.js` › FIT-06 Cadastro Express na loja do Fitily | parcial: rotas do Flask sem teste (o CI não tem Flask); conferido no Fitily de testes |
 | FIT-07 | Robô pelo Fitily só na loja que virou, nas mesmas formas do EVO; cobrança sem link; jobs só do EVO não rodam; ensaio nunca envia | `fonte-robo.js`, `fitily-scraper.js`, `fitily-alunas.js`, `fitily-cobranca.js`, `fitily-assinatura.js`, `fitily-ensaio.js`, `agendamento_evo/run_ativas_foto.py` | `fitily-robo.test.js` › FIT-07 o robô só lê do Fitily na loja que virou<br>`fitily-robo.test.js` › FIT-07 experimental do Fitily na forma da linha do EVO<br>`fitily-robo.test.js` › FIT-07 listas de alunas<br>`fitily-robo.test.js` › FIT-07 ausentes depois da virada<br>`fitily-robo.test.js` › FIT-07 cobrança:<br>`fitily-robo.test.js` › FIT-07 cobrança desligada<br>`fitily-robo.test.js` › FIT-07 ensaio nunca envia<br>`fitily-robo.test.js` › FIT-07 assinatura no Fitily<br>`test_offline.py` › test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo<br>`test_offline.py` › test_fit07_grade_do_circuito_no_express_sem_evo<br>`test_offline.py` › test_fit07_ensaio_foto_do_fitily_so_no_arquivo_a_parte | parcial: os jobs inteiros (com WhatsApp) só na virada; leituras conferidas no Fitily de testes |
 | FIT-08 | Migração das experimentais futuras na virada: simular não grava; sem telefone/e-mail fica para a recepção; nascimento padrão 01/01/2000 ignorado pelo robô; não marca em dobro | `agendamento_evo/evo_agendamento/fitily_migracao.py`, `agendamento_evo/migrar_experimentais_fitily.py`, `painel-fitily.js`, `painel-mensagens.js`, `fitily-alunas.js` | `test_offline.py` › test_fit08_migracao_das_experimentais_futuras<br>`test_offline.py` › test_fit08_lead_que_ja_existe_no_fitily_sem_nascimento<br>`fitily.test.js` › FIT-08 nascimento padrão | ✅ |
 | FIT-09 | Assinaturas EVO × Fitily: lista quem assinou no EVO e está sem assinatura no Fitily (recepção marca à mão); só lê | `fitily-assinaturas-evo.js`, `painel-fitily.js`, `painel-mensagens.js` | `fitily-assinaturas-evo.test.js` › FIT-09 assinaturas EVO × Fitily<br>`fitily-assinaturas-evo.test.js` › FIT-09 assinaturas: planilha | ✅ |
@@ -222,7 +223,7 @@ Testes: 256 no total, 215 ligados a uma regra. Os outros 41 conferem funções q
 | TST-01 | Teste nunca toca dado real (`ambienteIsolado`) | `testes/ajuda.js`, `testes/bloqueios.js` | — | processo |
 | TST-02 | Regra nova → teste e linha nesta matriz | `docs/rastreabilidade.md`, `scripts/matriz.js`, `scripts/testar-alteracao.js` | `matriz.test.js` › TST-02 a matriz tem<br>`matriz.test.js` › TST-02 a matriz só cita<br>`matriz.test.js` › TST-02 a matriz: todo teste<br>`matriz.test.js` › TST-02 a matriz: o resumo | ✅ |
 | TST-03 | Tela nova entra em `TELAS` | `testes/tela/telas.js` | — | processo |
-| TST-04 | Porta de teste por `portaLivre()` | `testes/ajuda.js` | — | processo |
+| TST-04 | Porta de teste por `portaLivre()`, reservada entre os testes que rodam juntos | `testes/ajuda.js` | `portas-teste.test.js` › TST-04 portas de teste | ✅ |
 | TST-05 | Teste instável: achar a causa | `testes/ajuda.js` | — | processo |
 | TST-06 | Bateria completa antes do PR; CI ✓ | `.github/workflows/ci.yml` | — | processo |
 | TST-07 | "Hoje" vem de `relogio.js`; teste fixa com `SF_AGORA` | `relogio.js` | `datas.test.js` › relógio | ✅ |

@@ -528,6 +528,17 @@ gravar(path.join(DATA, 'slimclub-avaliacoes.json'), { recs: recsClub, reclamacoe
 for (const [off, g] of Object.entries(gradeSemanas)) gravar(path.join(DATA, Number(off) === 0 ? 'grade-fixas.json' : `grade-fixas.s${off}.json`), g);
 // Metas do mês (Indicadores → Metas): uma batida, duas no ritmo e duas abaixo, para a tela ter o que mostrar.
 gravar(path.join(DATA, 'metas.json'), { meses: { [hoje.slice(0, 7)]: { ativas: 140, entradas: 26, agendamentos: 45, recebido: 80000, ocupacao: 70 } }, investimento: { [hoje.slice(0, 7)]: 1800 } });
+// PAI-16: o que cada envio automático fez hoje (o Log mostra "nada a enviar" com o motivo)
+{
+  const h = (hh, mm) => new Date(`${hoje}T${hh}:${mm}:00-03:00`).getTime();
+  const um = (ini, enviados, motivo) => ({ vezes: 1, enviados, ultimo: { ini, fim: ini + 4000, enviados, erro: '', motivo } });
+  gravar(path.join(DATA, 'jobs-resultados.json'), { [hoje]: {
+    'Ausentes 10 dias': um(h('06', '10'), 0, 'Nenhuma aluna ativa ausente no período. Nada a enviar.'),
+    'Aniversariantes': um(h('08', '01'), 3, ''),
+    'Job Manhã (hoje)': um(h('08', '32'), 0, 'Sem experimental para o período.'),
+    'Confirmação Aula Experimental': { vezes: 36, enviados: 2, ultimo: { ini: h('09', '00'), fim: h('09', '00'), enviados: 0, erro: '', motivo: 'fila vazia — nada a enviar.' } },
+  } });
+}
 gravar(path.join(DATA, 'jobs-disparos.json'), { desde: new Date(AGORA - 30 * 86400e3).toISOString(), boot: new Date(AGORA - 3 * 86400e3).toISOString(), registrados, disparos, falhas: {} });
 
 // Migração EVO → Fitily (WhatsApp → Configuração → Sistema de gestão): comparação fictícia.
@@ -546,7 +557,7 @@ gravar(path.join(DATA, 'fitily-comparacao.json'), { ok: true, em: AGORA - 2 * 36
 gravar(path.join(DATA, 'fitily-ensaio.json'), { ok: true, em: AGORA - 3600e3, duracaoMs: 2600, hoje,
   totais: { expHoje: 2, expAmanha: 1, followUp: 1, faltas: 0, resumoDia: 2, circuito: 1, boasVindas: 1, indicacao: 0, renovacao: 2, venceHoje: 0,
     saidaGrupos: 0, vencerMes: 0, anivMes: 0, aniversario: 1, aniversarioEx: 0, ausentes: 1, sentimosFalta: 0, assinatura: 0, cobranca: 0 }, erros: [], desde: hoje,
-  avisos: ['Ausentes e "Sentimos sua falta": as presenças contam a partir do dia da virada (as de antes ficaram no EVO). Por isso, nos primeiros dias depois da virada, ninguém entra nessas listas.', 'Cobrança: desligada na loja Fitily (a baixa dos pagamentos é manual, então o robô cobraria quem já pagou). Nada é cobrado pelo robô até você decidir como ligar.'],
+  avisos: ['Ausentes e "Sentimos sua falta": vale a última presença do Fitily, que já traz o histórico do EVO. Depois da virada, as presenças precisam ser lançadas no Fitily — se quase todas aparecerem sem presença, o robô não envia e avisa.', 'Cobrança: desligada na loja Fitily (a baixa dos pagamentos é manual, então o robô cobraria quem já pagou). Nada é cobrado pelo robô até você decidir como ligar.'],
   itens: [
     { envio: 'followUp', nome: 'Sofia Ramos', detalhe: 'fez a aula ontem às 07:00', celular: true },
     { envio: 'resumoDia', nome: 'Larissa Gomes', detalhe: 'fez a experimental (07:00)', celular: null },

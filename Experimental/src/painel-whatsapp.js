@@ -692,6 +692,10 @@ function paginaExpress(aviso, erro) {
   const circId = lerCircuitoServico();
   const slim = lerSlimfitEvo();
   const gradeDias = lerGradeDias();
+  // Loja que virou para o Fitily (FIT-02): os textos dizem o sistema certo e a parte do EVO some.
+  const noFitily = (() => { try { return require('./fonte-gestao').sistema() === 'fitily'; } catch (_) { return false; } })();
+  const SIS = noFitily ? 'Fitily' : 'EVO';
+  const circOk = noFitily || !!circId; // no Fitily a grade do Circuito vem de lá (não precisa do serviço do EVO)
   // Cabeçalho de seção (ícone + título + subtítulo) — fica DENTRO do painel colorido.
   const cab = (ic, tit, sub) => `<div style="display:flex;align-items:center;gap:12px;margin:2px 2px 12px"><span style="font-size:1.5rem;line-height:1;flex:none">${ic}</span><div style="min-width:0"><div style="font-family:'Manrope','Inter',sans-serif;font-weight:800;font-size:1.05rem;color:var(--tinta);line-height:1.15">${tit}</div><div style="font-size:.82rem;color:var(--cinza)">${sub}</div></div></div>`;
 
@@ -699,15 +703,15 @@ function paginaExpress(aviso, erro) {
   const secExpress = !podeExpress ? '' : `
     <section style="margin:4px 0 24px">
       <div style="border:1px solid var(--linha);border-left:5px solid var(--teal);border-radius:14px;background:var(--teal-soft);padding:13px 13px 4px">
-      ${cab('📅', 'Cadastro express', 'Agenda a aula experimental no EVO — sem precisar de conversa')}
+      ${cab('📅', 'Cadastro express', `Agenda a aula experimental no ${SIS} — sem precisar de conversa`)}
       <div class="card" style="margin:0 0 9px">
-        <div style="margin:0 0 14px;font-size:.86rem;color:var(--cinza)">Para quem chegou <b>por telefone ou no balcão</b>. Marca no <b>EVO</b>, envia a <b>confirmação no WhatsApp</b> e aplica a tag <b>“agendou”</b> — igual quando a SoFIA agenda.</div>
+        <div style="margin:0 0 14px;font-size:.86rem;color:var(--cinza)">Para quem chegou <b>por telefone ou no balcão</b>. Marca no <b>${SIS}</b>, envia a <b>confirmação no WhatsApp</b> e aplica a tag <b>“agendou”</b> — igual quando a SoFIA agenda.</div>
         <label>Aula experimental de</label>
         <div class="ex-tipos" role="radiogroup" aria-label="Aula experimental de">
           <label class="ex-tipo"><input type="radio" name="exTipo" value="" checked><span>💪 SlimFit</span></label>
-          <label class="ex-tipo"${circId ? '' : ' title="Configure o id do serviço do Circuito no EVO (abaixo)"'}><input type="radio" name="exTipo" value="circuito"${circId ? '' : ' disabled'}><span>🔁 Circuito Slim</span></label>
+          <label class="ex-tipo"${circOk ? '' : ' title="Configure o id do serviço do Circuito no EVO (abaixo)"'}><input type="radio" name="exTipo" value="circuito"${circOk ? '' : ' disabled'}><span>🔁 Circuito Slim</span></label>
         </div>
-        ${circId ? '' : '<p class="quando" style="margin:-4px 0 12px">Circuito Slim: falta informar o <b>id do serviço</b> da aula experimental do circuito no EVO (no fim deste quadro).</p>'}
+        ${circOk ? '' : '<p class="quando" style="margin:-4px 0 12px">Circuito Slim: falta informar o <b>id do serviço</b> da aula experimental do circuito no EVO (no fim deste quadro).</p>'}
         <label>Nome completo</label>
         <input id="exNome" type="text" placeholder="Nome da aluna" autocomplete="off">
         <div style="display:flex;gap:14px;flex-wrap:wrap">
@@ -719,10 +723,10 @@ function paginaExpress(aviso, erro) {
           <div style="flex:1 1 170px;min-width:0"><label>Data</label><input type="date" id="exData" value="${hoje}" min="${hoje}" max="${(function(){ const d = new Date(hoje + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + gradeDias - 1); return d.toISOString().slice(0, 10); })()}"></div>
           <div style="flex:1 1 160px;min-width:0"><label style="display:flex;align-items:center;justify-content:space-between;gap:8px">Horário <button type="button" id="exRefresh" onclick="exAtualizarGrade()" title="Buscar a grade atualizada no EVO agora" style="border:1px solid var(--linha);background:#fff;color:var(--teal);border-radius:8px;padding:2px 9px;font-size:.74rem;font-weight:600;cursor:pointer;line-height:1.5">🔄 atualizar</button></label><select id="exHora"><option value="">carregando horários…</option></select></div>
         </div>
-        <div class="acts" style="margin-top:18px"><button type="button" class="save" id="exBtn" onclick="exAgendar()" style="width:100%;padding:12px 20px;font-size:1rem;font-weight:600">📅 Agendar no EVO</button></div>
+        <div class="acts" style="margin-top:18px"><button type="button" class="save" id="exBtn" onclick="exAgendar()" style="width:100%;padding:12px 20px;font-size:1rem;font-weight:600">📅 Agendar no ${SIS}</button></div>
         <div id="exMsg" class="aviso" style="display:none"></div>
       </div>
-      ${sess.admin ? `<details class="ex-cfg"${circId && slim.servico && slim.atividade ? '' : ' open'}><summary>⚙️ Aula experimental no EVO — atividade e serviço (SlimFit e Circuito)</summary>
+      ${sess.admin && !noFitily ? `<details class="ex-cfg"${circId && slim.servico && slim.atividade ? '' : ' open'}><summary>⚙️ Aula experimental no EVO — atividade e serviço (SlimFit e Circuito)</summary>
         <form method="POST" action="/agendar/servicos-evo" style="margin:8px 0 4px">
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <div style="flex:1 1 180px;min-width:0"><label style="margin:0 0 4px">SlimFit — atividade</label><input type="text" name="slimAtividade" maxlength="80" value="${esc(slim.atividade)}" placeholder="ex.: 207 ou Aula - SlimFit"></div>
@@ -746,7 +750,7 @@ function paginaExpress(aviso, erro) {
   });
   // Normaliza p/ DDI 55 (o EVO e a confirmação por WhatsApp esperam o número cheio).
   function exNormTel(s){ var d=exSoDig(s); if(d.length===10||d.length===11) d='55'+d; return d; }
-  function exBtnOn(on){ var b=document.getElementById('exBtn'); if(b){ b.disabled=!on; b.textContent=on?'Agendar no EVO':'Agendando…'; } }
+  function exBtnOn(on){ var b=document.getElementById('exBtn'); if(b){ b.disabled=!on; b.textContent=on?'Agendar no ${SIS}':'Agendando…'; } }
   // Erros conhecidos do EVO em português claro (o original fica entre parênteses).
   function exErroEvo(d){
     d=String(d||'erro no EVO');
@@ -826,7 +830,7 @@ function paginaExpress(aviso, erro) {
     if(!data||!hora){ exStatus('Escolha a data e o horário.','err'); return; }
     var when=data+' '+hora; // AAAA-MM-DD HH:MM (o EVO/form entende)
     exBtnOn(false);
-    exStatus(acaoDup==='novo'?'⏳ Criando um cadastro novo…':(acaoDup==='sobrescrever'?'⏳ Atualizando o cadastro existente…':'⏳ Agendando…'));
+    exStatus(acaoDup==='novo'?'⏳ Criando um cadastro novo…':(acaoDup==='sobrescrever'?'⏳ Atualizando o cadastro existente…':'⏳ Agendando no ${SIS}…'));
     fetch('/sofia/agendar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chave:tel,nome:nome,email:email,when:when,origem:'express',acao_duplicado:acaoDup,tipo:exTipo(),nascimento:nasc})})
       .then(function(r){return r.json();}).then(function(j){
         if(!j||!j.ok||!j.id){ exStatus('❌ '+exEsc((j&&j.erro)||'falha ao enviar'),'err'); exBtnOn(true); return; }
@@ -838,7 +842,7 @@ function paginaExpress(aviso, erro) {
             if(!res){ if(n>40){ exStatus('⏳ Ainda processando… confira em instantes.'); exBtnOn(true); return; } setTimeout(poll,1500); return; }
             exBtnOn(true);
             if(res.ok){
-              exStatus('✅ Agendada no EVO'+(exTipo()==='circuito'?' (<b>Circuito Slim</b>)':'')+' para <b>'+exEsc(res.when||when)+'</b>! A confirmação foi para a fila do WhatsApp.'+(res.aviso?'<br><small>⚠️ '+exEsc(res.aviso)+'</small>':''));
+              exStatus('✅ Agendada no ${SIS}'+(exTipo()==='circuito'?' (<b>Circuito Slim</b>)':'')+' para <b>'+exEsc(res.when||when)+'</b>! A confirmação foi para a fila do WhatsApp.'+(res.aviso?'<br><small>⚠️ '+exEsc(res.aviso)+'</small>':''));
               document.getElementById('exNome').value=''; document.getElementById('exTel').value='';
               document.getElementById('exEmail').value=''; document.getElementById('exNasc').value=''; document.getElementById('exHora').value=''; exCarregarSlots();
               document.getElementById('exNome').focus();
@@ -866,17 +870,17 @@ function paginaExpress(aviso, erro) {
   const secAgendar = !podeAgendar ? '' : `
     <section style="margin:4px 0 8px">
       <div style="border:1px solid var(--linha);border-left:5px solid var(--coral);border-radius:14px;background:var(--erro-bg);padding:13px 13px 6px">
-        ${cab('💬', 'Agendar mensagem no WhatsApp', 'Envio pontual pela linha do robô — não tem relação com o agendamento do EVO')}
+        ${cab('💬', 'Agendar mensagem no WhatsApp', `Envio pontual pela linha do robô — não tem relação com o agendamento do ${SIS}`)}
         ${ag.form}
       </div>
     </section>`;
 
   const vazio = (!podeExpress && !podeAgendar) ? '<div class="card"><p class="quando" style="margin:0">Você não tem acesso a estas funções.</p></div>' : '';
 
-  const corpo = `<div class="wrap">${subnavMensagens('express')}${uiTopo({ titulo: 'Cadastro Express e envios agendados', sub: 'Cadastre a aluna e marque a aula experimental direto no EVO, e agende mensagens do WhatsApp para um dia e turno.' })}${aviso ? `<div class="aviso${erro ? ' err' : ''}">${esc(aviso)}</div>` : ''}
+  const corpo = `<div class="wrap">${subnavMensagens('express')}${uiTopo({ titulo: 'Cadastro Express e envios agendados', sub: `Cadastre a aluna e marque a aula experimental direto no ${SIS}, e agende mensagens do WhatsApp para um dia e turno.` })}${aviso ? `<div class="aviso${erro ? ' err' : ''}">${esc(aviso)}</div>` : ''}
     <div class="ex-grid" style="max-width:720px;margin:0 auto">${secExpress}${secAgendar}${vazio}</div>
   </div>${scriptExpress}${podeAgendar ? ag.script : ''}`;
-  return chrome({ tab: 'Express', h1: 'Express & agendamentos', p: 'Cadastro express (agenda no EVO) e agendamento de mensagens do WhatsApp — no mesmo lugar.' }, 'msg', corpo);
+  return chrome({ tab: 'Express', h1: 'Express & agendamentos', p: `Cadastro express (agenda no ${SIS}) e agendamento de mensagens do WhatsApp — no mesmo lugar.` }, 'msg', corpo);
 }
 
 // ── Página 3: conexão do WhatsApp (QR quando cai) ───────────────────────────
@@ -1483,6 +1487,32 @@ function paginaHoje(dia) {
     } catch (_) { problemasAuto = ''; }
   }
 
+  // PAI-16: cada envio automático que rodou no dia — quantas mensagens saíram ou por que
+  // nenhuma ("nada a enviar"). O Log só mostrava mensagens que saíram.
+  let rodaram = '';
+  try {
+    const jr = require('./jobs-resultado').doDia(d);
+    if (jr.length) {
+      const { uiTabela } = require('./painel-componentes');
+      const hm = (ms) => ms ? new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }) : '';
+      const res = (r) => {
+        const u = r.ultimo || {};
+        if (u.erro) return { valor: 'erro', html: `<span style="color:var(--erro)">❌ ${esc(u.erro)}</span>` };
+        if (r.enviados) return { valor: 'enviou', html: `✅ ${esc(r.enviados)} mensagem(ns)` };
+        return { valor: 'nada', html: `➖ nada a enviar${u.motivo ? ` <span class="quando" style="margin:0">— ${esc(u.motivo)}</span>` : ''}` };
+      };
+      rodaram = `<div class="sec-t">Envios automáticos que rodaram ${ehHoje ? 'hoje' : 'no dia'} (${jr.length}) ${infoI('Cada envio automático do robô que rodou: quantas mensagens saíram ou por que não saiu nenhuma (ninguém ausente, sem experimental marcada…). O resultado é o da última vez que rodou.')}</div>
+    <div class="card">${uiTabela({ id: 'tbJobsDia', busca: 'Buscar envio…', ordem: { chave: 'hora', dir: 'desc' },
+        linhas: jr.map(r => ({ nome: r.nome, hora: { valor: String((r.ultimo && r.ultimo.ini) || 0), html: hm(r.ultimo && r.ultimo.ini) }, vezes: String(r.vezes), res: res(r) })),
+        colunas: [
+          { chave: 'nome', titulo: 'Envio', celular: 'titulo' },
+          { chave: 'hora', titulo: 'Última vez', info: 'Horário em que rodou pela última vez neste dia.' },
+          { chave: 'vezes', titulo: 'Vezes', num: true, info: 'Quantas vezes rodou no dia (a fila de confirmações roda a cada 15 min).' },
+          { chave: 'res', titulo: 'Resultado', info: 'Mensagens que saíram no dia, ou o motivo de não ter saído nenhuma.' },
+        ] })}</div>`;
+    }
+  } catch (_) { rodaram = ''; }
+
   const corpo = `<div class="wrap">
     <style>
       .pvmore{margin-top:2px}
@@ -1518,6 +1548,7 @@ function paginaHoje(dia) {
     </div>
     <div class="ui-secoes">
     ${problemasAuto}
+    ${rodaram}
     <div class="sec-t">Por tipo de envio</div>
     <div class="card">
       ${jobs || '<div class="vazio">Nenhum envio registrado ' + (ehHoje ? 'hoje' : 'neste dia') + ' ainda.</div>'}
