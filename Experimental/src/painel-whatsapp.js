@@ -1351,6 +1351,7 @@ const JOBS_DO_LOG = [
   [/^Contrato sem assinatura/i, 'assinaturas', true, 'Lembrete de assinatura: quem já recebeu hoje não repete'],
   [/^Saída — não renovou/i, 'saidaGrupos', true, 'Retira dos grupos e manda a mensagem (quem já foi tratada não repete)'],
   [/^Sentimos sua falta/i, 'sentimosFalta', true, 'Sentimos sua falta: quem já recebeu não repete'],
+  [/^Ausentes 10 dias/i, 'ausentes', false, 'Ausentes há mais de 10 dias: manda a lista de novo no grupo da equipe'],
   [/^Resumo do dia/i, 'resumoDia', false, 'Resumo do dia'],
   [/^Resumo da semana/i, 'resumoSemanalRefazer', true, 'Resumo da semana: manda agora nos grupos; se o de hoje já saiu, não repete'],
   [/^Cobrança de inadimplentes/i, 'inadimplentes', true, 'Cobrança: manda só para quem ainda não foi cobrada hoje'],
