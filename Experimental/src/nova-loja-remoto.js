@@ -7,7 +7,7 @@
  *     gravada. Logo depois o painel instala a CHAVE dele no servidor e passa a usar só ela.
  *   • A "impressão digital" do servidor é anotada na primeira conexão; se mudar depois,
  *     o painel recusa entrar (pode ser outro servidor no mesmo IP).
- *   • Os segredos da loja (EVO, IA…) vão num arquivo 600 (`--segredos`), que o script
+ *   • Os segredos da loja (Fitily, IA…) vão num arquivo 600 (`--segredos`), que o script
  *     apaga depois de ler — nunca na linha de comando (apareceria no `ps`) nem no log.
  *   • O estado e o log ficam em data/nova-loja/<apelido>.json|.log, SEM segredos (o log
  *     passa por `mascarar`). Dá para retomar: o script não sobrescreve o que já fez.
@@ -20,7 +20,7 @@ const path = require('path');
 const DIR = path.resolve(__dirname, '..', 'data', 'nova-loja');
 const REPO_URL = 'https://github.com/rrabadan86/SF-Chat_Experimental-Mensagens.git';
 const ARQ_SEGREDOS_REMOTO = '/root/.sf-nova-loja-segredos';
-const SEGREDOS_ACEITOS = ['EVO_DNS', 'EVO_TOKEN', 'EVO_EMAIL', 'EVO_PASSWORD', 'EVO_ACTIVITY', 'EVO_SERVICE', 'EVO_ACTIVITY_ID', 'EVO_SERVICE_ID', 'ANTHROPIC_API_KEY', 'GRUPO_EQUIPE', 'PAINEL_SENHA', 'CIRCUITO_SERVICO'];
+const SEGREDOS_ACEITOS = ['FITILY_API_KEY', 'EVO_DNS', 'EVO_TOKEN', 'EVO_EMAIL', 'EVO_PASSWORD', 'EVO_ACTIVITY', 'EVO_SERVICE', 'EVO_ACTIVITY_ID', 'EVO_SERVICE_ID', 'ANTHROPIC_API_KEY', 'GRUPO_EQUIPE', 'PAINEL_SENHA', 'CIRCUITO_SERVICO'];
 
 let _ssh2 = null;
 function ssh2() { if (!_ssh2) _ssh2 = require('ssh2'); return _ssh2; }
@@ -31,8 +31,6 @@ const RX = {
   host: /^(?:\d{1,3}(?:\.\d{1,3}){3}|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)$/i,
   usuario: /^[a-z_][a-z0-9_-]{0,31}$/,
   dominio: /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i,
-  evoTenant: /^[a-z0-9][a-z0-9_-]{0,40}$/i,
-  evoBranch: /^\d{1,5}$/,
   porta: /^\d{2,5}$/,
 };
 /** Confere os dados da loja/servidor. → lista de erros (vazia = ok), com o campo. */
@@ -43,8 +41,6 @@ function validar(d) {
   ok('usuario', RX.usuario, 'usuário do servidor inválido');
   ok('slug', RX.slug, 'apelido: minúsculo, sem espaço nem acento (ex.: marista)');
   ok('dominio', RX.dominio, 'endereço do painel inválido (ex.: painel-marista.duckdns.org)');
-  ok('evoTenant', RX.evoTenant, 'rede do EVO inválida (está na URL do EVO: .../app/<rede>/<unidade>/)');
-  ok('evoBranch', RX.evoBranch, 'número da unidade no EVO inválido');
   if (d.porta !== undefined && d.porta !== '' && !RX.porta.test(String(d.porta))) e.push({ campo: 'porta', msg: 'porta do painel inválida' });
   if (d.portaSsh !== undefined && d.portaSsh !== '' && !RX.porta.test(String(d.portaSsh))) e.push({ campo: 'portaSsh', msg: 'porta SSH inválida' });
   const nome = String(d.studio || '').trim();
@@ -90,7 +86,7 @@ function pastaDaLoja(d) { return d.segundaLoja ? `/root/slimfit-${d.slug}` : '/r
 function comandoInstalacao(d) {
   const pasta = pastaDaLoja(d);
   const flags = ['--tudo', '--slug', q(d.slug), '--studio', q(String(d.studio).trim()), '--install-deps',
-    '--evo-tenant', q(d.evoTenant), '--evo-branch', q(d.evoBranch), '--port', q(d.porta || (d.segundaLoja ? '8081' : '8080')),
+    '--fitily', '--port', q(d.porta || (d.segundaLoja ? '8081' : '8080')),
     '--domain', q(String(d.dominio).toLowerCase()), '--segredos', q(ARQ_SEGREDOS_REMOTO)];
   return [
     'set -e',
@@ -240,7 +236,7 @@ async function instalar(d, { senha, segredos = {}, aoLinha = () => {}, comando }
   const est = lerEstado(slug) || { slug, criadoEm: Date.now(), passos: {} };
   Object.assign(est, { host: d.host, portaSsh: +d.portaSsh || 22, usuario: d.usuario, dominio: String(d.dominio).toLowerCase(), studio: String(d.studio).trim(), segundaLoja: !!d.segundaLoja, atualizadoEm: Date.now(),
     // o que dá para preencher de novo no "Continuar" (nada de senha/segredo)
-    dados: { host: d.host, portaSsh: String(d.portaSsh || '22'), usuario: d.usuario, slug, studio: String(d.studio).trim(), dominio: String(d.dominio).toLowerCase(), evoTenant: d.evoTenant, evoBranch: String(d.evoBranch), porta: String(d.porta || ''), segundaLoja: !!d.segundaLoja, contaDuck: d.contaDuck ? String(d.contaDuck) : '', evoAtividade: String(d.evoAtividade || '').slice(0, 60), evoServico: String(d.evoServico || '').slice(0, 60), circuitoServico: String(d.circuitoServico || '').slice(0, 12) } });
+    dados: { host: d.host, portaSsh: String(d.portaSsh || '22'), usuario: d.usuario, slug, studio: String(d.studio).trim(), dominio: String(d.dominio).toLowerCase(), porta: String(d.porta || ''), segundaLoja: !!d.segundaLoja, contaDuck: d.contaDuck ? String(d.contaDuck) : '' } });
   const mascara = [senha, ...Object.values(segredos)];
   const fala = (t) => { const m = mascarar(t, mascara); anotarLog(slug, `[${new Date().toISOString()}] ${m}`); aoLinha(m); };
   const passo = (nome, info) => { est.passos[nome] = Object.assign({ em: Date.now() }, info || {}); est.atualizadoEm = Date.now(); gravarEstado(slug, est); };
@@ -345,8 +341,11 @@ function scriptConferencia(est, { ligarAquecimento = false } = {}) {
     'echo "@@IA"',
     // a chave é lida do .env pelo node (não vai para a linha de comando)
     `node -e "require('dotenv').config({path:'../ChatBot/.env'});const k=process.env.ANTHROPIC_API_KEY;if(!k){console.log('IA=vazia');process.exit(0)}fetch('https://api.anthropic.com/v1/models',{headers:{'x-api-key':k,'anthropic-version':'2023-06-01'}}).then(r=>console.log('IA='+r.status)).catch(()=>console.log('IA=erro'))" 2>/dev/null || echo "IA=erro"`,
+    // Loja no Fitily (as novas): testa a chave e escolhe as origens; os segmentos do EVO não se aplicam.
+    'echo "@@FI"',
+    'timeout 120 node src/fitily-origens-padrao.js 2>/dev/null | grep "^FITILY_JSON=" | tail -1',
     'echo "@@SEG"',
-    'timeout 200 node src/conferir-segmentos.js 2>/dev/null | grep "^SEGMENTOS_JSON=" | tail -1',
+    `if node -e "process.exit(require('./src/fonte-robo').ehFitily()?0:1)" 2>/dev/null; then echo "SEG=fitily"; else timeout 200 node src/conferir-segmentos.js 2>/dev/null | grep "^SEGMENTOS_JSON=" | tail -1; fi`,
     'echo "@@AQ"',
     ligarAquecimento
       ? `node -e "require('dotenv').config({path:'.env'});const a=require('./src/sofia-aquecimento');const d=process.env.SOFIA_DIR;if(!d){console.log('AQ=sem-dir')}else if(a.ativo(d)){console.log('AQ=ja')}else{a.gravar(d,7);console.log('AQ=ligado')}" 2>/dev/null || echo "AQ=erro"`
@@ -369,9 +368,21 @@ function lerConferencia(linhas) {
   itens.push({ id: 'pm2', ok: pm2.length >= 4 && !fora.length, titulo: 'Processos (painel, robô, SoFIA, formulário)', detalhe: !pm2.length ? 'Nenhum processo da loja no pm2.' : fora.length ? 'Fora do ar: ' + fora.join(', ') : `${pm2.length} no ar.` });
   const ia = ((blocos.IA || []).find((l) => /^IA=/.test(l)) || 'IA=erro').slice(3);
   itens.push({ id: 'ia', ok: ia === '200', titulo: 'Chave da IA (SoFIA)', detalhe: ia === '200' ? 'Chave aceita pela Anthropic.' : ia === 'vazia' ? 'Ainda sem chave — preencha no painel da loja (SoFIA → Configuração → Credenciais).' : ia === '401' || ia === '403' ? 'A Anthropic recusou a chave.' : 'Não consegui testar a chave agora.' });
+  const fiL = (blocos.FI || []).find((l) => l.startsWith('FITILY_JSON='));
+  let fi = null; try { fi = fiL ? JSON.parse(fiL.slice('FITILY_JSON='.length)) : null; } catch (_) {}
+  const NOMES = { sofia: 'SoFIA', formulario: 'Formulário', express: 'Cadastro Express' };
+  const lojaFitily = (blocos.SEG || []).includes('SEG=fitily');
+  if (lojaFitily || (fi && !fi.pulado)) {
+    if (!fi || !fi.ok) itens.push({ id: 'fitily', ok: false, titulo: 'Fitily: chave da API', detalhe: !fi ? 'Não consegui testar o Fitily agora.' : fi.erro === 'sem-chave' ? 'Sem a chave do Fitily — salve em WhatsApp → Configuração → 🔄 Sistema de gestão.' : 'O Fitily recusou a chave ou não respondeu (' + fi.erro + ').' });
+    else {
+      itens.push({ id: 'fitily', ok: true, titulo: 'Fitily: chave da API', detalhe: `Chave aceita (${fi.total} origens de lead na lista).` });
+      const faltam = fi.faltam || [];
+      itens.push({ id: 'origens', ok: !faltam.length, titulo: 'Fitily: origem das leads', detalhe: !faltam.length ? 'SoFIA, formulário e Cadastro Express com a origem escolhida' + ((fi.escolhidas || []).length ? ' (escolhidas agora pelo nome: SofIA, Formulário, Balcão).' : '.') : 'Não achei na lista do Fitily: ' + faltam.map((c) => NOMES[c] || c).join(', ') + ' — escolha em WhatsApp → Configuração → 🔄 Sistema de gestão → Origem das leads.' });
+    }
+  }
   const segL = (blocos.SEG || []).find((l) => l.startsWith('SEGMENTOS_JSON='));
   let seg = null; try { seg = segL ? JSON.parse(segL.slice('SEGMENTOS_JSON='.length)) : null; } catch (_) {}
-  if (!seg) itens.push({ id: 'evo', ok: false, titulo: 'EVO: segmentos', detalhe: 'Não consegui ler o EVO agora (o robô precisa do login do EVO preenchido).' });
+  if (lojaFitily) { /* sem EVO */ } else if (!seg) itens.push({ id: 'evo', ok: false, titulo: 'EVO: segmentos', detalhe: 'Não consegui ler o EVO agora (o robô precisa do login do EVO preenchido).' });
   else if (!seg.ok) itens.push({ id: 'evo', ok: false, titulo: 'EVO: segmentos', detalhe: 'Não entrei no EVO: ' + String(seg.erro || '') });
   else for (const x of seg.segmentos || []) itens.push({ id: 'seg-' + x.id, ok: !!x.achado, titulo: `EVO: segmento "${x.nome}"`, detalhe: x.achado ? `Encontrado (${x.uso}).` : `Falta — crie em Clientes → Segmentação com: ${x.filtros}. Sem ele: ${x.uso}.` });
   const aq = ((blocos.AQ || []).find((l) => /^AQ=/.test(l)) || '').slice(3);

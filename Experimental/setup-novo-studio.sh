@@ -82,6 +82,8 @@ ANTHROPIC_IN=""    # --anthropic-key (chave da IA da SoFIA)
 GRUPO_EQUIPE_IN="" # --grupo-equipe (nome EXATO do grupo da equipe no WhatsApp)
 CIRCUITO_SERVICO_IN="" # só por --segredos: número do serviço da experimental do Circuito Slim no EVO
 PAINEL_SENHA_IN="" # só por --segredos: a senha do painel que o dono escolheu no assistente "Nova loja"
+FITILY=0           # --fitily: loja no Fitily (sistema de gestão), sem EVO — o padrão das lojas novas (decisão do dono, 14/12/2026)
+FITILY_KEY_IN=""   # --fitily-key (ou FITILY_API_KEY no --segredos): chave da API do Fitily
 SEGREDOS_ARQ=""    # --segredos <arquivo>: os segredos num arquivo (o painel "Nova loja" usa), apagado depois de lido
 ORIG_ARGS=("$@")   # guardado p/ reexecutar após a auto-atualização do Git
 while [ $# -gt 0 ]; do
@@ -99,6 +101,8 @@ while [ $# -gt 0 ]; do
     --evo-tenant)   EVO_TENANT="${2:-}"; shift 2 ;;
     --evo-branch)   EVO_BRANCH="${2:-}"; shift 2 ;;
     --tudo)          TUDO=1; shift ;;
+    --fitily)        FITILY=1; shift ;;
+    --fitily-key)    FITILY_KEY_IN="${2:-}"; FITILY=1; shift 2 ;;
     --evo-dns)       EVO_DNS_IN="${2:-}"; shift 2 ;;
     --evo-token)     EVO_TOKEN_IN="${2:-}"; shift 2 ;;
     --evo-email)     EVO_EMAIL_IN="${2:-}"; shift 2 ;;
@@ -136,7 +140,7 @@ fi
 # franquia lê os dados errados. Avisamos alto se ficar no default.
 [ -n "$EVO_TENANT" ] || EVO_TENANT="slimfit"
 [ -n "$EVO_BRANCH" ] || EVO_BRANCH="15"
-if [ "$EVO_TENANT" = "slimfit" ] && [ "$EVO_BRANCH" = "15" ]; then
+if [ "$FITILY" != "1" ] && [ "$EVO_TENANT" = "slimfit" ] && [ "$EVO_BRANCH" = "15" ]; then
   echo "⚠️  --evo-tenant/--evo-branch no PADRÃO (slimfit/15 = Setor Bueno)."
   echo "    Se esta NÃO é a unidade original, passe os corretos, ex.: --evo-tenant slimfitlagosul --evo-branch 22"
   echo "    (você acha os dois na URL do EVO da unidade: .../app/<tenant>/<branch>/...)"
@@ -192,6 +196,7 @@ if [ -n "$SEGREDOS_ARQ" ]; then
       ANTHROPIC_API_KEY) ANTHROPIC_IN="$_d" ;; GRUPO_EQUIPE) GRUPO_EQUIPE_IN="$_d" ;;
       PAINEL_SENHA) PAINEL_SENHA_IN="$_d" ;;
       CIRCUITO_SERVICO) CIRCUITO_SERVICO_IN="$_d" ;;
+      FITILY_API_KEY) FITILY_KEY_IN="$_d"; FITILY=1 ;;
       *) echo "⚠️  --segredos: nome desconhecido ignorado ($_k)" ;;
     esac
   done < "$SEGREDOS_ARQ"
@@ -221,7 +226,7 @@ echo "  Repo:      $REPO_DIR"
 echo "  SOFIA_DIR: $SOFIA_DIR"
 echo "  Painel:    porta $PAINEL_PORT"
 echo "  Formulário:porta $FORM_PORT · $FORM_DIR (sob $FORM_PREFIX)"
-echo "  EVO:       tenant=$EVO_TENANT · branch=$EVO_BRANCH"
+if [ "$FITILY" = "1" ]; then echo "  Gestão:    Fitily (sem EVO)"; else echo "  EVO:       tenant=$EVO_TENANT · branch=$EVO_BRANCH"; fi
 echo "  Processos: $P_PAINEL · $P_EXP · $P_SOFIA · $P_FORM"
 echo "──────────────────────────────────────────────────────────"
 
@@ -251,6 +256,12 @@ set_env() {
 # Pergunta no terminal cada segredo ainda vazio (passo a passo do --tudo).
 prompt_secrets() {
   echo "📝 Credenciais desta unidade — Enter deixa em branco (dá p/ preencher depois no painel):"
+  if [ "$FITILY" = "1" ]; then
+    [ -n "$FITILY_KEY_IN" ]   || { read -r -s -p "   FITILY_API_KEY (chave da API do Fitily, ffk_…): " FITILY_KEY_IN || true; echo; }
+    [ -n "$ANTHROPIC_IN" ]    || { read -r -s -p "   ANTHROPIC_API_KEY (chave da IA da SoFIA): " ANTHROPIC_IN || true; echo; }
+    [ -n "$GRUPO_EQUIPE_IN" ] || read -r  -p "   GRUPO_EQUIPE (nome EXATO do grupo da equipe no WhatsApp; Enter p/ depois): " GRUPO_EQUIPE_IN || true
+    return 0
+  fi
   [ -n "$EVO_DNS_IN" ]      || read -r  -p "   EVO_DNS (DNS da integração EVO): " EVO_DNS_IN || true
   [ -n "$EVO_TOKEN_IN" ]    || read -r  -p "   EVO_TOKEN (secret key da API EVO): " EVO_TOKEN_IN || true
   [ -n "$EVO_EMAIL_IN" ]    || read -r  -p "   EVO_EMAIL (login do robô no EVO): " EVO_EMAIL_IN || true
@@ -274,6 +285,14 @@ aplicar_segredos() {
   set_env GRUPO_EQUIPE      "$GRUPO_EQUIPE_IN" "$EXP_DIR/.env"
   set_env ANTHROPIC_API_KEY "$ANTHROPIC_IN"    "$CHATBOT_DIR/.env"
   set_env PAINEL_SENHA      "$PAINEL_SENHA_IN" "$EXP_DIR/.env"   # escolhida no assistente (troca a sugerida)
+  set_env FITILY_API_KEY    "$FITILY_KEY_IN"   "$EXP_DIR/.env"
+  # Loja nova no Fitily: já nasce virada (FIT-02), sem simulação de migração (não há EVO).
+  # Só cria se ainda não existir — nunca desfaz uma escolha feita no painel.
+  if [ "$FITILY" = "1" ] && [ ! -f "$EXP_DIR/data/fonte-gestao.json" ]; then
+    mkdir -p "$EXP_DIR/data"
+    printf '{\n  "sistema": "fitily",\n  "origens": { "sofia": "", "formulario": "", "express": "" },\n  "desde": "%s",\n  "novaLoja": true\n}\n' "$(TZ=America/Sao_Paulo date +%F)" > "$EXP_DIR/data/fonte-gestao.json"
+    echo "🔄 Loja no Fitily: sistema de gestão já marcado (escolha as origens das leads no painel)."
+  fi
   # Circuito Slim: o painel e o formulário leem o serviço deste arquivo (WhatsApp → Express)
   if printf '%s' "$CIRCUITO_SERVICO_IN" | grep -qE '^[0-9]{1,9}$'; then
     mkdir -p "$EXP_DIR/data" && printf '%s' "$CIRCUITO_SERVICO_IN" > "$EXP_DIR/data/circuito-servico.txt"
@@ -441,6 +460,14 @@ run_check() {
   naoplaceholder FORM_CLOUD_URL "$EENV" "SEU-PAINEL"
   req FORM_SLOTS_TOKEN      "$EENV" "sem ele o robô não envia a grade ao formulário."
   req FORM_OUTBOX_TOKEN     "$EENV" "sem ele o robô não puxa agendamentos/confirmações do form."
+  # Loja no Fitily (flag, chave no .env ou fonte-gestao.json): o EVO não é exigido.
+  local fit=0
+  if [ "$FITILY" = "1" ] || [ -n "$(envget FITILY_API_KEY "$EENV")" ]; then fit=1
+  elif grep -qE '"sistema"[[:space:]]*:[[:space:]]*"fitily"' "$EXP_DIR/data/fonte-gestao.json" 2>/dev/null; then fit=1; fi
+  if [ "$fit" = "1" ]; then
+    echo "  · Fitily (sistema de gestão):"
+    req FITILY_API_KEY      "$EENV" "sem a chave o robô não lê o Fitily e o formulário/SoFIA não marcam a experimental."
+  else
   echo "  · EVO (API — agendar):"
   req EVO_DNS               "$EENV" "sem o DNS do EVO o agendamento não acha a unidade."
   req EVO_TOKEN             "$EENV" "sem o token o EVO recusa a API."
@@ -448,6 +475,7 @@ run_check() {
   echo "  · EVO (navegador — ler grade/faltantes/suspensões):"
   req EVO_EMAIL             "$EENV" "sem login o robô não lê o EVO (jobs diários falham)."
   req EVO_PASSWORD          "$EENV" "sem senha o robô não loga no EVO."
+  fi
   # Grupo da equipe: opcional (dá p/ pôr no painel), mas sem ele os alertas internos somem.
   local ge; ge="$(envget GRUPO_EQUIPE "$EENV")"
   if [ -z "$ge" ]; then echo "   ⚠️  GRUPO_EQUIPE vazio — os alertas internos (aniversário/ausentes/resumo) só saem com o nome EXATO do grupo (aqui ou no painel)."; avisos=1
@@ -480,13 +508,14 @@ run_check() {
   fi
 
   # 3) EVO no padrão da unidade original? (lê os *_PATH do .env, não as flags)
-  echo "▸ EVO desta unidade (caminhos do robô):"
   local exp; exp="$(envget EVO_EXPERIMENTAL_PATH "$EENV")"
-  if echo "$exp" | grep -qE '/slimfit/15/'; then
+  if [ "$fit" = "1" ]; then :
+  elif echo "$exp" | grep -qE '/slimfit/15/'; then
+    echo "▸ EVO desta unidade (caminhos do robô):"
     echo "   ⚠️  EVO_EXPERIMENTAL_PATH ainda aponta para slimfit/15 (Setor Bueno original)."
     echo "        Se esta NÃO é a unidade original, refaça a preparação com --evo-tenant/--evo-branch corretos."
     avisos=1
-  else echo "   ✔ caminhos do EVO fora do padrão original ($exp)"; fi
+  else echo "▸ EVO desta unidade (caminhos do robô):"; echo "   ✔ caminhos do EVO fora do padrão original ($exp)"; fi
 
   # 4) SOFIA_DIR existe em disco?
   if [ -n "$sdE" ] && [ ! -d "$sdE" ]; then
@@ -985,12 +1014,13 @@ if [ "$TUDO" = "1" ]; then
   echo "▶️  --tudo: validando a configuração e subindo tudo…"
   # Repassa tenant/branch: sem eles o 2º passo cai no padrão (slimfit/15) e mostra um
   # aviso enganoso de "unidade original" (os .env já estão com os caminhos certos).
-  env SETUP_JA_ATUALIZOU=1 bash "$0" --slug "$SLUG" --evo-tenant "$EVO_TENANT" --evo-branch "$EVO_BRANCH" --check || {
+  if [ "$FITILY" = "1" ]; then MODO_ARGS=(--fitily); else MODO_ARGS=(--evo-tenant "$EVO_TENANT" --evo-branch "$EVO_BRANCH"); fi
+  env SETUP_JA_ATUALIZOU=1 bash "$0" --slug "$SLUG" "${MODO_ARGS[@]}" --check || {
     echo "❌ Validação falhou — ajuste o que faltou e rode:"
-    echo "     bash setup-novo-studio.sh --slug $SLUG --evo-tenant $EVO_TENANT --evo-branch $EVO_BRANCH --start --domain $DOMAIN"
+    echo "     bash setup-novo-studio.sh --slug $SLUG ${MODO_ARGS[*]} --start --domain $DOMAIN"
     exit 1
   }
-  exec env SETUP_JA_ATUALIZOU=1 bash "$0" --slug "$SLUG" --start --evo-tenant "$EVO_TENANT" --evo-branch "$EVO_BRANCH" \
+  exec env SETUP_JA_ATUALIZOU=1 bash "$0" --slug "$SLUG" --start "${MODO_ARGS[@]}" \
        --port "$PAINEL_PORT" --form-port "$FORM_PORT" ${DOMAIN:+--domain "$DOMAIN"}
 fi
 

@@ -89,4 +89,21 @@ function virar(para, { hoje, chaveOk } = {}, arq = ARQ) {
   return { ok: true, sistema: o.sistema, desde: o.desde };
 }
 
-module.exports = { ARQ, CANAIS, VIRADA_LIBERADA, ler, gravar, sistema, desdeVirada, guardarListaOrigens, salvarOrigens, virar };
+// Loja nova (instalada já no Fitily): a origem de cada canal é escolhida sozinha pelo NOME
+// na lista do Fitily — SoFIA → "SofIA", formulário → "Formulário", Cadastro Express →
+// "Balcão" (decisão do dono, 14/12/2026). Só preenche canal vazio; nunca troca uma escolha.
+const ORIGENS_PADRAO = { sofia: /^\s*sof\s*ia\s*$/i, formulario: /^\s*formul[aá]rio\s*$/i, express: /^\s*balc[aã]o\s*$/i };
+function preencherOrigensPadrao(lista, arq = ARQ) {
+  guardarListaOrigens(lista, arq);
+  const o = ler(arq);
+  const escolhidas = [];
+  for (const [canal] of CANAIS) {
+    if (o.origens[canal]) continue;
+    const achou = o.origensLista.find(x => ORIGENS_PADRAO[canal].test(x.label));
+    if (achou) { o.origens[canal] = achou.id; escolhidas.push(canal); }
+  }
+  gravar(o, arq);
+  return { origens: o.origens, escolhidas, faltam: CANAIS.filter(([c]) => !o.origens[c]).map(([c]) => c) };
+}
+
+module.exports = { ARQ, CANAIS, VIRADA_LIBERADA, ORIGENS_PADRAO, ler, gravar, sistema, desdeVirada, guardarListaOrigens, salvarOrigens, preencherOrigensPadrao, virar };

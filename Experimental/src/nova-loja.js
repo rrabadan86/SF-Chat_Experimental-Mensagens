@@ -2,7 +2,7 @@
  * nova-loja.js — coordena o assistente 🏪 Nova loja (Perfis → Nova loja, só admin).
  *
  * Ordem (NOV-01 / NOV-02):
- *   1. confere os dados (EVO pelo link, endereço, apelido);
+ *   1. confere os dados (endereço, apelido, chave do Fitily);
  *   2. endereço no DuckDNS: aponta para o IP do servidor e espera responder;
  *   3. motor (nova-loja-remoto.js): entra, confere o servidor, instala a chave e solta a
  *      instalação no servidor;
@@ -33,25 +33,19 @@ const MAX_LINHAS = 120;
 /** Monta os dados a partir do formulário (campos de texto). → { d, segredos, senha, erros } */
 function lerFormulario(f) {
   const s = (k) => String((f && f[k]) || '').trim();
-  const evo = remoto.evoDaUrl(s('evoUrl')) || (s('evoTenant') && s('evoBranch') ? { tenant: s('evoTenant'), branch: s('evoBranch') } : null);
   const sub = s('endereco').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
   const dominio = sub && !sub.includes('.') ? `${sub}.duckdns.org` : sub;
   const d = {
     host: s('host'), portaSsh: s('portaSsh') || '22', usuario: s('usuario') || 'root',
     slug: s('slug').toLowerCase(), studio: s('studio'), dominio,
-    evoTenant: evo ? evo.tenant : '', evoBranch: evo ? evo.branch : '',
     segundaLoja: s('segundaLoja') === '1', porta: s('segundaLoja') === '1' ? '8081' : '', contaDuck: s('contaDuck'),
   };
-  const erros = remoto.validar(d).map((e) => (e.campo === 'evoTenant' || e.campo === 'evoBranch' ? { campo: 'evoUrl', msg: 'Cole o link do EVO da loja (o endereço que aparece no navegador com o EVO aberto: .../app/<rede>/<número>/...)' } : e.campo === 'dominio' ? { campo: 'endereco', msg: e.msg } : e));
+  const erros = remoto.validar(d).map((e) => (e.campo === 'dominio' ? { campo: 'endereco', msg: e.msg } : e));
   const unicos = []; for (const e of erros) if (!unicos.some((u) => u.campo === e.campo)) unicos.push(e);
   if (duck.subdominioDe(dominio) && d.contaDuck && !duck.tokenDa(d.contaDuck)) unicos.push({ campo: 'contaDuck', msg: 'Essa conta do DuckDNS ainda não tem o token guardado (veja "Contas do DuckDNS" acima).' });
-  const segredos = { EVO_DNS: s('evoDns'), EVO_TOKEN: s('evoToken'), EVO_EMAIL: s('evoEmail'), EVO_PASSWORD: String((f && f.evoSenha) || ''), ANTHROPIC_API_KEY: s('iaChave'), GRUPO_EQUIPE: s('grupoEquipe'), PAINEL_SENHA: String((f && f.painelSenha) || '') };
-  // aula experimental no EVO: nome ou número (número vai para o campo de id)
-  const nomeOuId = (v, nome, id) => { if (!v) return; if (/^\d{1,9}$/.test(v)) segredos[id] = v; else segredos[nome] = v; };
-  nomeOuId(s('evoAtividade'), 'EVO_ACTIVITY', 'EVO_ACTIVITY_ID');
-  nomeOuId(s('evoServico'), 'EVO_SERVICE', 'EVO_SERVICE_ID');
-  if (s('circuitoServico')) { if (/^\d{1,9}$/.test(s('circuitoServico'))) segredos.CIRCUITO_SERVICO = s('circuitoServico'); else unicos.push({ campo: 'circuitoServico', msg: 'O serviço do Circuito Slim é um número (ex.: 316).' }); }
-  Object.assign(d, { evoAtividade: s('evoAtividade'), evoServico: s('evoServico'), circuitoServico: s('circuitoServico') });
+  // Loja nova = Fitily, sem EVO (decisão do dono, 14/12/2026).
+  const segredos = { FITILY_API_KEY: s('fitilyChave'), ANTHROPIC_API_KEY: s('iaChave'), GRUPO_EQUIPE: s('grupoEquipe'), PAINEL_SENHA: String((f && f.painelSenha) || '') };
+  if (segredos.FITILY_API_KEY && !require('./fitily-api').pareceChave(segredos.FITILY_API_KEY)) unicos.push({ campo: 'fitilyChave', msg: 'A chave da API do Fitily começa com ffk_ (Fitily → Ferramentas → Integrações).' });
   if (segredos.PAINEL_SENHA && (segredos.PAINEL_SENHA.length < 8 || /[\r\n]/.test(segredos.PAINEL_SENHA))) unicos.push({ campo: 'painelSenha', msg: 'A senha do painel novo precisa ter pelo menos 8 letras ou números.' });
   return { d, segredos, senha: String((f && f.senha) || ''), erros: unicos };
 }
@@ -73,8 +67,7 @@ function iniciar(form, { duckFn = duck, remotoFn = remoto } = {}) {
   if (!segredos.PAINEL_SENHA && !(est && est.passos && est.passos.lancada)) return { ok: false, erro: 'Escolha a senha do painel da loja nova (é com ela que você entra lá, usuário admin).', campo: 'painelSenha' };
   // o que a conferência do script exige para ligar a loja (sem isso ela para antes de subir)
   if (!(est && est.passos && est.passos.lancada)) {
-    for (const [k, campo, nome] of [['EVO_DNS', 'evoDns', 'o DNS da integração do EVO'], ['EVO_TOKEN', 'evoToken', 'a Secret Key da integração do EVO'], ['EVO_EMAIL', 'evoEmail', 'o e-mail do robô no EVO'], ['EVO_PASSWORD', 'evoSenha', 'a senha do robô no EVO']])
-      if (!segredos[k]) return { ok: false, erro: `Falta ${nome}: sem ele a instalação para antes de ligar a loja.`, campo };
+    if (!segredos.FITILY_API_KEY) return { ok: false, erro: 'Falta a chave da API do Fitily: sem ela a instalação para antes de ligar a loja.', campo: 'fitilyChave' };
   }
   if (est && est.host && est.host !== d.host) return { ok: false, erro: `O apelido "${d.slug}" já foi usado para outro servidor (${est.host}). Escolha outro apelido.`, campo: 'slug' };
   if (emAndamento.has(d.slug) && !emAndamento.get(d.slug).fim) return { ok: false, erro: 'Essa instalação já está em andamento.', campo: 'slug' };
