@@ -57,7 +57,10 @@ function envioProblemas(opts = {}) {
   if (!titulos) { try { titulos = Object.fromEntries(require('./horarios').CATALOGO.map(j => [j.chave, j.titulo])); } catch (_) { titulos = {}; } }
   let ativo = opts.ativo;
   if (!ativo) { try { const ja = require('./jobs-ativos'); ativo = (k) => ja.ativo(k); } catch (_) { ativo = () => true; } }
-  const nomeDe = (k) => titulos[k] || TIT_EXTRA[k] || k;
+  // Loja no Fitily (FIT-07): "leitura do EVO" vira "leitura do Fitily" (o job lê de lá).
+  let noFitily = opts.noFitily;
+  if (noFitily === undefined) { try { noFitily = require('./fonte-robo').ehFitily(); } catch (_) { noFitily = false; } }
+  const nomeDe = (k) => { const n = titulos[k] || TIT_EXTRA[k] || k; return noFitily ? n.replace(/\(leitura do EVO\)/, '(leitura do Fitily)') : n; };
   const itens = sit.itens.filter(i => { try { return ativo(i.chave); } catch (_) { return true; } })
     .sort((x, y) => nomeDe(x.chave).localeCompare(nomeDe(y.chave), 'pt-BR'));
   const falhas = itens.filter(i => i.estado === 'falhou'), perdidos = itens.filter(i => i.estado === 'perdeu');
