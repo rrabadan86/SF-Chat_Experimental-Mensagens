@@ -65,7 +65,12 @@ function barraTeste() {
 // entrar no EVO e o código veio por e-mail. A recepção digita o código aqui e o
 // robô o recebe (via arquivo compartilhado data/evo-2fa-codigo.json). O caminho
 // principal (autenticador/TOTP) é automático — este campo é só a rede de segurança.
+// Loja que virou para o Fitily (FIT-07): some o que só existe no EVO (FREE antecedência,
+// bloqueio do app, chave do autenticador do EVO). Decisão do dono, 14/12/2026.
+function lojaFitily() { try { return require('./fonte-robo').ehFitily(); } catch (_) { return false; } }
+
 function card2FA() {
+  if (lojaFitily()) return '';
   // O EVO recusou a SENHA do robô (não é caso de código): avisa aqui também, que é
   // onde a pessoa vem quando o robô não entra no EVO.
   let travado = null; try { travado = require('./evo-login-estado').bloqueio(); } catch (_) {}
@@ -264,7 +269,7 @@ function paginaMensagens(aviso, erro) {
   const corpo = `<div class="wrap" data-sempre-fechado>
     ${subnavMensagens('config')}
     ${uiTopo({ titulo: 'WhatsApp do robô', sub: 'Conexão do número do robô, o texto de cada mensagem automática, fotos, horários e quem recebe. Clique no título de uma seção para abrir ou fechar.',
-      linhas: [uiChips('Ir para', [['#waBanner', '📶 Conexão'], ['#sec-indiv', '👤 Mensagens individuais'], ['#sec-grupo', '👥 Mensagens em grupo'], ['#sec-outros', '⚙️ Outros envios'], ['#sec-free', '🆓 Planos FREE']])] })}
+      linhas: [uiChips('Ir para', [['#waBanner', '📶 Conexão'], ['#sec-indiv', '👤 Mensagens individuais'], ['#sec-grupo', '👥 Mensagens em grupo'], ['#sec-outros', '⚙️ Outros envios'], ...(lojaFitily() ? [] : [['#sec-free', '🆓 Planos FREE']])])] })}
     <div id="waBanner">${blocoWaRobo()}</div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin:-4px 0 0">
       <form method="POST" action="/wa/reiniciar" onsubmit="return confirm('Reiniciar o robô agora?\\n\\nEle fica cerca de 1 minuto fora do ar enquanto reconecta o WhatsApp. Evite reiniciar bem em cima de um horário de disparo.')" style="display:inline"><button type="submit" class="reset" style="padding:4px 11px;font-size:var(--fs-xs)">🔄 Reiniciar robô</button></form>
@@ -399,7 +404,7 @@ function paginaMensagens(aviso, erro) {
     ${itensGrupo}
     <div class="sec-t" id="sec-outros">Outros envios em grupo <small style="font-weight:600;color:var(--cinza)">(automáticos, sem texto editável)</small></div>
     ${outros}${scriptRodar}
-    <div class="sec-t" id="sec-free">Planos FREE — desmarcação por antecedência <small style="font-weight:600;color:var(--cinza)">(robô desmarca quem marcou cedo demais e avisa a Equipe)</small></div>
+    ${lojaFitily() ? '' : `    <div class="sec-t" id="sec-free">Planos FREE — desmarcação por antecedência <small style="font-weight:600;color:var(--cinza)">(robô desmarca quem marcou cedo demais e avisa a Equipe)</small></div>
     <div class="card" style="position:relative;border-left:4px solid var(--teal);background:#f6fbf9">
       ${switchEnvio(['freeAntecedencia'])}
       <p class="quando" style="margin:0 0 10px;padding-right:100px">As alunas de plano <b>FREE … GRUPO 2</b> só podem marcar a aula com, no máximo, <b>1 dia de antecedência</b>. O robô varre a grade em <b>horas fixas, no minuto :02</b> (a cada N horas, o dia todo — ex.: 6h → 00:02, 06:02, 12:02, 18:02), <b>desmarca</b> quem marcou com <b>2+ dias</b> (falta justificada — libera a vaga e a aluna pode remarcar) e <b>avisa no grupo da Equipe</b>. Só conta plano FREE com <b>contrato ativo</b>. A aluna <b>não</b> recebe mensagem direta. Ligue/desligue no <b>botão acima</b>.</p>
@@ -424,7 +429,7 @@ function paginaMensagens(aviso, erro) {
         <button type="submit" class="save" style="padding:8px 16px">Salvar</button>
       </form>
       <p class="quando" style="margin:10px 0 0">Vale <b>sem reiniciar</b> o robô — na próxima verificação (de hora em hora).</p>
-    </div>
+    </div>`}
     <div class="hbar">
       <div class="acts"><button type="submit" form="fh" id="btnH" class="save">🕒 Salvar horários e reiniciar o robô</button></div>
       <p class="quando" style="text-align:center;margin:8px 0 0">O <b>texto</b> é salvo na hora (sem reiniciar). Já mudanças de <b>horário</b> só valem depois que o robô reinicia — alguns segundos. Evite salvar bem em cima de um horário de disparo.</p>
@@ -1611,6 +1616,7 @@ function paginaHoje(dia) {
 
 // ── Bloqueio do app por inadimplência (bloqueio-app.js) ─────────────────────
 function blocoBloqueioApp() {
+  if (lojaFitily()) return '';
   let cfg, est;
   try { const ba = require('./bloqueio-app'); cfg = ba.lerConfig(); est = ba.lerEstado(); } catch (e) { return `<div class="card">Bloqueio do app indisponível: ${esc(e.message)}</div>`; }
   const dt = (iso) => { try { return new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (_) { return ''; } };
@@ -1660,17 +1666,20 @@ function blocoBloqueioApp() {
 // ── Página: SoFIA → Cobrança ────────────────────────────────────────────────
 // As mensagens de cobrança de inadimplentes, enviadas PELO número da SoFIA.
 // Reaproveita o render dos cards (texto + horário + switch) da aba Mensagens.
+function cobrancaFitilyLigada() { try { return !!require('./fitily-cobranca').LIGADA; } catch (_) { return false; } }
+
 function paginaCobranca(aviso, erro) {
   const hmap = {};
   horarios.listar().forEach(j => { hmap[j.chave] = j; });
   const VOLTAR = '/sofia?view=cobranca';
-  const cards = ['cobranca_recorrente', 'cobranca_boleto', 'cobranca_saldo', 'cobranca_boleto_hoje', 'cobranca_app_reativado']
+  const cards = ['cobranca_recorrente', 'cobranca_boleto', 'cobranca_saldo', 'cobranca_boleto_hoje', ...(lojaFitily() ? [] : ['cobranca_app_reativado'])]
     .map(ch => mensagens.listar().find(m => m.chave === ch))
     .filter(Boolean).map(m => cardDeMsg(m, hmap, VOLTAR)).join('\n');
   const corpo = `<div class="wrap">
     ${subnavSofia('cobranca')}
     ${uiTopo({ titulo: 'Cobrança', sub: `Mensagens enviadas <b>pelo número da SoFIA</b> para alunas com débito <b>vencido há ${inadConfig.lerDias()}+ dia(s)</b>. O robô lê os débitos no EVO, gera o link e a SoFIA envia. Use o botão no canto de cada cartão para ligar ou desligar.` })}
     ${aviso ? `<div class="aviso${erro ? ' err' : ''}">${esc(aviso)}</div>` : ''}
+    ${lojaFitily() && !cobrancaFitilyLigada() ? `<div class="aviso">⏸️ <b>Cobrança desligada nesta loja</b> até a migração da cobrança para o Fitily: a baixa dos pagamentos no Fitily é manual e o robô cobraria quem já pagou. Os textos ficam guardados para quando for ligada.</div>` : ''}
     ${barraTeste()}
     <form id="fh" method="POST" action="/horarios/salvar" onsubmit="var b=document.getElementById('btnH');if(b){b.disabled=true;b.textContent='Salvando e reiniciando o robô…';}"><input type="hidden" name="voltar" value="${esc(VOLTAR)}"></form>
     <div class="sec-t" id="sec-regra">Regra de atraso</div>

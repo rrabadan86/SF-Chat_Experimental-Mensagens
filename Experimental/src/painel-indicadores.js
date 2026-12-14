@@ -2233,7 +2233,9 @@ function paginaSaude(list, extra = {}) {
 
   E._saudeCor = { cor: [corExp, corSof, corEvo, corForm, corServ, corLid, corJobs].reduce(pior, 'ok'), em: Date.now() };
   // Resumo no topo + o que pede atenção primeiro (vermelho antes de amarelo); o resto em lista compacta.
-  const sdDaTela = [cardExp, cardSof, cardEvo, cardForm, cardServ, cardLid, cardJobs]
+  // Loja no Fitily (FIT-07): o EVO não é mais usado — a linha do login/2FA some (decisão do dono, 14/12/2026).
+  const lojaFitily = (() => { try { return require('./fonte-robo').ehFitily(); } catch (_) { return false; } })();
+  const sdDaTela = [cardExp, cardSof, lojaFitily ? null : cardEvo, cardForm, cardServ, cardLid, cardJobs]
     .map(h => { const i = h && sdItens.find(x => x.html === h || h.includes(`<h3>${esc(x.nome)}</h3>`)); return i ? { ...i, html: h } : null; }).filter(Boolean); // (alguns cartões ganham estilo depois de montados — acha pelo título)
   const sdAtencao = sdDaTela.filter(i => i.cor === 'erro').concat(sdDaTela.filter(i => i.cor === 'warn'));
   const sdOk = sdDaTela.filter(i => i.cor === 'ok');

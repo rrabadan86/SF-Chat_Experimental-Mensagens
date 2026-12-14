@@ -1609,6 +1609,8 @@ async function main() {
   cron.schedule('20 6 * * *', async () => {
     try {
       if (!require('./fitily-api').chave()) return;
+      // Loja que já virou: o EVO não é mais atualizado, a comparação perde o sentido (decisão do dono, 14/12/2026).
+      if (require('./fonte-robo').ehFitily()) { log('🔄 Fitily × EVO: loja já virou para o Fitily — comparação diária não roda (FIT-04)'); return; }
       const r = await require('./fitily-comparar').rodar();
       log(r.ok ? `🔄 Fitily × EVO: ativas ${r.alunas.evo.total} × ${r.alunas.fitily.total} (nas duas: ${r.alunas.emAmbos}); experimentais ${r.experimentais.evo} × ${r.experimentais.fitily}` : `🔄 Fitily × EVO: comparação não deu certo — ${r.erro}`);
     } catch (err) { logError('Comparação EVO × Fitily', err); }
