@@ -298,8 +298,34 @@ def _alternativas(circuito, sessao=None, limite=5):
         return []
 
 
+# Lead sem data de nascimento quando o Fitily exige (BOOKING_CONTACT_REQUIRED): entra com
+# 01/01/2000 e fica na lista "Nascimento a confirmar" do resumo do dia — sem o nascimento o
+# Fitily também não gera o link do PAR-Q (FIT-10). O robô ignora essa data (sem parabéns).
+# (decisão do dono, 15/12/2026)
+NASC_PADRAO = "2000-01-01"
+NASC_ARQ = os.path.join(DATA_DIR, "fitily-nascimento-a-confirmar.json")
+
+
+def _anotar_nasc_padrao(nome, canal):
+    try:
+        try:
+            with open(NASC_ARQ, encoding="utf-8") as f:
+                o = json.load(f)
+        except Exception:
+            o = {}
+        itens = [x for x in (o.get("itens") or []) if isinstance(x, dict)][-200:]
+        itens.append({"dia": agora_brasilia().strftime("%Y-%m-%d"), "nome": str(nome or "")[:80], "canal": canal})
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = NASC_ARQ + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"itens": itens}, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, NASC_ARQ)
+    except Exception:
+        pass  # a lista é só aviso; nunca atrapalha o agendamento
+
+
 def marcar(name, when, email=None, phone=None, birthday=None, canal="sofia", circuito=False,
-           mesma_pessoa=False, sessao=None):
+           mesma_pessoa=False, sessao=None, _nasc_padrao=False):
     """Marca a experimental no Fitily. Mesmo retorno do book_experimental (BookingResult);
     turma cheia/inexistente → TurmaLotadaError com alternativas."""
     from .orchestrator import BookingResult, TurmaLotadaError  # evita import circular
@@ -343,6 +369,8 @@ def marcar(name, when, email=None, phone=None, birthday=None, canal="sofia", cir
 
     st, j = _pedido("POST", "/trial-bookings", corpo=corpo, sessao=sessao)
     if st in (200, 201):
+        if _nasc_padrao:
+            _anotar_nasc_padrao(nome, canal)
         b = j.get("booking") or {}
         when_ok = f"{b.get('date') or aula['date']} {str(b.get('startTime') or aula['time'])[:5]}"
         return BookingResult(
@@ -353,6 +381,8 @@ def marcar(name, when, email=None, phone=None, birthday=None, canal="sofia", cir
         )
     e = (j or {}).get("error") or {}
     cod, msg = str(e.get("code") or ""), e.get("message") or f"O Fitily respondeu HTTP {st}."
+    if cod == "BOOKING_CONTACT_REQUIRED" and email and not birthday and not _nasc_padrao:
+        return marcar(name, when, email, phone, NASC_PADRAO, canal, circuito, mesma_pessoa, sessao, _nasc_padrao=True)
     if cod == "BOOKING_CONTACT_REQUIRED":
         faltam = [x for x, v in (("email", email), ("nascimento", birthday)) if not v] or ["email", "nascimento"]
         raise FitilyFaltaDado(msg, faltam)

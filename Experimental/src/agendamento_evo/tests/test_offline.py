@@ -546,6 +546,8 @@ def _fit_preparar(tmp, sistema="fitily"):
     fitily.ENV_ROBO = os.path.join(tmp, ".env-nao-existe")
     fitily.FONTE_FILE = os.path.join(tmp, "fonte-gestao.json")
     fitily.BOOKINGS_FILE = os.path.join(tmp, "bookings.json")
+    fitily.DATA_DIR = tmp
+    fitily.NASC_ARQ = os.path.join(tmp, "fitily-nascimento-a-confirmar.json")
     os.environ["FITILY_API_KEY"] = "ffk_exemplo1"
     with open(fitily.FONTE_FILE, "w", encoding="utf-8") as f:
         _j.dump({"sistema": sistema, "origens": {"sofia": "instagram", "formulario": "site", "express": "walk-in"}}, f)
@@ -705,14 +707,27 @@ def test_fit06_respostas_do_fitily():
             except TurmaLotadaError as e:
                 assert [a["when"] for a in e.alternatives] == ["2030-01-10 12:00"]
             assert not [p for p in ses.pedidos if p["metodo"] == "POST"]
-        falta = lambda q, b: (422, {"error": {"code": "BOOKING_CONTACT_REQUIRED",
-                                              "message": "Informe e-mail e data de nascimento para agendar."}})
-        try:
-            fitily.marcar("Ana Souza", "2030-01-10 12:00", email="a@ex.com", phone="61999990003",
+        # Sem nascimento (FIT-10, decisão do dono 15/12/2026): entra com 01/01/2000 e vai
+        # para a lista "Nascimento a confirmar"; sem e-mail continua pedindo o e-mail.
+        corpos = []
+        def falta(q, b):
+            corpos.append(b)
+            if not (b.get("birthDate") or (b.get("lead") or {}).get("birthDate")):
+                return (422, {"error": {"code": "BOOKING_CONTACT_REQUIRED", "message": "Informe e-mail e data de nascimento para agendar."}})
+            return (201, {"leadId": "L8", "leadReused": False, "booking": {}})
+        r = fitily.marcar("Ana Souza", "2030-01-10 12:00", email="a@ex.com", phone="61999990003",
                           sessao=_FitSessao(_fit_rotas(aulas, post=falta)))
-            raise AssertionError("devia faltar nascimento")
+        assert r.id_prospect == "L8" and len(corpos) == 2
+        assert corpos[1]["birthDate"] == "2000-01-01" and corpos[1]["lead"]["birthDate"] == "2000-01-01"
+        import json as _j
+        anot = _j.load(open(fitily.NASC_ARQ))["itens"]
+        assert [x["nome"] for x in anot] == ["Ana Souza"] and "61999990003" not in open(fitily.NASC_ARQ).read()
+        try:
+            fitily.marcar("Ana Souza", "2030-01-10 12:00", phone="61999990003",
+                          sessao=_FitSessao(_fit_rotas(aulas, post=lambda q, b: (422, {"error": {"code": "BOOKING_CONTACT_REQUIRED", "message": "x"}}))))
+            raise AssertionError("devia faltar e-mail")
         except fitily.FitilyFaltaDado as e:
-            assert e.campos == ["nascimento"]
+            assert e.campos == ["email", "nascimento"] or "email" in e.campos
         n = {"post": 0}
         def limite(q, b):
             n["post"] += 1

@@ -83,7 +83,8 @@ const ROT_GERADO = {
 const J = [
   // ─── Para a aluna e a lead ───
   { k: 'experimental', sec: 'cliente', titulo: 'Lead que agendou a aula experimental', sub: 'confirmação ao agendar → lembrete na véspera → follow-up depois da aula', de: 'studio', passos: [
-    ['dia', 'Segunda'], ['in', 'confirmacao_experimental', '15:41'], ['out', 'Oba! Obrigada 😊', '15:52'],
+    ['dia', 'Segunda'], ['in', 'confirmacao_experimental', '15:41'], ['in', 'parq_link', '15:41'],
+    ['nota', 'Na loja do Fitily, o link da ficha de saúde (PAR-Q) vai no fim da confirmação, só para quem ainda não preencheu.'], ['out', 'Oba! Obrigada 😊', '15:52'],
     ['dia', 'Quarta'], ['in', 'confirmacao_amanha', '15:30'], ['out', 'Confirmadíssimo! 👍', '15:51'],
     ['dia', 'Sexta'], ['audio', '0:48', '10:30'], ['in', 'followup', '10:30'], ['out', 'Amei a aula! Quais são os planos?', '10:52'],
   ] },

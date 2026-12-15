@@ -203,7 +203,8 @@ function paginaMensagens(aviso, erro) {
   const MSGS_GRUPO = new Set(['ausentes', 'aniversariantes_mes', 'renovacoes_mes', 'aniversario', 'circuito_convocacao', 'circuito_lembrete']);
   // As cobranças ficam na aba SoFIA → Cobrança.
   const COBRANCA_MSGS = new Set(['cobranca_recorrente', 'cobranca_boleto', 'cobranca_boleto_hoje', 'cobranca_saldo', 'cobranca_app_reativado']);
-  const listaMsgs = mensagens.listar().filter(m => !COBRANCA_MSGS.has(m.chave));
+  // PAR-Q (FIT-10): só existe na loja do Fitily.
+  const listaMsgs = mensagens.listar().filter(m => !COBRANCA_MSGS.has(m.chave) && (m.chave !== 'parq_link' || lojaFitily()));
   // Individuais (1 p/ 1): "Aniversário — ex-alunas" (reativação, direto no WhatsApp)
   // aparece no TOPO, acima de "Confirmação — aula de hoje".
   const indiv = listaMsgs.filter(m => !MSGS_GRUPO.has(m.chave));
@@ -227,7 +228,7 @@ function paginaMensagens(aviso, erro) {
   const itensIndividuais = emBlocos(indivOrdenado, [
     ['leads', '💬 Leads da SoFIA', 'quem conversou com a SoFIA e parou de responder', ['retomada_sofia', 'retomada_encerramento']],
     ['alunas-novas', '🎉 Alunas novas', 'boas-vindas, renovação e indicação', ['boasvindas_nova', 'boasvindas_retorno', 'boasvindas_renovacao', 'indicacao_30d', 'indicacao_30d_ja_aluna']],
-    ['confirmacao', '📅 Confirmação de aula', 'lembrete antes da aula', ['confirmacao_hoje', 'confirmacao_amanha', 'confirmacao_sem_resposta', 'confirmacao_sem_resposta_equipe', 'confirmacao_experimental', 'confirmacao_experimental_express']],
+    ['confirmacao', '📅 Confirmação de aula', 'lembrete antes da aula', ['confirmacao_hoje', 'confirmacao_amanha', 'confirmacao_sem_resposta', 'confirmacao_sem_resposta_equipe', 'confirmacao_experimental', 'confirmacao_experimental_express', 'parq_link']],
     ['contratos', '📄 Contratos e renovação', 'vencimento, renovação e saída', ['renovacao', 'vence_hoje', 'assinatura_contrato', 'saida_grupos']],
     ['followup', '🔁 Follow-up e remarcação', 'depois da aula experimental', ['followup', 'followup_encerramento', 'followup_aluna', 'no_show', 'noshow_encerramento']],
     ['sentimos', '💛 Sentimos sua falta', 'alunas ativas que pararam de vir', ['sentimos_falta_1', 'sentimos_falta_2']],
@@ -946,6 +947,7 @@ const HORARIOS_DA_MSG = {
   cobranca_saldo:       'compartilha:cobranca', // idem (saldo devedor sem boleto/recorrente)
   cobranca_boleto_hoje: [['inadimplentesHoje', '']], // horário/dias PRÓPRIOS (independentes das outras cobranças)
   cobranca_app_reativado: 'compartilha:bloqueioapp', // sai quando o robô reativa o app (Bloqueio do app ligado)
+  parq_link:            'compartilha:parq', // vai no fim de outras mensagens (FIT-10)
 };
 // Mensagens de GRUPO que têm job agendado próprio (não estão no HORARIOS_DA_MSG
 // porque o horário delas é dia-do-mês/semana fixo, não editável aqui) — mas o
@@ -960,6 +962,7 @@ const TOGGLE_EXTRA_DA_MSG = {
   confirmacao_experimental:         ['confirmacao_experimental'],
   confirmacao_experimental_express: ['confirmacao_experimental_express'],
   indicacao_30d_ja_aluna:  ['indicacaoJaAluna'], // começa desligado (jobs-ativos)
+  parq_link:               ['parqLink'],         // FIT-10: liga/desliga o link do PAR-Q nas mensagens
 };
 // Jobs que este card controla com o switch (vazio = sem switch).
 function jobsDoCard(chave) {
@@ -989,6 +992,9 @@ function cardDeMsg(m, hmap, voltar) {
   } else if (mapa === 'compartilha:indicacao') {
     hbloco = `<div class="hsec"><div class="hsec-t">Horário</div>
       <p class="quando" style="margin:0">Sai no <b>mesmo disparo da Indicação — aluna nova</b>, logo acima (o horário e o botão Ativado de lá ligam o disparo). O botão <b>Ativado</b> deste cartão libera só esta mensagem. Quem vai receber aparece na lista "Completando 30 dias agora" de lá.</p></div>`;
+  } else if (mapa === 'compartilha:parq') {
+    hbloco = `<div class="hsec"><div class="hsec-t">Quando sai</div>
+      <p class="quando" style="margin:0">Não tem horário próprio: vai <b>no fim</b> da confirmação do agendamento, da confirmação da aula (hoje/amanhã) e das boas-vindas, <b>só para quem ainda não preencheu</b> o PAR-Q no Fitily. Se o Fitily não gerar o link (por exemplo, cadastro sem data de nascimento), a mensagem sai sem ele e o resumo do dia avisa a equipe.</p></div>`;
   } else if (mapa === 'compartilha:bloqueioapp') {
     hbloco = `<div class="hsec"><div class="hsec-t">Quando sai</div>
       <p class="quando" style="margin:0">Não tem horário próprio: sai <b>na hora em que o robô recria o acesso ao app</b> (na cobrança do dia seguinte ao pagamento), só com o <b>Bloqueio do app ligado</b>.</p></div>`;

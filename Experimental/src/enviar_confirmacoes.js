@@ -269,7 +269,9 @@ async function enviarConfirmacoes(page) {
       continue;
     }
     try {
-      await enviarUma(page, row.phone, mensagemDaConfirmacao(row), chaveFotoDaConfirmacao(row));
+      // FIT-10: na loja do Fitily, o link do PAR-Q vai no fim, só para quem não preencheu.
+      const parq = await require('./fitily-parq').complemento({ telefone: row.phone, nome: row.name });
+      await enviarUma(page, row.phone, mensagemDaConfirmacao(row) + parq, chaveFotoDaConfirmacao(row));
       enviados.add(k);
       salvarEnviados(enviados);
       if (falhas[k]) { delete falhas[k]; salvarFalhas(falhas); }
@@ -318,7 +320,8 @@ async function reenviarRetido({ chave: k, nome, telefone } = {}) {
   const item = retidos[alvo];
   const destino = normalizar(telefone || item.phone);
   const wa = require('./wa-client');
-  await wa.sendTexto(destino, mensagemDaConfirmacao(item), undefined, chaveFotoDaConfirmacao(item));
+  const parq = await require('./fitily-parq').complemento({ telefone: destino, nome: item.name });
+  await wa.sendTexto(destino, mensagemDaConfirmacao(item) + parq, undefined, chaveFotoDaConfirmacao(item));
   delete retidos[alvo]; salvarRetidos(retidos);
   const enviados = lerEnviados(); enviados.add(alvo); salvarEnviados(enviados);
   const falhas = lerFalhas(); if (falhas[alvo] != null) { delete falhas[alvo]; salvarFalhas(falhas); }

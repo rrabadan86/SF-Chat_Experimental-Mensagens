@@ -53,6 +53,13 @@ const CATALOGO = [
     padrao: 'Oie, {nome}! 🎉 Tudo bem? Aqui é do *{studio}*.\n\nSua aula experimental ficou confirmada para *{quando}*.\nQualquer dúvida, ou se precisar remarcar, é só me chamar por aqui. ❤️\n\n*Endereço:* [ENDEREÇO DA UNIDADE]\n*Localização:* [LINK DO MAPA DA UNIDADE]\n\nChegue 10 minutinhos antes para conhecer o Studio com calma! 💪\nSeja muito bem-vinda ao #SlimFit - A Revolução do Treinamento Feminino! ❤️',
   },
   {
+    chave: 'parq_link',
+    titulo: 'PAR-Q — link da ficha de saúde',
+    quando: 'Só na loja que usa o Fitily. Vai no FIM da confirmação do agendamento, da confirmação da aula (hoje/amanhã) e das boas-vindas, só para quem ainda NÃO preencheu o PAR-Q no Fitily. Quem já preencheu não recebe. Mantenha o {link} no texto.',
+    vars: [['link', 'link do PAR-Q dela (gerado pelo Fitily, vale 7 dias) — mantenha o {link} no texto']],
+    padrao: '📋 Falta preencher a sua ficha de saúde (PAR-Q). É rápido e obrigatório para treinar com a gente:\n{link}',
+  },
+  {
     chave: 'confirmacao_sem_resposta',
     titulo: 'Confirmação — sem resposta (2ª mensagem)',
     quando: 'Sai só para quem NÃO respondeu nem reagiu (❤️ 👍…) à confirmação e com quem a recepção não falou à mão depois. Um horário para quem recebeu a "aula de hoje" e outro para a "aula de amanhã" — deixe pelo menos 1h30 depois da confirmação. Uma vez por aula. Só ter lido não conta como resposta.',

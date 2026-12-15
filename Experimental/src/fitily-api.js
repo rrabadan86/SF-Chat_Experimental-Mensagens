@@ -134,6 +134,8 @@ async function aulas(de, ate, opc) { return itensDe(await ler('/schedule', { fro
 const vendas = (de, ate, opc) => porPeriodo('/sales', de, ate, null, opc);
 const cancelamentos = (de, ate, opc) => porPeriodo('/cancellations', de, ate, null, opc);
 const resumoDia = (data, opc) => ler('/daily-summary', { date: data }, opc);
+// Quem é este telefone na unidade (lead, aluna, ex-aluna ou ninguém) — com o PAR-Q (FIT-10).
+const contato = (telefone, opc) => ler('/contacts', { phone: String(telefone || '').replace(/\D/g, '') }, opc);
 async function origens(opc) { return itensDe(await ler('/lead-sources', null, opc)).map(o => ({ id: String(o.id), label: String(o.label || o.id) })); }
 
-module.exports = { chave, base, pareceChave, ler, alunas, experimentais, cobrancas, aulas, origens, vendas, cancelamentos, resumoDia, blocos, erroFitily, ENV_EXP, MAX_DIAS };
+module.exports = { chave, base, pareceChave, ler, contato, alunas, experimentais, cobrancas, aulas, origens, vendas, cancelamentos, resumoDia, blocos, erroFitily, ENV_EXP, MAX_DIAS };
