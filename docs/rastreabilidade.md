@@ -25,17 +25,17 @@ o teste que a garante e a cobertura.
 | Painel | 16 | 9 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
 | SoFIA | 20 | 1 | 16 | 3 | 0 |
-| EVO e aula experimental | 22 | 12 | 3 | 7 | 0 |
+| EVO e aula experimental | 24 | 14 | 3 | 7 | 0 |
 | Indicadores e tags | 12 | 11 | 0 | 1 | 0 |
 | Dados e segredos | 8 | 5 | 1 | 0 | 2 |
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 12 | 3 | 5 | 1 | 3 |
 | Testes | 10 | 6 | 0 | 0 | 4 |
-| **Total** | 143 | 68 | 38 | 24 | 13 |
+| **Total** | 145 | 70 | 38 | 24 | 13 |
 
-Regras de código (sem as de processo): **106 de 130** com teste (68 inteiras, 38 em parte); **24** sem teste.
+Regras de código (sem as de processo): **108 de 132** com teste (70 inteiras, 38 em parte); **24** sem teste.
 
-Testes: 266 no total, 225 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 270 no total, 229 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -159,6 +159,8 @@ Testes: 266 no total, 225 ligados a uma regra. Os outros 41 conferem funções q
 | FIT-07 | Robô pelo Fitily só na loja que virou, nas mesmas formas do EVO; cobrança sem link; jobs só do EVO não rodam; ensaio nunca envia; na loja Fitily somem FREE antecedência, grade de fixas, bloqueio do app, chave do autenticador e a linha do EVO na Saúde, e a cobrança fica desligada | `fonte-robo.js`, `fitily-scraper.js`, `fitily-alunas.js`, `fitily-cobranca.js`, `fitily-assinatura.js`, `fitily-ensaio.js`, `agendamento_evo/run_ativas_foto.py`, `jobs-ativos.js`, `painel-whatsapp.js`, `painel-indicadores.js` | `fitily-robo.test.js` › FIT-07 o robô só lê do Fitily na loja que virou<br>`fitily-robo.test.js` › FIT-07 experimental do Fitily na forma da linha do EVO<br>`fitily-robo.test.js` › FIT-07 listas de alunas<br>`fitily-robo.test.js` › FIT-07 ausentes depois da virada<br>`fitily-robo.test.js` › FIT-07 cobrança:<br>`fitily-robo.test.js` › FIT-07 cobrança desligada<br>`fitily-robo.test.js` › FIT-07 ensaio nunca envia<br>`fitily-robo.test.js` › FIT-07 assinatura no Fitily<br>`test_offline.py` › test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo<br>`test_offline.py` › test_fit07_grade_do_circuito_no_express_sem_evo<br>`test_offline.py` › test_fit07_ensaio_foto_do_fitily_so_no_arquivo_a_parte<br>`fitily-so-evo.test.js` › FIT-07 loja no Fitily: envios só do EVO<br>`fitily-so-evo.test.js` › FIT-07 loja no Fitily: telas sem FREE<br>`fitily-so-evo.test.js` › FIT-07 loja no Fitily: Saúde sem a linha<br>`fitily-so-evo.test.js` › FIT-07 loja no Fitily: na Saúde a leitura | parcial: os jobs inteiros (com WhatsApp) só na virada; leituras conferidas no Fitily de testes |
 | FIT-08 | Migração das experimentais futuras na virada: simular não grava; sem telefone/e-mail fica para a recepção; nascimento padrão 01/01/2000 ignorado pelo robô; não marca em dobro | `agendamento_evo/evo_agendamento/fitily_migracao.py`, `agendamento_evo/migrar_experimentais_fitily.py`, `painel-fitily.js`, `painel-mensagens.js`, `fitily-alunas.js` | `test_offline.py` › test_fit08_migracao_das_experimentais_futuras<br>`test_offline.py` › test_fit08_lead_que_ja_existe_no_fitily_sem_nascimento<br>`fitily.test.js` › FIT-08 nascimento padrão | ✅ |
 | FIT-09 | Assinaturas EVO × Fitily: lista quem assinou no EVO e está sem assinatura no Fitily (recepção marca à mão); só lê | `fitily-assinaturas-evo.js`, `painel-fitily.js`, `painel-mensagens.js` | `fitily-assinaturas-evo.test.js` › FIT-09 assinaturas EVO × Fitily<br>`fitily-assinaturas-evo.test.js` › FIT-09 assinaturas: planilha | ✅ |
+| FIT-10 | Link do PAR-Q no fim da confirmação do agendamento, da confirmação da aula e das boas-vindas, só para quem está pendente; gerado uma vez e reaproveitado; recusa vira aviso no resumo | `fitily-parq.js`, `fitily-api.js`, `enviar_confirmacoes.js`, `scheduler.js`, `boas-vindas.js`, `fitily-scraper.js`, `mensagens.js`, `painel-whatsapp.js` | `fitily-parq.test.js` › FIT-10 PAR-Q: só na loja<br>`fitily-parq.test.js` › FIT-10 PAR-Q: Fitily recusou<br>`fitily-parq.test.js` › FIT-10 PAR-Q: as três mensagens | ✅ |
+| FIT-11 | Resumo do dia mostra as aulas que terminaram sem chamada (Fitily, `attendance.taken`) | `resumo-dia.js` | `fitily-parq.test.js` › FIT-11 resumo do dia | ✅ |
 
 ## Indicadores e tags (`indicadores.md`)
 

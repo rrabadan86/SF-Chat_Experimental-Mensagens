@@ -44,7 +44,7 @@ class WhatsAppSender {
         continue;
       }
 
-      const message = messageBuilder(student.name, student.time, student);
+      const message = await messageBuilder(student.name, student.time, student); // pode ser async (PAR-Q, FIT-10)
       console.log(`   📨 Enviando para ${student.name} (${student.phone})...`);
       const success = await this.sendMessage(student.phone, message, chaveFoto);
 

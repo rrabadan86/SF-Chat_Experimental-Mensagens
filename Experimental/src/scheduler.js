@@ -509,6 +509,11 @@ async function scrapeComRetry(fn, label) {
   throw ultimo;
 }
 
+// FIT-10: na loja do Fitily, a confirmação da aula leva no fim o link do PAR-Q de quem
+// ainda não preencheu (id e situação vêm da própria leitura das experimentais).
+const comParq = (montar) => async (nome, horario, aula = {}) => montar(nome, horario, aula)
+  + await require('./fitily-parq').complemento({ telefone: aula.phone, pessoaId: aula.personId, parq: aula.parq, nome });
+
 async function executeMorningJob() {
   const classes = await scrapeComRetry(s => s.getTodayAfternoonClasses(), 'Confirmação HOJE');
   if (classes.length === 0) { printJobSummary('Hoje (após 12h)', [], {}); return; }
@@ -516,7 +521,7 @@ async function executeMorningJob() {
   const whatsapp = new WhatsAppSender(); // conexão própria deste job
   try {
     await whatsapp.init();
-    const results = await whatsapp.sendBulkMessages(classes, config.messagesToday, 'confirmacao_hoje');
+    const results = await whatsapp.sendBulkMessages(classes, comParq(config.messagesToday), 'confirmacao_hoje');
     printJobSummary('Hoje (após 12h)', classes, results);
   } finally {
     try { await whatsapp.close(); } catch (e) { /* ignore */ }
@@ -530,7 +535,7 @@ async function executeAfternoonJob() {
   const whatsapp = new WhatsAppSender(); // conexão própria deste job
   try {
     await whatsapp.init();
-    const results = await whatsapp.sendBulkMessages(classes, config.messagesTomorrow, 'confirmacao_amanha');
+    const results = await whatsapp.sendBulkMessages(classes, comParq(config.messagesTomorrow), 'confirmacao_amanha');
     printJobSummary('Amanhã (até 11:30)', classes, results);
   } finally {
     try { await whatsapp.close(); } catch (e) { /* ignore */ }

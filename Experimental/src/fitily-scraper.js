@@ -43,6 +43,8 @@ function linhaExperimental(t) {
     contrato,
     phone: tel(p),
     fitilyStatus: t.status,
+    personId: String(p.id || ''),
+    parq: p.parq !== undefined ? p.parq : t.parq, // FIT-10 (signed | pending)
   };
 }
 

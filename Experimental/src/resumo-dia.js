@@ -88,6 +88,15 @@ function montarMensagem(cats, dataStr) {
 
   const dmAmanha = (cats.amanhaData || '').slice(0, 5); // DD/MM
 
+  // Loja no Fitily (FIT-10/FIT-11): só aparecem quando há o que avisar.
+  const semChamada = (cats.semChamada || []).slice().sort(porHora)
+    .map(c => `• ${c.time || '--:--'} — ${c.aula || 'Aula'}${c.prof ? ' — Prof. ' + c.prof : ''}`);
+  const parqSemLink = (cats.parqSemLink || []).map(c => `• ${c.nome} — ${c.motivo}`);
+  const nascConfirmar = (cats.nascConfirmar || []).map(c => `• ${c.nome}`);
+  const extra = (semChamada.length ? '\n\n' + bloco('⚠️ *Aulas sem chamada*', semChamada, '') : '')
+    + (parqSemLink.length ? '\n\n' + bloco('📋 *PAR-Q sem link* (corrigir o cadastro no Fitily)', parqSemLink, '') : '')
+    + (nascConfirmar.length ? '\n\n' + bloco('🎂 *Nascimento a confirmar* (entraram com 01/01/2000)', nascConfirmar, '') : '');
+
   return `📋 *Resumo do dia — ${dataStr}*\n\n`
     + bloco('🔁 *Reposições*', reposicoes, 'nenhuma reposição hoje') + '\n\n'
     + bloco('✅ *Experimentais que fizeram aula*', fizeram, 'nenhuma') + '\n\n'
@@ -95,7 +104,25 @@ function montarMensagem(cats, dataStr) {
     + bloco('🎉 *Fechou contrato*', fecharam, 'nenhum fechamento hoje') + '\n\n'
     + bloco('✂️ *Rescisões*', rescisoes, 'nenhuma rescisão hoje') + '\n\n'
     + bloco(`📅 *Experimentais de amanhã${dmAmanha ? ' (' + dmAmanha + ')' : ''}*`, amanha, 'nenhuma agendada para amanhã') + '\n\n'
-    + bloco('🔒 *Trancadas hoje*', trancadas, 'nenhuma trancada hoje');
+    + bloco('🔒 *Trancadas hoje*', trancadas, 'nenhuma trancada hoje')
+    + extra;
+}
+
+/**
+ * Loja no Fitily: aulas do dia que já terminaram e não tiveram a chamada feita
+ * (/schedule → attendance.taken = false). Sem o campo attendance (Fitily antigo), nada.
+ * FIT-11 (decisão do dono, 15/12/2026).
+ */
+function aulasSemChamada(aulas, iso, agoraHHMM) {
+  return (aulas || []).filter(a => a && a.date === iso && a.attendance && a.attendance.taken === false
+    && String(a.endTime || a.startTime || '').slice(0, 5) <= agoraHHMM)
+    .map(a => ({ time: String(a.startTime || '').slice(0, 5), aula: a.classTypeName || a.classTypeCode || '', prof: a.instructorName || '' }));
+}
+function nascimentoAConfirmar(iso) {
+  try {
+    const o = JSON.parse(require('fs').readFileSync(require('path').resolve(__dirname, '..', 'data', 'fitily-nascimento-a-confirmar.json'), 'utf8'));
+    return (o.itens || []).filter(x => x.dia === iso).map(x => ({ nome: x.nome }));
+  } catch (_) { return []; }
 }
 
 // Ficha da lead guardada pela SoFIA no agendamento (sofia-fichas.json), casada
@@ -180,6 +207,19 @@ async function coletar(dataStr) {
       console.log(`   ⚠️  Falha ao ler trancadas do dia: ${e.message}`);
     }
 
+    // 7) Loja no Fitily: aulas sem chamada, PAR-Q sem link e nascimento a confirmar.
+    let semChamada = [], parqSemLink = [], nascConfirmar = [];
+    if (scraper.ehFitily) {
+      const m = /(\d{2})\/(\d{2})\/(\d{4})/.exec(dataStr);
+      const iso = m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+      const hoje = require('./relogio').hojeSP();
+      const agoraHHMM = iso < hoje ? '99:99' : new Date(require('./relogio').agora()).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false });
+      try { semChamada = aulasSemChamada(await require('./fitily-api').aulas(iso, iso), iso, agoraHHMM); }
+      catch (e) { console.log(`   ⚠️  Falha ao ler a chamada das aulas: ${e.message}`); }
+      try { parqSemLink = require('./fitily-parq').pendenciasDoDia(iso); } catch (_) {}
+      nascConfirmar = nascimentoAConfirmar(iso);
+    }
+
     // Descarta lançamentos de teste (ex.: "ZeeTech Experimental") nas experimentais.
     const ehTeste = (c) => /zeetech|\bteste\b/i.test(c.name || '');
     return {
@@ -194,6 +234,7 @@ async function coletar(dataStr) {
       })(),
       amanhaData,
       trancadas: trancadas.filter(c => !ehTeste(c)),
+      semChamada, parqSemLink, nascConfirmar,
     };
   } finally {
     await scraper.close();
@@ -231,7 +272,7 @@ async function runResumoDia() {
   console.log(msg);
   console.log('──────────────────────────────────────────────────\n');
 
-  const totalRelevante = cats.reposicoes.length + cats.fizeram.length + cats.faltaram.length + cats.fecharam.length + (cats.rescisoes || []).length + (cats.amanha || []).length;
+  const totalRelevante = cats.reposicoes.length + cats.fizeram.length + cats.faltaram.length + cats.fecharam.length + (cats.rescisoes || []).length + (cats.amanha || []).length + (cats.semChamada || []).length;
   if (totalRelevante === 0) {
     console.log('📭 Nada de experimental/reposição hoje — NÃO enviei (evita resumo vazio).\n');
     return { enviado: false, total: 0 };
@@ -246,7 +287,7 @@ async function runResumoDia() {
   return { enviado: true, total: totalRelevante };
 }
 
-module.exports = { runResumoDia, montarMensagem, fichaPorNome };
+module.exports = { runResumoDia, montarMensagem, fichaPorNome, aulasSemChamada };
 
 if (require.main === module) {
   runResumoDia()

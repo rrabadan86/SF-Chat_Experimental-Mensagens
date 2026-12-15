@@ -165,7 +165,7 @@ async function runBoasVindas({ log = console.log, dry = false } = {}) {
     const texto = mensagens.render(MSG[x.tipo], {
       nome: primeiro(x.nome), plano: x.plano, link,
       assinatura: link ? `\n\n✍️ Para finalizar, é só assinar o seu contrato por aqui: ${link}` : '',
-    });
+    }) + (dry ? '' : await require('./fitily-parq').complemento({ telefone: x.telefone, nome: x.nome })); // FIT-10
     if (dry) { log(`   🧪 ${x.nome} (${x.tipo}, ${x.plano})${link ? ' com link de assinatura' : ''}: receberia as boas-vindas.`); res.enviadas++; continue; }
     try {
       await wa.sendTexto(x.telefone, texto, CONTEXTO[x.tipo], MSG[x.tipo]);
