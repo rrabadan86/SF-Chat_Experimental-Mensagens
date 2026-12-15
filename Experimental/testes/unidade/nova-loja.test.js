@@ -120,6 +120,19 @@ test('NOV-03 conferência: lê o resultado do servidor em itens ✅/❌ com o qu
   assert.match(semEvo.find((i) => i.id === 'evo').detalhe, /recusada/);
 }));
 
+test('NOV-03 conferência: --check que passa com avisos (🟡/⚠️) conta como rodado e mostra os avisos', () => comAmb(async (amb) => {
+  const nl = amb.req('nova-loja-remoto');
+  const check = (linhas) => nl.lerConferencia(['@@CHECK', ...linhas]).find((i) => i.id === 'check');
+  const aviso = check(['   ⚠️  HEADLESS=true — o EVO (Angular) é instável em headless puro.', '🟡 Verificação passou com AVISOS (⚠️). Revise os pontos acima — pode subir se forem esperados:']);
+  assert.strictEqual(aviso.ok, true);
+  assert.match(aviso.detalhe, /com avisos: HEADLESS=true/);
+  assert.doesNotMatch(aviso.detalhe, /Não consegui/);
+  const reprovada = check(['   ❌ EVO_TOKEN vazio.', '❌ Verificação REPROVADA. Corrija os ❌ acima e rode --check de novo antes de --start.']);
+  assert.strictEqual(reprovada.ok, false);
+  assert.strictEqual(reprovada.detalhe, 'EVO_TOKEN vazio.');
+  assert.match(nl.scriptConferencia({ slug: 'x', pasta: '/root/x' }), /grep -E "✅\|❌\|🟡\|⚠"/);
+}));
+
 test('NOV-03 conferência da loja no Fitily: chave aceita, origens escolhidas pelo nome e nada de segmentos do EVO', () => comAmb(async (amb) => {
   const nl = amb.req('nova-loja-remoto');
   const ok = nl.lerConferencia(['@@FI', 'FITILY_JSON=' + JSON.stringify({ ok: true, total: 5, escolhidas: ['sofia', 'formulario', 'express'], faltam: [] }), '@@SEG', 'SEG=fitily']);

@@ -335,7 +335,7 @@ function scriptConferencia(est, { ligarAquecimento = false } = {}) {
   return [
     `cd ${q(exp)} 2>/dev/null || { echo "@@SEM_PASTA"; exit 0; }`,
     'echo "@@CHECK"',
-    `bash setup-novo-studio.sh --slug ${q(est.slug)} --check --no-git-pull 2>&1 | grep -E "✅|❌" | tail -40`,
+    `bash setup-novo-studio.sh --slug ${q(est.slug)} --check --no-git-pull 2>&1 | grep -E "✅|❌|🟡|⚠" | tail -40`,
     'echo "@@PM2"',
     `pm2 jlist 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{for(const p of JSON.parse(s))if(p.name.startsWith(process.argv[1]+'-'))console.log('PM2 '+p.name+' '+p.pm2_env.status)}catch(e){}})" ${q(est.slug)}`,
     'echo "@@IA"',
@@ -361,8 +361,10 @@ function lerConferencia(linhas) {
   if (blocos.SEM_PASTA) return [{ id: 'pasta', ok: false, titulo: 'Instalação', detalhe: 'A pasta da loja não existe no servidor — a instalação não chegou ao fim.' }];
   const itens = [];
   const chk = (blocos.CHECK || []).map((l) => l.trim());
-  const ruins = chk.filter((l) => l.startsWith('❌')).map((l) => l.replace(/^❌\s*/, ''));
-  itens.push({ id: 'check', ok: chk.length > 0 && !ruins.length, titulo: 'Configuração (.env)', detalhe: !chk.length ? 'Não consegui rodar a conferência do script.' : ruins.length ? ruins.slice(0, 6).join(' · ') : 'Tudo preenchido e coerente.' });
+  const ruins = chk.filter((l) => l.startsWith('❌') && !/Verificação REPROVADA/.test(l)).map((l) => l.replace(/^❌\s*/, ''));
+  // "🟡 passou com AVISOS" (⚠️) também é resposta do script: passa, e a tela mostra os avisos.
+  const avisos = chk.filter((l) => l.startsWith('⚠')).map((l) => l.replace(/^⚠\uFE0F?\s*/, ''));
+  itens.push({ id: 'check', ok: chk.length > 0 && !ruins.length, titulo: 'Configuração (.env)', detalhe: !chk.length ? 'Não consegui rodar a conferência do script.' : ruins.length ? ruins.slice(0, 6).join(' · ') : avisos.length ? 'Preenchido, com avisos: ' + avisos.slice(0, 6).join(' · ') : 'Tudo preenchido e coerente.' });
   const pm2 = (blocos.PM2 || []).map((l) => /^PM2 (\S+) (\S+)$/.exec(l)).filter(Boolean);
   const fora = pm2.filter((m) => m[2] !== 'online').map((m) => `${m[1]} (${m[2]})`);
   itens.push({ id: 'pm2', ok: pm2.length >= 4 && !fora.length, titulo: 'Processos (painel, robô, SoFIA, formulário)', detalhe: !pm2.length ? 'Nenhum processo da loja no pm2.' : fora.length ? 'Fora do ar: ' + fora.join(', ') : `${pm2.length} no ar.` });
