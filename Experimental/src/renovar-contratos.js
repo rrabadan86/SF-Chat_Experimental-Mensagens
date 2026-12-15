@@ -669,15 +669,31 @@ async function main(modoEnvioParam) {
     return { enviadas: 0, falhas: 0, puladas: foraDoPrazo.length, clientes: [] };
   }
 
+  // ALU-01: quem já renovou (contrato na fila do EVO) ou está trancada não recebe.
+  // Loja no Fitily: contratosVencendo já pulou quem renovou.
+  let clientesAvisar = clientes;
+  if (!require('./fonte-robo').ehFitily()) {
+    const sep = require('./renovacao-fila').separarRenovadas(clientes);
+    if (sep.renovadas.length) {
+      console.log(`\n⏭️  ${sep.renovadas.length} cliente(s) fora do aviso (foto das ativas de ${sep.fotoDia}):`);
+      sep.renovadas.forEach(c => console.log(`   • ${c.nome}: ${c.motivo}`));
+    }
+    clientesAvisar = sep.avisar;
+    if (!clientesAvisar.length) {
+      console.log('\n✅ Todas as que vencem na data alvo já renovaram ou estão trancadas. Nada a enviar.');
+      return { enviadas: 0, falhas: 0, puladas: foraDoPrazo.length + sep.renovadas.length, clientes: [] };
+    }
+  }
+
   // Filtro opcional --somente: mantém apenas os números indicados.
-  let alvoClientes = clientes;
+  let alvoClientes = clientesAvisar;
   if (SOMENTE) {
-    const antes = clientes.length;
-    alvoClientes = clientes.filter(c => SOMENTE.has(soDigitosSemDDI(c.telefone)));
+    const antes = clientesAvisar.length;
+    alvoClientes = clientesAvisar.filter(c => SOMENTE.has(soDigitosSemDDI(c.telefone)));
     console.log(`\n🎯 Filtro --somente ativo: ${alvoClientes.length} de ${antes} contrato(s) batem com os números informados.`);
     if (alvoClientes.length === 0) {
       console.log('⚠️  Nenhum dos contratos do dia tem os números informados. Confira os números e a --data.');
-      return { enviadas: 0, falhas: 0, puladas: clientes.length, clientes: [] };
+      return { enviadas: 0, falhas: 0, puladas: clientesAvisar.length, clientes: [] };
     }
   }
 

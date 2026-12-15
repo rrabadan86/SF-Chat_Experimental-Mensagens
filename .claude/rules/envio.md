@@ -53,7 +53,7 @@ no painel (`horarios.js`, `jobs-ativos.js`). Regra → código → teste: `docs/
 - **RET-01** Retomada pelo número do Studio: última mensagem da pessoa há **24h+** e dentro de N dias (painel); fica de fora quem agendou nos últimos **30 dias**, virou aluna, tem "sem interesse", está bloqueada ou já falou com o Studio. (decisão do dono, 23/11/2026)
 
 ## Alunas e contratos
-- **ALU-01** Renovação: avisa quem vence em exatos **7 dias** (painel / `RENOVACAO_DIAS_ANTES`). (decisão do dono, 23/11/2026)
+- **ALU-01** Renovação: avisa quem vence em exatos **7 dias** (painel / `RENOVACAO_DIAS_ANTES`). (decisão do dono, 23/11/2026) **Quem já renovou** (contrato novo na fila) não recebe — no EVO pela foto das ativas (`renovacao-fila.js`; sem foto de hoje ou de ontem não envia), no Fitily por `contratosVencendo`; trancada também não (ENV-08). (decisão do dono, 15/12/2026)
 - **ALU-02** "Vence hoje": só contrato SlimFit (Circuito e VIP fora), uma vez por contrato; mais de **60** de uma vez = leitura suspeita → não envia e avisa. (decisão do dono, 23/11/2026)
 - **ALU-03** Boas-vindas para contrato que começou nos últimos **3 dias**, separando nova, retorno e renovação. (decisão do dono, 23/11/2026)
 - **ALU-04** Indicação aos **30 dias** do contrato novo, se ainda ativa, uma vez por contrato: **aluna nova** (nunca teve contrato) recebe "Indicação — aluna nova"; quem **já foi aluna** (voltou ou renovou) recebe "Indicação — já foi aluna", que **começa desligada** (`indicacaoJaAluna`). (decisão do dono, 23/11/2026; separação e renovação, 01/12/2026)

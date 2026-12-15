@@ -53,11 +53,12 @@ test('DEP-07 depois do commit: lembra as regras da área dos arquivos e as regra
   try {
     fs.mkdirSync(path.join(r.dir, 'Experimental', 'src'), { recursive: true });
     fs.writeFileSync(path.join(r.dir, 'Experimental', 'src', 'sentimos-falta.js'), '// x\n');
+    fs.writeFileSync(path.join(r.dir, 'Experimental', 'src', 'saidas-grupos.js'), '// x\n');
     r.git('add', '.'); r.git('commit', '-qm', 'mexe no envio');
     const a = r.aviso('git add . && git commit -m "mexe no envio"');
     assert.match(a, /\.claude\/rules\/envio\.md \(ENV, CONF/);
-    assert.match(a, /SEM teste: ENV-08/, 'avisa a regra do arquivo que não tem teste');
-    assert.match(a, /só em parte: ALU-05/);
+    assert.match(a, /SEM teste: ALU-08/, 'avisa a regra do arquivo que não tem teste');
+    assert.match(a, /só em parte: .*ALU-05/);
     assert.strictEqual(r.aviso('git status && echo "git commit"'), '', 'só avisa quando o comando é mesmo um commit');
     assert.strictEqual(r.aviso("cat > x <<'EOF'\ngit push\nEOF"), '', 'texto dentro de heredoc não conta');
     // push: avisa só se o remoto ficou igual ao local
