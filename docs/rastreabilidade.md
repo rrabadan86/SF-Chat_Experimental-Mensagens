@@ -21,7 +21,7 @@ o teste que a garante e a cobertura.
 <!-- resumo:inicio -->
 | Área | Regras | ✅ | parcial | ❌ | processo |
 |---|---|---|---|---|---|
-| Envios a clientes | 32 | 16 | 8 | 8 | 0 |
+| Envios a clientes | 32 | 16 | 10 | 6 | 0 |
 | Painel | 16 | 9 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
 | SoFIA | 20 | 1 | 16 | 3 | 0 |
@@ -31,11 +31,11 @@ o teste que a garante e a cobertura.
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 12 | 3 | 5 | 1 | 3 |
 | Testes | 10 | 6 | 0 | 0 | 4 |
-| **Total** | 145 | 70 | 38 | 24 | 13 |
+| **Total** | 145 | 70 | 40 | 22 | 13 |
 
-Regras de código (sem as de processo): **108 de 132** com teste (70 inteiras, 38 em parte); **24** sem teste.
+Regras de código (sem as de processo): **110 de 132** com teste (70 inteiras, 40 em parte); **22** sem teste.
 
-Testes: 271 no total, 230 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 274 no total, 233 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -43,13 +43,13 @@ Testes: 271 no total, 230 ligados a uma regra. Os outros 41 conferem funções q
 | Código | Regra | Onde | Teste | Cobertura |
 |---|---|---|---|---|
 | ENV-01 | Anota o envio na hora; nunca manda em dobro | `retomada-sofia.js`, `followup-encerramento.js`, `whatsapp-sender.js`, `boas-vindas.js` | `retomada.test.js` › RET-01 ENV-01 envia uma vez só<br>`encerramento.test.js` › FUP-03 ENV-01 manda o encerramento<br>`confirmacao-envio.test.js` › CONF-01 confirmação<br>`boas-vindas.test.js` › ALU-03 boas-vindas | parcial: follow-up, no-show, FREE, contratos a vencer e campanhas da SoFIA sem teste |
-| ENV-02 | Sem conseguir ler ou confirmar, não envia | `retomada-sofia.js`, `followup-encerramento.js`, `resumo-semanal.js`, `evo-tabela-aniversario.js`, `renovacoes-mes-grupo.js` | `retomada.test.js` › RET-01 ENV-02 sem conseguir ler<br>`encerramento.test.js` › FUP-03 ENV-02 sem conseguir ler<br>`resumo-semana-refazer.test.js` › GRP-01 ENV-02 resumo da semana: se o WhatsApp falhar<br>`aniversario-tabela.test.js` › EVO-02 trava: datas de outros meses | parcial: contratos a vencer (sem o filtro do EVO não envia lista vazia) sem teste |
+| ENV-02 | Sem conseguir ler ou confirmar, não envia | `retomada-sofia.js`, `followup-encerramento.js`, `resumo-semanal.js`, `evo-tabela-aniversario.js`, `renovacoes-mes-grupo.js`, `renovacao-fila.js` | `retomada.test.js` › RET-01 ENV-02 sem conseguir ler<br>`encerramento.test.js` › FUP-03 ENV-02 sem conseguir ler<br>`resumo-semana-refazer.test.js` › GRP-01 ENV-02 resumo da semana: se o WhatsApp falhar<br>`aniversario-tabela.test.js` › EVO-02 trava: datas de outros meses<br>`renovacao-fila.test.js` › ALU-01 ENV-02 renovação | parcial: contratos a vencer (sem o filtro do EVO não envia lista vazia) sem teste |
 | ENV-03 | Um job por vez | `scheduler.js`, `jobs-batimento.js` | `fila-jobs.test.js` › ENV-03 ENV-04 job que desistiu de esperar | parcial: confere a espera da vez, não dois jobs disputando o robô |
 | ENV-04 | Job perdido roda depois só das 7h às 21h e com até 3 h de atraso | `jobs-batimento.js`, `scheduler.js` | `fila-jobs.test.js` › ENV-04 ENV-05 job que esperava a vez<br>`fila-jobs.test.js` › ENV-03 ENV-04 job que desistiu<br>`fila-jobs.test.js` › ENV-04 de noite não manda nada<br>`fila-jobs.test.js` › ENV-04 job sem etiqueta<br>`fila-jobs.test.js` › ENV-04 "Rodar agora" da Saúde | ✅ |
 | ENV-05 | Job interrompido no meio não repete sozinho; "Rodar agora" do painel interrompido vira "clique de novo" | `jobs-batimento.js`, `scheduler.js` | `fila-jobs.test.js` › ENV-04 ENV-05 job que esperava a vez<br>`fila-jobs.test.js` › ENV-05 pedido do painel | ✅ |
 | ENV-06 | Texto de `mensagens.js`; `{nome}` some quando não há nome | `mensagens.js` | `contatos-mensagens.test.js` › ENV-06 mensagens: preenche<br>`contatos-mensagens.test.js` › ENV-06 mensagens: todo texto padrão | ✅ |
 | ENV-07 | Contato achado pelo telefone com ou sem o 9 | `contatos.js` | `contatos-mensagens.test.js` › ENV-07 telefone: normaliza<br>`contatos-mensagens.test.js` › ENV-07 contato é achado | ✅ |
-| ENV-08 | Trancada não recebe avisos de ausência nem de vencimento | `suspensoes.js`, `sentimos-falta.js`, `ausentes-10-dias.js` | — | ❌ |
+| ENV-08 | Trancada não recebe avisos de ausência nem de vencimento | `suspensoes.js`, `sentimos-falta.js`, `ausentes-10-dias.js`, `renovacao-fila.js` | `renovacao-fila.test.js` › ALU-01 renovação: quem já tem | parcial: só o aviso de renovação tem teste; ausência sem teste |
 | ENV-09 | WhatsApp do robô sem responder: 2 verificações seguidas avisam a equipe e religam | `wa-client.js` | `whatsapp-keepalive.test.js` › ENV-09 WhatsApp oco<br>`whatsapp-keepalive.test.js` › ENV-09 conectado sem as peças<br>`whatsapp-keepalive.test.js` › ENV-09 uma falha solta<br>`whatsapp-keepalive.test.js` › ENV-09 página recarregou | ✅ |
 | CONF-01 | Confirmação da aula: hoje 08:30 e amanhã 15:30; anota quem recebeu | `scheduler.js`, `whatsapp-sender.js`, `horarios.js` | `confirmacao-envio.test.js` › CONF-01 confirmação | parcial: os horários padrão não têm teste |
 | CONF-02 | 2ª mensagem 1h30+ depois, aula ainda longe, sem resposta | `confirmacao-sem-resposta.js` | `confirmacao-sem-resposta.test.js` › CONF-02 2ª mensagem<br>`datas.test.js` › CONF-02 confirmação: a hora da aula | ✅ |
@@ -59,7 +59,7 @@ Testes: 271 no total, 230 ligados a uma regra. Os outros 41 conferem funções q
 | FUP-02 | Faltou (no-show) 11:30 e 19:30 | `follow-up-no-show.js` | — | ❌ |
 | FUP-03 | Encerramento no dia seguinte só para quem não respondeu, não virou aluna e não agendou | `followup-encerramento.js`, `agendou-registro.js` | `encerramento.test.js` › FUP-03 ENV-01 manda o encerramento<br>`encerramento.test.js` › FUP-03 quem virou aluna<br>`encerramento.test.js` › FUP-03 quem agendou de novo<br>`encerramento.test.js` › FUP-03 ENV-02 sem conseguir ler | ✅ |
 | RET-01 | Retomada: 24h+ sem resposta, dentro de N dias, sem impedimento | `retomada-sofia.js` | `retomada.test.js` › RET-01 escolhe só quem está na janela<br>`retomada.test.js` › RET-01 ENV-01 envia uma vez só<br>`retomada.test.js` › RET-01 se a recepção já falou<br>`retomada.test.js` › RET-01 ENV-02 sem conseguir ler | ✅ |
-| ALU-01 | Renovação: avisa quem vence em exatos 7 dias | `renovar-contratos.js`, `renovacao-config.js` | — | ❌ |
+| ALU-01 | Renovação: avisa quem vence em exatos 7 dias; quem já renovou (contrato na fila) e trancada ficam de fora; sem a foto das ativas não envia | `renovar-contratos.js`, `renovacao-config.js`, `renovacao-fila.js`, `fitily-alunas.js` | `renovacao-fila.test.js` › ALU-01 renovação: quem já tem<br>`renovacao-fila.test.js` › ALU-01 ENV-02 renovação<br>`renovacao-fila.test.js` › ALU-01 renovação: o job | parcial: a leitura do segmento no EVO (navegador) e o "exatos 7 dias" sem teste |
 | ALU-02 | "Vence hoje": só SlimFit, uma vez por contrato; 60+ = leitura suspeita | `vence-hoje.js` | `datas.test.js` › ALU-02 "vence hoje" | parcial: conferidos os dias cobertos e o texto; "só SlimFit", "uma vez por contrato" e a trava dos 60 sem teste |
 | ALU-03 | Boas-vindas: nova, retorno e renovação | `boas-vindas.js` | `boas-vindas.test.js` › ALU-03 boas-vindas | ✅ |
 | ALU-04 | Indicação aos 30 dias: aluna nova × já foi aluna (voltou ou renovou, começa desligada) | `boas-vindas.js` | `boas-vindas.test.js` › ALU-04 indicação: aos 30<br>`boas-vindas.test.js` › ALU-04 indicação: aluna nova | ✅ |
