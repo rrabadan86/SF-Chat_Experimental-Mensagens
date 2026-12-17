@@ -3322,6 +3322,7 @@ try {
   setInterval(() => { processarExpressInbox().catch(() => {}); }, 1500);
   // SOF-21: SoFIA de duas lojas — o que é da SoFIA inteira (eventos, regras, follow-up)
   // roda só no painel da loja principal; os agendamentos, cada painel os da loja dele.
+  try { const m = require('./sofia-unidades').modoPainel(); if (m.compartilhada && !m.unidade) console.warn(`⚠️  SOFIA_UNIDADE="${m.minha}" não está nas unidades da SoFIA (${m.lista.map((u) => u.id).join(', ')}): este painel não vai tratar agendamentos de nenhuma loja. Confira o .env.`); } catch (_) {}
   const soPrincipal = () => { try { return require('./sofia-unidades').modoPainel().principal; } catch (_) { return true; } };
   setInterval(() => { try { processarAgendamentos(); } catch (_) {} if (soPrincipal()) { try { processarEventos(); } catch (_) {} try { reconciliarTagHumano(); } catch (_) {} try { publicarRegras(); } catch (_) {} } try { require('./push-eventos').vigiarAtencao(); } catch (_) {} }, 4000);
   // Follow-up: cadência mais lenta (as leads esfriam em horas, não em segundos).

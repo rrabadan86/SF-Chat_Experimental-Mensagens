@@ -38,7 +38,9 @@ function juntar({ principal, nova, recepcao = '', pm2Sofia = '' }) {
   const idP = idDe(eP.PM2_SLUG) || 'principal', idN = idDe(eN.PM2_SLUG);
   if (!idN) return { ok: false, erro: 'a loja nova não tem PM2_SLUG no Experimental/.env' };
   if (idN === idP) return { ok: false, erro: 'as duas lojas têm o mesmo apelido' };
-  const nomeP = curto(eP.STUDIO_NOME) || idP, nomeN = curto(eN.STUDIO_NOME) || idN;
+  const nomeP = curto(eP.STUDIO_NOME) || idP;
+  let nomeN = curto(eN.STUDIO_NOME) || idN;
+  if (su.normNome(nomeN) === su.normNome(nomeP)) nomeN = `${nomeN} (${idN})`; // nomes iguais viram etiquetas iguais
 
   // 1. unidades
   const arq = su.arquivo(sofiaDir);
@@ -53,12 +55,7 @@ function juntar({ principal, nova, recepcao = '', pm2Sofia = '' }) {
   n.pasta = path.resolve(nova);
   const rec = String(recepcao || '').replace(/\D/g, '');
   if (rec) n.recepcao = rec;
-  fs.mkdirSync(sofiaDir, { recursive: true });
-  // desde: quando a SoFIA passou a atender as duas — antes disso, o histórico é só da principal.
-  fs.writeFileSync(arq + '.tmp', JSON.stringify({ ...atual, desde: Number(atual.desde) || Date.now(), unidades: lista }, null, 2));
-  fs.renameSync(arq + '.tmp', arq);
-
-  // 2 e 3. .env
+  // 2 e 3. .env (antes do arquivo de unidades: se algo falhar aqui, nada liga pela metade)
   const mudou = [];
   const g = (nome, valor, a) => { const r = envArq.gravar(nome, valor, a); if (r && r.ok === false) throw new Error(`${nome}: ${r.erro}`); mudou.push(`${path.relative(path.dirname(path.dirname(a)), a)}: ${nome}`); };
   try {
@@ -74,6 +71,12 @@ function juntar({ principal, nova, recepcao = '', pm2Sofia = '' }) {
     }
     g('SOFIA_UNIDADE', idP, path.join(principal, 'Experimental', '.env'));
   } catch (e) { return { ok: false, erro: e.message }; }
+  // 1. por último, o arquivo de unidades (é ele que liga a SoFIA das duas lojas)
+  fs.mkdirSync(sofiaDir, { recursive: true });
+  // desde: quando a SoFIA passou a atender as duas — antes disso, o histórico é só da principal.
+  fs.writeFileSync(arq + '.tmp', JSON.stringify({ ...atual, desde: Number(atual.desde) || Date.now(), unidades: lista }, null, 2));
+  fs.renameSync(arq + '.tmp', arq);
+
   return { ok: true, sofiaDir, unidades: lista.map((u) => ({ id: u.id, nome: u.nome, principal: !!u.principal })), mudou };
 }
 

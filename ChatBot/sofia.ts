@@ -368,7 +368,7 @@ function unidadeDaConversa(nome?: string, sim = false): { u: Unidade | null; ped
     const c = lista.filter((x) => tags.includes(chaveTag(x.tag)));
     if (c.length === 1) u = c[0];
   }
-  if (!u) return { u: null, pedir: json({ faltando: "unidade", unidades: lista.map((x) => x.nome), nota: `Pergunte em qual unidade ela quer fazer a aula (${lista.map((x) => x.nome).join(" ou ")}) e chame de novo com 'unidade'. Se ela perguntar o endereço, informe o das unidades conforme o prompt.` }) };
+  if (!u) return { u: null, pedir: json({ faltando: "unidade", unidades: lista.map((x) => x.nome), nota: `Pergunte qual unidade ela quer (${lista.map((x) => x.nome).join(" ou ")}) — para a aula, a grade ou os preços — e chame de novo com 'unidade'. Se ela perguntar o endereço, informe o das unidades conforme o prompt.` }) };
   if (conv && conv.unidade !== u.id) { conv.unidade = u.id; marcarConversas(); }
   return { u };
 }
@@ -2040,7 +2040,7 @@ function contextoUnidades(conversa: Conversa | null): string {
 
 # UNIDADES (esta SoFIA atende mais de uma loja)
 - Você atende as unidades ${nomes}. Cada uma tem a sua grade, as suas vagas e a sua recepção.
-- NÃO pergunte a unidade no começo. Pergunte só na HORA DE AGENDAR (antes de consultar vaga) e passe 'unidade' em consultar_vaga, verificar_disponibilidade, solicitar_agendamento, enviar_midia, remarcar_experimental e desmarcar_experimental.
+- NÃO pergunte a unidade no começo da conversa. Pergunte quando ela for AGENDAR ou pedir a GRADE, os HORÁRIOS ou a TABELA DE PREÇOS (cada loja tem a sua) — antes de chamar a ferramenta — e passe 'unidade' em consultar_vaga, verificar_disponibilidade, solicitar_agendamento, enviar_midia, remarcar_experimental e desmarcar_experimental. Ex.: "Claro! Para qual unidade você quer ver a grade: ${lista.map((u) => u.nome).join(" ou ")}?".
 - Se ela perguntar o endereço, informe o das unidades, conforme o prompt.${esc ? `\n- Nesta conversa ela já escolheu a unidade *${esc.nome}* — use essa, a não ser que ela diga que mudou.` : ""}`;
 }
 
@@ -2132,7 +2132,9 @@ async function bookNoEvo(telefone: string, nome: string, email: string, when: st
   // SOF-21: SoFIA de duas lojas → o formulário (e o token) da loja escolhida. Sem unidade
   // (painel antigo, agendamento automático sem loja) fica a principal, como sempre.
   const lista = lerUnidades();
-  const u = lista.length >= 2 ? (acharUnidade(extra.unidade, lista) || lista.find((x) => x.principal) || null) : null;
+  const u = lista.length >= 2 ? (acharUnidade(extra.unidade, lista) || (extra.unidade ? null : lista.find((x) => x.principal)) || null) : null;
+  // loja pedida que não existe aqui (painel com SOFIA_UNIDADE errado): NÃO marca na principal
+  if (lista.length >= 2 && extra.unidade && !u) { console.log(`⚠️  agendamento com unidade desconhecida "${extra.unidade}" — não marquei.`); return { erro: true, detalhe: `A unidade "${extra.unidade}" não está nas unidades desta SoFIA (confira SOFIA_UNIDADE no .env do painel).` }; }
   const urlBook = u ? u.bookUrl : SOFIA_BOOK_URL, tokenBook = u ? u.token : SOFIA_TOKEN;
   let resp: any;
   try {

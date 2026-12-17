@@ -63,6 +63,8 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   assert.match(ts, /const numero = \(u && u\.recepcao\) \|\| cfg\.recepcaoNumero;/, 'aviso para a recepção da loja escolhida');
   assert.match(ts, /if \(u && !u\.principal\) return \{ grade_imagem: u\.midias\.grade_imagem \|\| ""/, 'nunca a grade de outra loja');
   assert.match(ts, /if \(lerUnidades\(\)\.length >= 2 && !conversa\.unidade\)/, 'agendamento automático só com a loja escolhida');
+  assert.match(ts, /Pergunte quando ela for AGENDAR ou pedir a GRADE, os HORÁRIOS ou a TABELA DE PREÇOS/, 'pede a unidade quando ela pede a grade ou os preços');
+  assert.match(ts, /if \(lista\.length >= 2 && extra\.unidade && !u\)/, 'loja desconhecida no agendamento: não marca na principal');
   const li = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia-listener.ts'), 'utf8');
   assert.match(li, /unidade: String\(op\?\.unidade \|\| ""\) \}\)/, 'o pedido do painel diz a loja');
 });

@@ -552,7 +552,7 @@ function consumirAgendarInbox() {
   const su = require('./sofia-unidades'), modo = su.modoPainel();
   for (const l of linhas) {
     let op; try { op = JSON.parse(l); } catch (_) { continue; }
-    if (su.eventoDaLoja(op && op.unidade, modo)) out.push(op); else devolver.push(l);
+    if (su.eventoDaLoja(op && op.unidade, modo, { estrito: true })) out.push(op); else devolver.push(l);
   }
   if (devolver.length) { try { fs.appendFileSync(F.agendarInbox, devolver.join('\n') + '\n', 'utf8'); } catch (_) {} }
   return out;
