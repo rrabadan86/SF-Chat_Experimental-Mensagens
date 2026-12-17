@@ -28,6 +28,8 @@ test('PAI-17 bilhete da troca de unidade: vale uma vez, só para o destino, de o
     assert.strictEqual(conf(b1, { conhecidas: [B] }).motivo, 'origem', 'origem fora da lista desta unidade');
     assert.strictEqual(conf(b1, { k: K + 'x' }).motivo, 'assinatura', 'chave diferente não vale');
     assert.strictEqual(conf(b1.replace(/^./, (c) => (c === 'e' ? 'f' : 'e'))).motivo, 'assinatura', 'bilhete mexido não vale');
+    { const [pl, sg] = b1.split('.'); assert.strictEqual(conf(pl + '.' + 'é'.repeat(sg.length)).motivo, 'assinatura', 'assinatura com acento: recusa sem erro'); }
+    assert.strictEqual(require('../../src/painel-base').lerToken('eyJ1IjoidSJ9.' + 'é'.repeat(43)), null, 'o cookie de login com acento também é recusado sem erro');
     assert.strictEqual(conf(b1, { k: '' }).motivo, 'sem-chave');
     assert.throws(() => t.criarBilhete({ usuario: 'x', de: A, para: B, k: 'curta', agora }), /sem chave/);
     assert.ok(t.chaveValida(t.novaChave()) && !t.chaveValida('curta') && !t.chaveValida('com espaço e mais de trinta e dois caracteres'));

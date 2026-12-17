@@ -63,7 +63,8 @@ function lerRegistro() {
 }
 
 let _cache = null;
-const carimbo = (etiquetas) => [ARQ, ARQ_TAGLOG, ARQ_AULA, ARQ_LISTA, ARQ_CANAL].map(a => { try { const s = fs.statSync(a); return s.mtimeMs + ':' + s.size; } catch (_) { return '-'; } }).join('|') + '|' + etiquetas.join('\u0001');
+// (sofia-unidades.json entra: ligar/editar as duas lojas muda o que é desta loja)
+const carimbo = (etiquetas) => [ARQ, ARQ_TAGLOG, ARQ_AULA, ARQ_LISTA, ARQ_CANAL, require('./sofia-unidades').arquivo()].map(a => { try { const s = fs.statSync(a); return s.mtimeMs + ':' + s.size; } catch (_) { return '-'; } }).join('|') + '|' + etiquetas.join('\u0001') + '|' + (process.env.SOFIA_UNIDADE || '');
 
 // Lê tudo e monta:
 //   pessoas : { <8 últimos dígitos>: [ { em, canal, when, manual, por, sistema } … ] } — em ordem de data

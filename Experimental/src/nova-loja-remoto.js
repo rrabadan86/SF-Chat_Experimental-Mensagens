@@ -114,7 +114,9 @@ function comandoSofiaCompartilhada(d) {
   const s = String(d.slug);
   return [
     'echo "🤝 Ligando esta loja à SoFIA da loja que já está no servidor…"',
-    `PSOFIA="$(cd ${q(principal + '/Experimental')} && node -e "require('dotenv').config();console.log(require('./src/pm2-nomes').nome('sofia'))")"`,
+    // só a última linha (nada que o dotenv ou o pm2 escrevam entra no nome) e nunca vazio
+    `PSOFIA="$(cd ${q(principal + '/Experimental')} && node -e "require('dotenv').config({quiet:true});console.log(require('./src/pm2-nomes').nome('sofia'))" | tail -n 1)"`,
+    `case "$PSOFIA" in ''|*[!A-Za-z0-9._-]*) echo "❌ Não achei o processo da SoFIA da loja principal no pm2 (veio: '$PSOFIA'). A loja foi instalada, mas a SoFIA NÃO foi ligada — me chame."; exit 1;; esac`,
     `node src/sofia-juntar-loja.js --principal ${q(principal)} --pm2-sofia "$PSOFIA"${d.recepcaoSofia ? ' --recepcao ' + q(d.recepcaoSofia) : ''}`,
     `pm2 delete ${q(s + '-sofia')} >/dev/null 2>&1 || true`,
     `pm2 restart ${q(s + '-painel')} --update-env >/dev/null`,

@@ -56,7 +56,8 @@ function conferirBilhete(t, { aqui, conhecidas, k, agora = Date.now(), usados = 
   const s = String(t || ''), i = s.indexOf('.');
   if (i < 1) return nao('formato');
   const payload = s.slice(0, i), sig = s.slice(i + 1), esp = assinar(payload, k);
-  if (sig.length !== esp.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(esp))) return nao('assinatura');
+  const bs = Buffer.from(sig), be = Buffer.from(esp); // compara os bytes (acento conta 2 bytes: comparar o texto lançava erro)
+  if (bs.length !== be.length || !crypto.timingSafeEqual(bs, be)) return nao('assinatura');
   let o; try { o = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')); } catch (_) { return nao('formato'); }
   if (!o || typeof o !== 'object') return nao('formato');
   // folga de 30 s para relógios de servidores diferentes um pouco fora de hora
