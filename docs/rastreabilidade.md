@@ -22,7 +22,7 @@ o teste que a garante e a cobertura.
 | Área | Regras | ✅ | parcial | ❌ | processo |
 |---|---|---|---|---|---|
 | Envios a clientes | 32 | 16 | 10 | 6 | 0 |
-| Painel | 16 | 9 | 2 | 3 | 2 |
+| Painel | 17 | 10 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
 | SoFIA | 20 | 1 | 16 | 3 | 0 |
 | EVO e aula experimental | 24 | 14 | 3 | 7 | 0 |
@@ -31,11 +31,11 @@ o teste que a garante e a cobertura.
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 12 | 3 | 5 | 1 | 3 |
 | Testes | 10 | 6 | 0 | 0 | 4 |
-| **Total** | 145 | 70 | 40 | 22 | 13 |
+| **Total** | 146 | 71 | 40 | 22 | 13 |
 
-Regras de código (sem as de processo): **110 de 132** com teste (70 inteiras, 40 em parte); **22** sem teste.
+Regras de código (sem as de processo): **111 de 133** com teste (71 inteiras, 40 em parte); **22** sem teste.
 
-Testes: 274 no total, 233 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 277 no total, 236 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -95,6 +95,7 @@ Testes: 274 no total, 233 ligados a uma regra. Os outros 41 conferem funções q
 | PAI-14 | Slim Club desligado na unidade (`SLIMCLUB_DESLIGADO=1`): sem aba e páginas com 404 | `slimclub.js`, `painel-mensagens.js`, `painel-base.js` | `slimclub-desligado.test.js` › PAI-14 Slim Club desligado | ✅ |
 | PAI-15 | Menu lateral (`PAINEL_MENU_LATERAL=1`): mesmas telas e permissões, grupo da tela atual aberto | `painel-base.js` | `menu-lateral.test.js` › PAI-15 menu lateral | ✅ |
 | PAI-16 | Log de envios: envios automáticos que rodaram no dia, com quantas mensagens saíram ou "nada a enviar" e o motivo | `jobs-resultado.js`, `scheduler.js`, `painel-whatsapp.js` | `jobs-resultado.test.js` › PAI-16 envios que rodaram: anota<br>`jobs-resultado.test.js` › PAI-16 envios que rodaram: o scheduler | ✅ |
+| PAI-17 | Trocar de unidade: só as unidades liberadas no cadastro; entrada sem senha por bilhete assinado com a chave da rede | `troca-unidade.js`, `painel-troca-unidade.js`, `painel-mensagens.js`, `painel-perfis.js`, `usuarios.js`, `painel-base.js` | `troca-unidade.test.js` › PAI-17 bilhete<br>`troca-unidade.test.js` › PAI-17 trocar de unidade<br>`troca-unidade.test.js` › PAI-17 painel | ✅ |
 
 ## Padrão visual (`visual.md`)
 

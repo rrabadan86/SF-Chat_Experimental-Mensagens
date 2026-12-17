@@ -46,7 +46,7 @@ const TELAS = [
   '/sofia?view=campanhas', '/sofia?view=cobranca', '/sofia?view=custo',
   '/indicadores', '/funil', '/professoras', '/ativas', '/grade', '/metas', '/dicionario', // (/pagamento só existe com PAGAMENTO_ATIVO)
   '/clube?view=pendentes', '/clube?view=aprovados', '/clube?view=reclamacoes', '/clube?view=config',
-  '/formularios', '/saude', '/perfis', '/perfis?view=acessos', '/perfis?view=auditoria', '/perfis?view=unidades', '/perfis?view=novaloja', '/notificacoes',
+  '/formularios', '/saude', '/perfis', '/perfis?view=acessos', '/perfis?view=auditoria', '/perfis?view=unidades', '/perfis?view=novaloja', '/notificacoes', '/trocar-unidade',
 ];
 
 // ── 1. instalação de demonstração numa pasta temporária ─────────────────────
@@ -82,6 +82,8 @@ const esperarNoAr = (porta, ms = 30000) => new Promise((ok, erro) => {
   for (const k of ['SOFIA_DIR', 'PAINEL_DEMO', 'PAINEL_PORT', 'PAINEL_HOST', 'PM2_SLUG']) delete env[k]; // o .env da demonstração manda
   if (RELOGIO) { env.SF_RELOGIO_FIXO = RELOGIO; env.NODE_OPTIONS = `${env.NODE_OPTIONS || ''} --require ${JSON.stringify(path.join(__dirname, 'relogio-fixo.js'))}`.trim(); }
   execFileSync(process.execPath, ['src/demo-dados.js'], { cwd: inst.exp, env, stdio: 'inherit' });
+  // PAI-17: duas unidades fictícias, para o "🔀 Trocar de unidade" ter o que mostrar
+  fs.writeFileSync(path.join(inst.exp, 'data', 'unidades-rede.json'), JSON.stringify([{ nome: 'Asa Norte 1', url: 'https://unidade-a.exemplo.com.br' }, { nome: 'Asa Norte 2', url: 'https://unidade-b.exemplo.com.br' }]));
   const painel = spawn(process.execPath, ['src/painel-mensagens.js'], { cwd: inst.exp, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let logPainel = '';
   painel.stdout.on('data', d => { logPainel += d; }); painel.stderr.on('data', d => { logPainel += d; });

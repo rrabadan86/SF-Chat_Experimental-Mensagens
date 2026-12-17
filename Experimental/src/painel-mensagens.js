@@ -572,6 +572,7 @@ const server = http.createServer(protegido((req, res) => {
       let e = '';
       if (/(?:^|&)e=1/.test(q)) e = 'Usuário ou senha incorretos.';
       else if (/(?:^|&)e=limite/.test(q)) e = 'Muitas tentativas erradas. Aguarde 15 minutos e tente de novo.';
+      else if (/(?:^|&)e=rede/.test(q)) e = 'Não consegui entrar direto vindo da outra unidade. Entre com o seu usuário e senha.';
       else if (/(?:^|&)g=naoaut/.test(q)) e = 'Este e-mail do Google não tem acesso. Peça para cadastrarem em Perfis.';
       else if (/(?:^|&)g=erro/.test(q)) e = 'Não consegui entrar com o Google. Tente de novo.';
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -598,6 +599,32 @@ const server = http.createServer(protegido((req, res) => {
   if (url === '/unidades') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
     return res.end(paginaUnidades(unidadesRede.ler(), baseUrl(req)));
+  }
+  // PAI-17: chegada de outra unidade da rede com o bilhete assinado (sem digitar senha).
+  // Pública porque é o login; quem confere é esta unidade (chave, destino, origem na
+  // lista DESTA unidade, usuário existente AQUI). Recusou → login normal.
+  if (url === '/entrar-rede' && req.method === 'POST') {
+    return lerCorpo(req, 4e3, corpo => {
+      const ipL = scIp(req);
+      const recusar = (motivo) => { falhaLogin('ip:' + ipL); console.warn(`[painel] troca de unidade recusada (${motivo}) ip ${ipL}`); res.writeHead(303, { Location: '/login?e=rede' }); res.end(); };
+      if (bloqueadoLogin('ip:' + ipL)) { res.writeHead(303, { Location: '/login?e=limite' }); return res.end(); }
+      const troca = require('./troca-unidade');
+      const r = troca.conferirBilhete(new URLSearchParams(corpo).get('t'), { aqui: baseUrl(req), conhecidas: unidadesRede.ler().map(u => u.url), k: troca.chave() });
+      if (!r.ok) return recusar(r.motivo);
+      let usuario = '', admin = false;
+      if (usuarios.normU(r.usuario) === usuarios.normU(USER)) { if (!r.admin) return recusar('admin'); usuario = USER; admin = true; }
+      else {
+        const u = usuarios.obter(r.usuario);
+        if (!u) return recusar('usuario');
+        if (u.trocarSenha) { res.writeHead(303, { Location: '/login' }); return res.end(); }
+        usuario = u.usuario; admin = !!u.admin;
+      }
+      try { acessos.registrarLogin(usuario, 'rede'); } catch (_) {}
+      try { auditoria.registrar(usuario, 'login.rede', r.de, 'entrou vindo de outra unidade'); } catch (_) {}
+      setCookieSessao(req, res, criarToken(usuario, criarSessao(usuario, 'rede', req)), lerSessaoDias() * 86400);
+      const sessNova = { admin, telas: admin ? TODAS_TELAS : (usuarios.obter(usuario) || { telas: [] }).telas };
+      res.writeHead(303, { Location: primeiraTela(sessNova) || '/hoje' }); res.end();
+    });
   }
   if (url === '/logout') {
     try { const o = lerToken(lerCookie(req, 'sf_sess')); if (o && o.sid) revogarSessao(o.sid); } catch (_) {} // encerra a própria sessão
@@ -696,6 +723,31 @@ const server = http.createServer(protegido((req, res) => {
   }
   E._navSess = sess;
   try { acessos.registrarAcesso(sess.usuario); } catch (_) {} // marca "último acesso" (com trava de tempo)
+
+  // ── 🔀 Trocar de unidade (PAI-17): só as unidades liberadas para esta pessoa ──
+  if (url === '/trocar-unidade' || url === '/trocar-unidade/ir') {
+    const troca = require('./troca-unidade');
+    const aqui = baseUrl(req);
+    const destinos = troca.destinos(sess, unidadesRede.ler(), aqui, usuarios.obter);
+    if (!destinos.length) return negarAcesso(res, sess);
+    if (req.method === 'GET' && url === '/trocar-unidade') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(require('./painel-troca-unidade').paginaTrocarUnidade(sess, destinos, troca.temChave()));
+    }
+    if (req.method === 'POST' && url === '/trocar-unidade/ir') {
+      return lerCorpo(req, 4e3, corpo => {
+        const para = new URLSearchParams(corpo).get('url') || '';
+        const d = destinos.find(x => x.url === para);
+        if (!d) return negarAcesso(res, sess);
+        try { auditoria.registrar(sess.usuario, 'unidade.trocar', d.nome, troca.temChave() ? 'sem senha' : 'pelo login'); } catch (_) {}
+        if (!troca.temChave()) { res.writeHead(303, { Location: d.url + '/login' }); return res.end(); }
+        const bilhete = troca.criarBilhete({ usuario: sess.usuario, admin: !!sess.admin, de: aqui, para: d.url, k: troca.chave() });
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+        return res.end(troca.paginaIr(d.url, bilhete, esc));
+      });
+    }
+    return negarAcesso(res, sess);
+  }
 
   // ── Grade de matrículas FIXAS (/grade) — permissão "Grade" em Perfis ───────
   // (antes ficava antes da checagem de acesso: qualquer login via a Grade, que traz
@@ -1166,6 +1218,8 @@ const server = http.createServer(protegido((req, res) => {
       else if (/(?:^|&)ok=excluido/.test(q)) aviso = 'Usuário excluído.';
       else if (/(?:^|&)ok=sessao/.test(q)) aviso = 'Duração da sessão salva. Vale para os próximos logins.';
       else if (/(?:^|&)ok=sess-enc/.test(q)) aviso = 'Sessão encerrada. A pessoa precisará entrar de novo.';
+      else if (/(?:^|&)ok=unidades-usuario/.test(q)) aviso = 'Unidades do usuário salvas.';
+      else if (/(?:^|&)ok=rede-chave/.test(q)) aviso = 'Chave da rede salva. A troca sem senha já vale para as unidades com a mesma chave.';
       else if (/(?:^|&)ok=unidades/.test(q)) aviso = 'Lista de unidades salva.';
       else if (/(?:^|&)ok=duckdns/.test(q)) aviso = 'Contas do DuckDNS salvas.';
       else if (/(?:^|&)err=/.test(q)) { aviso = (() => { try { return decodeURIComponent((q.match(/err=([^&]*)/) || [])[1] || 'Erro.'); } catch (_) { return 'Erro.'; } })(); erro = true; }
@@ -1193,6 +1247,31 @@ const server = http.createServer(protegido((req, res) => {
         const p = new URLSearchParams(corpo);
         try { const l = unidadesRede.salvarTexto(p.get('unidades') || ''); try { auditoria.registrar(sess.usuario, 'perfil.unidades', '', l.map(u => u.nome).join(', ') || 'lista vazia'); } catch (_) {} res.writeHead(303, { Location: '/perfis?view=unidades&ok=unidades' }); res.end(); }
         catch (e) { res.writeHead(303, { Location: '/perfis?view=unidades&err=' + encodeURIComponent(e.message) }); res.end(); }
+      });
+    }
+    if (req.method === 'POST' && url === '/perfis/unidades-usuario') {
+      return lerCorpo(req, 2e4, corpo => {
+        const p = new URLSearchParams(corpo);
+        const alvoU = p.get('usuario') || '';
+        const lista = unidadesRede.ler();
+        usuarios.definirUnidades(alvoU, p.getAll('unidades'), lista.map(u => u.url));
+        const nomes = ((usuarios.obter(alvoU) || {}).unidades || []).map(x => (lista.find(u => u.url === x) || {}).nome || x);
+        try { auditoria.registrar(sess.usuario, 'perfil.unidades-usuario', alvoU, nomes.join(', ') || 'nenhuma'); } catch (_) {}
+        res.writeHead(303, { Location: '/perfis?ok=unidades-usuario' }); res.end();
+      });
+    }
+    // Chave da rede (PAI-17): gerar (mostra UMA vez, para colar nas outras unidades) ou colar.
+    if (req.method === 'POST' && url === '/perfis/rede-chave') {
+      return lerCorpo(req, 4e3, corpo => {
+        const troca = require('./troca-unidade');
+        const p = new URLSearchParams(corpo);
+        const json = (o) => { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+        const gerar = p.get('gerar') === '1';
+        const k = gerar ? troca.novaChave() : String(p.get('chave') || '').trim();
+        if (!troca.chaveValida(k)) return json({ ok: false, campo: 'redeChave', erro: 'Chave inválida: cole a chave inteira gerada na outra unidade (só letras, números, - e _, 32+ caracteres).' });
+        if (!gravarEnvVar('REDE_CHAVE', k, EXPERIMENTAL_ENV_FILE)) return json({ ok: false, campo: 'redeChave', erro: gravarEnvVar.ultimoErro || 'Não consegui salvar a chave.' });
+        try { auditoria.registrar(sess.usuario, 'rede.chave', 'REDE_CHAVE', gerar ? 'gerou uma chave nova' : 'colou a chave da rede'); } catch (_) {}
+        return json(gerar ? { ok: true, chave: k } : { ok: true });
       });
     }
     // 🏪 Nova loja (NOV-01/NOV-02): contas do DuckDNS, iniciar/continuar e andamento.

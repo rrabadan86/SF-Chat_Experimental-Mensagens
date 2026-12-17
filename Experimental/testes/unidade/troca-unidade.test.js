@@ -1,0 +1,114 @@
+// PAI-17: "🔀 Trocar de unidade" só para as unidades liberadas a cada usuário, e entrada
+// na outra unidade sem senha por bilhete assinado com a chave da rede (vale 60 s, 1 vez).
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const { spawn } = require('child_process');
+const { ambienteIsolado, portaLivre } = require('../ajuda');
+
+const K = 'chave-de-exemplo-so-para-teste-0123456789abcdef';
+const A = 'https://unidade-a.exemplo.com.br', B = 'https://unidade-b.exemplo.com.br', C = 'https://unidade-c.exemplo.com.br';
+
+test('PAI-17 bilhete da troca de unidade: vale uma vez, só para o destino, de origem conhecida e com a mesma chave', () => {
+  const amb = ambienteIsolado();
+  try {
+    const t = amb.req('troca-unidade');
+    const agora = 1_800_000_000_000;
+    const conf = (b, o = {}) => t.conferirBilhete(b, { aqui: B, conhecidas: [A, B], k: K, agora, usados: new Map(), ...o });
+    const b1 = t.criarBilhete({ usuario: 'gestor', de: A, para: B, k: K, agora });
+    const usados = new Map();
+    assert.deepStrictEqual(conf(b1, { usados }), { ok: true, usuario: 'gestor', admin: false, de: A });
+    assert.strictEqual(conf(b1, { usados }).motivo, 'repetido', 'o mesmo bilhete não entra duas vezes');
+    assert.strictEqual(conf(b1, { agora: agora + 61000 }).motivo, 'vencido');
+    assert.strictEqual(conf(b1, { aqui: C }).motivo, 'destino', 'bilhete para B não abre C');
+    assert.strictEqual(conf(b1, { conhecidas: [B] }).motivo, 'origem', 'origem fora da lista desta unidade');
+    assert.strictEqual(conf(b1, { k: K + 'x' }).motivo, 'assinatura', 'chave diferente não vale');
+    assert.strictEqual(conf(b1.replace(/^./, (c) => (c === 'e' ? 'f' : 'e'))).motivo, 'assinatura', 'bilhete mexido não vale');
+    assert.strictEqual(conf(b1, { k: '' }).motivo, 'sem-chave');
+    assert.throws(() => t.criarBilhete({ usuario: 'x', de: A, para: B, k: 'curta', agora }), /sem chave/);
+    assert.ok(t.chaveValida(t.novaChave()) && !t.chaveValida('curta') && !t.chaveValida('com espaço e mais de trinta e dois caracteres'));
+  } finally { amb.limpar(); }
+});
+
+test('PAI-17 trocar de unidade: o admin vê todas as outras; os outros só as marcadas no cadastro; nada marcado = nenhuma', () => {
+  const amb = ambienteIsolado();
+  try {
+    const t = amb.req('troca-unidade'), usuarios = amb.req('usuarios');
+    const lista = [{ nome: 'A', url: A }, { nome: 'B', url: B }, { nome: 'C', url: C }];
+    usuarios.criar({ usuario: 'gestor', senha: 'exemplo-1234', telas: ['sofia_conversas'], trocarSenha: false });
+    usuarios.criar({ usuario: 'recepcao', senha: 'exemplo-1234', telas: ['sofia_conversas'], trocarSenha: false });
+    usuarios.definirUnidades('gestor', [B, 'https://nao-cadastrada.exemplo'], lista.map(u => u.url));
+    assert.deepStrictEqual(usuarios.obter('gestor').unidades, [B], 'endereço fora da lista é descartado');
+    assert.deepStrictEqual(t.destinos({ usuario: 'gestor' }, lista, A, usuarios.obter).map(u => u.nome), ['B']);
+    assert.deepStrictEqual(t.destinos({ usuario: 'recepcao' }, lista, A, usuarios.obter), []);
+    assert.deepStrictEqual(t.destinos({ usuario: 'dono', admin: true }, lista, A, usuarios.obter).map(u => u.nome), ['B', 'C']);
+    assert.deepStrictEqual(t.destinos({ usuario: 'gestor' }, lista, B, usuarios.obter), [], 'a unidade atual não aparece');
+  } finally { amb.limpar(); }
+});
+
+const pedir = (porta, metodo, url, cookie, corpo = '') => new Promise((ok) => {
+  const req = http.request({ host: '127.0.0.1', port: porta, path: url, method: metodo, timeout: 8000,
+    headers: { cookie: cookie || '', 'content-type': 'application/x-www-form-urlencoded', 'content-length': Buffer.byteLength(corpo) } },
+  (r) => { let b = ''; r.on('data', d => { b += d; }); r.on('end', () => ok({ st: r.statusCode, loc: r.headers.location || '', cookie: r.headers['set-cookie'], corpo: b })); });
+  req.on('timeout', () => { req.destroy(); ok({ st: 0 }); });
+  req.on('error', () => ok({ st: 0 }));
+  req.end(corpo);
+});
+const ck = (r) => String(((r && r.cookie) || [])[0] || '').split(';')[0];
+
+test('PAI-17 painel: menu e tela só com as unidades liberadas; a outra unidade entra sem senha só com bilhete válido', { timeout: 60000 }, async () => {
+  const amb = ambienteIsolado();
+  const porta = await portaLivre();
+  const AQUI = `http://127.0.0.1:${porta}`;
+  let painel;
+  try {
+    fs.writeFileSync(path.join(amb.exp, '.env'), `PAINEL_PORT=${porta}\nPAINEL_HOST=127.0.0.1\nPAINEL_USER=dono\nPAINEL_SENHA=senha-do-teste-123\nSOFIA_DIR=${amb.sofia}\nREDE_CHAVE=${K}\n`);
+    amb.gravarData('unidades-rede.json', [{ nome: 'Aqui', url: AQUI }, { nome: 'Asa Norte 2', url: B }, { nome: 'Outra rede', url: C }]);
+    const usuarios = amb.req('usuarios');
+    usuarios.criar({ usuario: 'gestor', senha: 'exemplo-1234', telas: ['sofia_conversas'], trocarSenha: false });
+    usuarios.criar({ usuario: 'recepcao', senha: 'exemplo-1234', telas: ['sofia_conversas'], trocarSenha: false });
+    usuarios.criar({ usuario: 'nova', senha: 'exemplo-1234', telas: ['sofia_conversas'] }); // ainda vai criar a senha (PAI-12)
+    usuarios.definirUnidades('gestor', [B], [AQUI, B, C]);
+    const env = { ...process.env }; for (const k of ['PAINEL_DEMO', 'PAINEL_PORT', 'PAINEL_USER', 'PAINEL_SENHA', 'SOFIA_DIR', 'REDE_CHAVE']) delete env[k];
+    painel = spawn(process.execPath, ['-r', path.resolve(__dirname, '..', 'bloqueios.js'), 'src/painel-mensagens.js'], { cwd: amb.exp, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let log = ''; painel.stdout.on('data', d => { log += d; }); painel.stderr.on('data', d => { log += d; });
+    for (let i = 0; i < 60; i++) { const r = await pedir(porta, 'GET', '/login'); if (r.st) break; await new Promise(r => setTimeout(r, 300)); }
+    const lista = await pedir(porta, 'GET', '/unidades');
+    assert.ok(lista.corpo.includes('Asa Norte 2'), 'a lista de unidades não foi lida:\n' + log.slice(-800));
+
+    const gestor = ck(await pedir(porta, 'POST', '/login', '', 'usuario=gestor&senha=exemplo-1234'));
+    const recepcao = ck(await pedir(porta, 'POST', '/login', '', 'usuario=recepcao&senha=exemplo-1234'));
+    const conv = await pedir(porta, 'GET', '/sofia?view=conversas', gestor);
+    assert.ok(conv.corpo.includes('/trocar-unidade'), 'o gestor com unidade liberada vê o botão');
+    assert.ok(!(await pedir(porta, 'GET', '/sofia?view=conversas', recepcao)).corpo.includes('/trocar-unidade'), 'sem unidade liberada, sem botão');
+    const tela = await pedir(porta, 'GET', '/trocar-unidade', gestor);
+    assert.strictEqual(tela.st, 200);
+    assert.ok(tela.corpo.includes('Asa Norte 2') && !tela.corpo.includes('Outra rede'), 'só a unidade liberada aparece');
+    assert.strictEqual((await pedir(porta, 'GET', '/trocar-unidade', recepcao)).st, 403);
+    assert.strictEqual((await pedir(porta, 'POST', '/trocar-unidade/ir', gestor, 'url=' + encodeURIComponent(C))).st, 403, 'não vai para unidade não liberada');
+    const ir = await pedir(porta, 'POST', '/trocar-unidade/ir', gestor, 'url=' + encodeURIComponent(B));
+    assert.strictEqual(ir.st, 200);
+    const bil = /name="t" value="([^"]+)"/.exec(ir.corpo)[1];
+    assert.ok(ir.corpo.includes(`action="${B}/entrar-rede"`));
+    const t = amb.req('troca-unidade');
+    assert.strictEqual(t.conferirBilhete(bil, { aqui: B, conhecidas: [AQUI], k: K, usados: new Map() }).usuario, 'gestor', 'o bilhete gerado aqui vale na outra unidade');
+
+    // Chegando de outra unidade da lista (B) com bilhete para esta (AQUI).
+    const entrar = (b) => pedir(porta, 'POST', '/entrar-rede', '', 't=' + encodeURIComponent(b));
+    const b1 = t.criarBilhete({ usuario: 'gestor', de: B, para: AQUI, k: K });
+    const e1 = await entrar(b1);
+    assert.strictEqual(e1.st, 303); assert.ok(/^sf_sess=./.test(ck(e1)), 'entrou sem senha'); assert.ok(!/login/.test(e1.loc));
+    assert.strictEqual((await pedir(porta, 'GET', '/sofia?view=conversas', ck(e1))).st, 200, 'com as permissões de AQUI');
+    assert.ok(/\/login\?e=rede/.test((await entrar(b1)).loc), 'o mesmo bilhete não entra de novo');
+    assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'naoexiste', de: B, para: AQUI, k: K }))).loc), 'usuário que não existe aqui não entra');
+    assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'gestor', de: 'https://estranha.exemplo', para: AQUI, k: K }))).loc), 'origem fora da lista não entra');
+    assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'gestor', de: B, para: AQUI, k: K + 'x' }))).loc), 'chave diferente não entra');
+    assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'dono', admin: false, de: B, para: AQUI, k: K }))).loc), 'admin só entra como admin se veio como admin');
+    const nova = await entrar(t.criarBilhete({ usuario: 'nova', de: B, para: AQUI, k: K }));
+    assert.strictEqual(nova.loc, '/login'); assert.ok(!ck(nova), 'quem ainda vai criar a senha passa pelo login');
+    const adm = await entrar(t.criarBilhete({ usuario: 'dono', admin: true, de: B, para: AQUI, k: K }));
+    assert.strictEqual((await pedir(porta, 'GET', '/perfis', ck(adm))).st, 200, 'admin entra como admin');
+  } finally { if (painel) painel.kill(); amb.limpar(); }
+});
