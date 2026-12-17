@@ -39,6 +39,8 @@ function lerFormulario(f) {
     host: s('host'), portaSsh: s('portaSsh') || '22', usuario: s('usuario') || 'root',
     slug: s('slug').toLowerCase(), studio: s('studio'), dominio,
     segundaLoja: s('segundaLoja') === '1', porta: s('segundaLoja') === '1' ? '8081' : '', contaDuck: s('contaDuck'),
+    // SOF-21 / NOV-04: a 2ª loja usa a SoFIA da 1ª (um número para as duas)
+    sofiaCompartilhada: s('segundaLoja') === '1' && s('sofiaCompartilhada') === '1', recepcaoSofia: s('recepcaoSofia').replace(/\D/g, ''),
   };
   const erros = remoto.validar(d).map((e) => (e.campo === 'dominio' ? { campo: 'endereco', msg: e.msg } : e));
   const unicos = []; for (const e of erros) if (!unicos.some((u) => u.campo === e.campo)) unicos.push(e);

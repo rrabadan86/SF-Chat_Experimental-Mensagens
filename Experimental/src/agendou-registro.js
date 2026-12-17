@@ -42,7 +42,9 @@ function registrar(evs) {
   for (const ev of (evs || [])) {
     const tel = String((ev && ev.telefone) || '').replace(/\D/g, '');
     if (!tel) continue;
-    linhas += JSON.stringify({ tel, nome: String(ev.nome || '').trim().slice(0, 120), when: String(ev.when || '').trim().slice(0, 60), canal: String(ev.canal || '').trim().toLowerCase(), em: Number(ev.em) || Date.now() }) + '\n';
+    const reg = { tel, nome: String(ev.nome || '').trim().slice(0, 120), when: String(ev.when || '').trim().slice(0, 60), canal: String(ev.canal || '').trim().toLowerCase(), em: Number(ev.em) || Date.now() };
+    if (ev.unidade) reg.unidade = String(ev.unidade); // SOF-21: de qual loja (SoFIA de duas lojas)
+    linhas += JSON.stringify(reg) + '\n';
   }
   if (!linhas) return 0;
   fs.appendFileSync(ARQ, linhas, 'utf8');
@@ -81,14 +83,19 @@ function tudo() {
   const bruto = {};
   let inicio = Infinity;
   const por = (l8) => bruto[l8] || (bruto[l8] = []);
+  // SOF-21: SoFIA de duas lojas — os indicadores de cada loja contam só os agendamentos
+  // dela (o registro diz a unidade); o histórico de etiquetas e a lista da SoFIA, que
+  // não dizem de qual loja é, ficam de fora.
+  const su = require('./sofia-unidades'), modo = su.modoPainel();
   for (const o of lerRegistro()) {
+    if (!su.eventoDaLoja(o.unidade, modo)) continue;
     const l8 = l8De(o.tel); if (!l8) continue;
     const em = Number(o.em);
     if (em < inicio) inicio = em;
     por(l8).push({ em, canal: String(o.canal || '').trim().toLowerCase(), when: String(o.when || ''), sistema: true });
   }
   let tl = {};
-  try { tl = sofia.lerTagLog({ tudo: true }) || {}; } catch (_) {}
+  if (!modo.compartilhada) try { tl = sofia.lerTagLog({ tudo: true }) || {}; } catch (_) {}
   for (const l8 in tl) {
     for (const e of tl[l8]) {
       if (!e || !e.em) continue;
@@ -100,7 +107,7 @@ function tudo() {
       por(l8).push({ em: e.em, canal, when: '', sistema: doSistema, manual: !canal && e.motivo === 'manual', por: String(e.por || '').trim() });
     }
   }
-  const aula = lerJson(ARQ_AULA, {});
+  const aula = modo.compartilhada ? {} : lerJson(ARQ_AULA, {});
   if (aula && typeof aula === 'object' && !Array.isArray(aula)) {
     for (const k in aula) {
       const a = aula[k], l8 = l8De(k), em = Number(a && a.em) || 0;
@@ -131,7 +138,7 @@ function tudo() {
 
   const canalMap = lerJson(ARQ_CANAL, {});
   const semData = [], visto = new Set();
-  const lista = lerJson(ARQ_LISTA, []);
+  const lista = modo.compartilhada ? [] : lerJson(ARQ_LISTA, []);
   for (const t of (Array.isArray(lista) ? lista : [])) {
     const tel = String(t || '').replace(/\D/g, ''), l8 = l8De(tel);
     if (!l8 || pessoas[l8] || visto.has(l8)) continue;

@@ -449,8 +449,15 @@ function consumirAgendamentos() {
   let linhas = [];
   try { fs.renameSync(F.agendou, tmp); linhas = fs.readFileSync(tmp, 'utf8').split('\n').map(l => l.trim()).filter(Boolean); fs.rmSync(tmp, { force: true }); }
   catch (_) { return []; }
-  const out = [];
-  for (const l of linhas) { try { out.push(JSON.parse(l)); } catch (_) {} }
+  // SOF-21: SoFIA de duas lojas — cada painel trata os agendamentos da loja dele (etiqueta,
+  // aviso, registro dos indicadores); os da outra loja voltam para o painel dela.
+  const su = require('./sofia-unidades'), modo = su.modoPainel();
+  const out = [], devolver = [];
+  for (const l of linhas) {
+    let ev; try { ev = JSON.parse(l); } catch (_) { continue; }
+    if (su.eventoDaLoja(ev && ev.unidade, modo)) out.push(ev); else devolver.push(l);
+  }
+  if (devolver.length) { try { fs.appendFileSync(F.agendou, devolver.join('\n') + '\n', 'utf8'); } catch (_) {} }
   return out;
 }
 // Publica as regras de automação por gatilho para o listener detectar eventos
@@ -518,6 +525,8 @@ function enfileirarAgendamento({ chave, telefone, nome, email, when, por, origem
     nascimento: /^\d{4}-\d{2}-\d{2}$/.test(String(nascimento || '')) ? String(nascimento) : '',
     // "circuito" = experimental do Circuito Slim (turmas de circuito + serviço próprio); vazio = SlimFit.
     tipo: tipo === 'circuito' ? 'circuito' : '', em: Date.now(),
+    // SOF-21: SoFIA de duas lojas — a loja deste painel (SOFIA_UNIDADE no Experimental/.env); vazio = a de sempre.
+    unidade: String(process.env.SOFIA_UNIDADE || '').trim(),
   }) + '\n';
   fs.appendFileSync(F.agendarInbox, linha, 'utf8');
   return id;
@@ -537,8 +546,15 @@ function consumirAgendarInbox() {
   let linhas = [];
   try { fs.renameSync(F.agendarInbox, tmp); linhas = fs.readFileSync(tmp, 'utf8').split('\n').map(l => l.trim()).filter(Boolean); fs.rmSync(tmp, { force: true }); }
   catch (_) { return []; }
-  const out = [];
-  for (const l of linhas) { try { out.push(JSON.parse(l)); } catch (_) {} }
+  const out = [], devolver = [];
+  // SOF-21: SoFIA de duas lojas — cada painel marca só os pedidos da loja dele (o formulário
+  // dele); os da outra loja voltam para a fila (a SoFIA ou o outro painel marcam).
+  const su = require('./sofia-unidades'), modo = su.modoPainel();
+  for (const l of linhas) {
+    let op; try { op = JSON.parse(l); } catch (_) { continue; }
+    if (su.eventoDaLoja(op && op.unidade, modo)) out.push(op); else devolver.push(l);
+  }
+  if (devolver.length) { try { fs.appendFileSync(F.agendarInbox, devolver.join('\n') + '\n', 'utf8'); } catch (_) {} }
   return out;
 }
 // Grava o resultado do agendamento por id (o painel consulta via lerAgendamentoResult).
@@ -553,9 +569,12 @@ function gravarAgendarResultId(id, res) {
 }
 // Registra um agendamento concluído no feed que o painel consome p/ aplicar a tag
 // "agendou" (mesmo arquivo que a SoFIA usa). Best-effort.
-function registrarAgendou({ telefone, nome, when, canal } = {}) {
+function registrarAgendou({ telefone, nome, when, canal, unidade } = {}) {
   try {
-    const linha = JSON.stringify({ telefone: String(telefone || '').replace(/\D/g, ''), nome: String(nome || '').trim(), when: String(when || '').trim(), canal: String(canal || '').trim().toLowerCase(), em: Date.now() }) + '\n';
+    const reg = { telefone: String(telefone || '').replace(/\D/g, ''), nome: String(nome || '').trim(), when: String(when || '').trim(), canal: String(canal || '').trim().toLowerCase(), em: Date.now() };
+    const un = String(unidade || process.env.SOFIA_UNIDADE || '').trim(); // SOF-21: de qual loja é (o formulário desta loja grava sem dizer)
+    if (un) reg.unidade = un;
+    const linha = JSON.stringify(reg) + '\n';
     fs.appendFileSync(F.agendou, linha, 'utf8');
   } catch (_) {}
 }

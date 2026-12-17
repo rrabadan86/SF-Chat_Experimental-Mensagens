@@ -376,6 +376,7 @@ function sofiaRotaPermitida(sess, url) {
   if (url === '/sofia/auto-tag-alunas' || url === '/sofia/auto-tag-alunas/rodar') return has('sofia_contatos') || has('sofia_config'); // auto-tag Aluna/Ex-aluna (aba Tags)
   if (url === '/sofia/midia-upload' || url === '/sofia/midia') return has('sofia_config'); // upload/preview das imagens (preços/grade)
   if (url === '/sofia/msgs-anuncio') return has('sofia_config'); // boas-vindas do anúncio que não pausam a SoFIA
+  if (url === '/sofia/unidades') return false; // SOF-21: unidades da SoFIA de duas lojas — só admin
   if (url === '/sofia/salvar' || url === '/sofia/restaurar' || url === '/sofia/toggle' || url === '/sofia/estado' || url === '/sofia/desconectar' || url === '/sofia/reiniciar' || url === '/sofia/reconectar' || url === '/sofia/parear' || url === '/sofia/custo-limite' || url === '/sofia/aquecimento' || url === '/sofia/aviso-humano' || url === '/sofia/nao-responder' || url === '/sofia/alunas' || url === '/sofia/historico-tags' || url === '/sofia/prompt/download' || url === '/sofia/prompt/previa' || url === '/sofia/prompt/importar' || url === '/sofia/simulador/enviar' || url === '/sofia/simulador/resultado') return has('sofia_config');
   return false;
 }
@@ -2761,6 +2762,17 @@ const server = http.createServer(protegido((req, res) => {
       res.writeHead(303, { Location: '/sofia?okhist=1' }); res.end();
     });
   }
+  // SOF-21: SoFIA de duas lojas — nome, etiqueta, recepção e mídias de cada unidade (só admin).
+  if (req.method === 'POST' && url === '/sofia/unidades') {
+    return lerCorpo(req, 2e4, corpo => {
+      const p = new URLSearchParams(corpo);
+      const ed = {};
+      for (const [k, v] of p) { const m = /^un_([a-z0-9]+)_([a-z_]+)$/.exec(k); if (m) (ed[m[1]] = ed[m[1]] || {})[m[2]] = v; }
+      const r = require('./sofia-unidades').salvarEdicao(ed);
+      if (r.ok) { try { auditoria.registrar(sess.usuario, 'sofia.unidades', '', Object.keys(ed).join(', ')); } catch (_) {} }
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(r));
+    });
+  }
   if (req.method === 'POST' && url === '/sofia/alunas') {
     return lerCorpo(req, 1e5, corpo => {
       const p = new URLSearchParams(corpo);
@@ -3307,10 +3319,13 @@ const server = http.createServer(protegido((req, res) => {
 publicarRegras();
 try {
   setInterval(() => { processarExpressInbox().catch(() => {}); }, 1500);
-  setInterval(() => { try { processarAgendamentos(); } catch (_) {} try { processarEventos(); } catch (_) {} try { reconciliarTagHumano(); } catch (_) {} try { publicarRegras(); } catch (_) {} try { require('./push-eventos').vigiarAtencao(); } catch (_) {} }, 4000);
+  // SOF-21: SoFIA de duas lojas — o que é da SoFIA inteira (eventos, regras, follow-up)
+  // roda só no painel da loja principal; os agendamentos, cada painel os da loja dele.
+  const soPrincipal = () => { try { return require('./sofia-unidades').modoPainel().principal; } catch (_) { return true; } };
+  setInterval(() => { try { processarAgendamentos(); } catch (_) {} if (soPrincipal()) { try { processarEventos(); } catch (_) {} try { reconciliarTagHumano(); } catch (_) {} try { publicarRegras(); } catch (_) {} } try { require('./push-eventos').vigiarAtencao(); } catch (_) {} }, 4000);
   // Follow-up: cadência mais lenta (as leads esfriam em horas, não em segundos).
-  setInterval(() => { try { processarFollowups(); } catch (_) {} }, 120000);
-  setTimeout(() => { try { processarFollowups(); } catch (_) {} }, 30000);
+  setInterval(() => { if (soPrincipal()) try { processarFollowups(); } catch (_) {} }, 120000);
+  setTimeout(() => { if (soPrincipal()) try { processarFollowups(); } catch (_) {} }, 30000);
 } catch (_) {}
 
 server.listen(PORT, HOST, () => {

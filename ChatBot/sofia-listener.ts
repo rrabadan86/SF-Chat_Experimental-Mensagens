@@ -2241,7 +2241,7 @@ async function processarAgendarInbox() {
       // acao_duplicado (mesma/outra pessoa) e tipo ("circuito") vêm do painel — repassa
       // tudo, igual ao processador do painel (os dois leem esta mesma fila).
       const r: any = await agendarManual(telefone, String(op?.nome || ""), String(op?.email || ""), String(op?.when || ""), String(op?.origem || ""),
-        { acao_duplicado: String(op?.acaoDuplicado || ""), tipo: op?.tipo === "circuito" ? "circuito" : "", nascimento: String(op?.nascimento || "") });
+        { acao_duplicado: String(op?.acaoDuplicado || ""), tipo: op?.tipo === "circuito" ? "circuito" : "", nascimento: String(op?.nascimento || ""), unidade: String(op?.unidade || "") }); // unidade: a loja do painel que pediu (SOF-21)
       mapa[id] = { ...r, em: Date.now() };
       if (r && r.ok) {
         const por = String(op?.por || "").trim();

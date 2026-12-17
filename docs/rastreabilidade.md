@@ -24,18 +24,18 @@ o teste que a garante e a cobertura.
 | Envios a clientes | 32 | 16 | 10 | 6 | 0 |
 | Painel | 17 | 10 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
-| SoFIA | 20 | 1 | 16 | 3 | 0 |
+| SoFIA | 21 | 1 | 17 | 3 | 0 |
 | EVO e aula experimental | 24 | 14 | 3 | 7 | 0 |
 | Indicadores e tags | 12 | 11 | 0 | 1 | 0 |
 | Dados e segredos | 8 | 5 | 1 | 0 | 2 |
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
-| Publicar e atualizar | 12 | 3 | 5 | 1 | 3 |
+| Publicar e atualizar | 13 | 3 | 6 | 1 | 3 |
 | Testes | 10 | 6 | 0 | 0 | 4 |
-| **Total** | 146 | 71 | 40 | 22 | 13 |
+| **Total** | 148 | 71 | 42 | 22 | 13 |
 
-Regras de código (sem as de processo): **111 de 133** com teste (71 inteiras, 40 em parte); **22** sem teste.
+Regras de código (sem as de processo): **113 de 135** com teste (71 inteiras, 42 em parte); **22** sem teste.
 
-Testes: 277 no total, 236 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 286 no total, 245 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -132,6 +132,7 @@ Testes: 277 no total, 236 ligados a uma regra. Os outros 41 conferem funções q
 | SOF-18 | Duas pessoas na mesma conversa: trava por pessoa; telefone próprio da outra pessoa; no máximo 3 por conversa | `ChatBot/sofia.ts`, `ChatBot/sofia-prompt.default.txt`, `ChatBot/sofia-prompt.setorbueno.txt` | `sofia-historico.test.js` › SOF-18 mãe e filha | parcial: a regra é conferida pelo código; o que a IA pergunta só se vê na conversa |
 | SOF-19 | Proteção: marcadores do sistema neutralizados na mensagem da lead; teto de respostas por contato por dia | `ChatBot/sofia.ts` | `sofia-historico.test.js` › SOF-19 proteção | parcial: conferido pelo código (o que a IA faz com a mensagem só se vê na conversa) |
 | SOF-20 | Fotos de perfil do WhatsApp nos avatares das Conversas (devagar, fora do Git, só quem vê Conversas/Contatos) | `ChatBot/sofia-listener.ts`, `sofia-editor.js`, `painel-mensagens.js`, `painel-sofia.js` | `sofia-historico.test.js` › SOF-20 fotos de perfil | parcial: a busca no WhatsApp de verdade só se vê na loja |
+| SOF-21 | Uma SoFIA para duas lojas: unidade na hora de agendar, formulário/grade/mídias/recepção da loja escolhida; cada painel trata só a loja dele; etiqueta da unidade; aluna → recepção da loja dela | `sofia-unidades.js`, `ChatBot/sofia.ts`, `sofia-editor.js`, `painel-automacao.js`, `agendou-registro.js`, `auto-tag-alunas.js`, `retomada-sofia.js`, `contatos.js`, `painel-sofia.js` | `sofia-unidades.test.js` › SOF-21 unidades da SoFIA<br>`sofia-unidades.test.js` › SOF-21 SoFIA: as ferramentas<br>`sofia-duas-lojas.test.js` › SOF-21 modo do painel<br>`sofia-duas-lojas.test.js` › SOF-21 agendamentos e pedidos<br>`sofia-duas-lojas.test.js` › SOF-21 indicadores<br>`sofia-duas-lojas.test.js` › SOF-21 auto-tag<br>`sofia-duas-lojas.test.js` › SOF-21 aluna<br>`sofia-duas-lojas.test.js` › SOF-21 unidades no painel | parcial: a conversa de verdade com a IA (perguntar a unidade) e a retomada só pelo código |
 | SOF-12 | Envios que a SoFIA inicia: 30 min após conectar e nada em aquecimento | `sofia-aquecimento.js`, `ChatBot/sofia-listener.ts`, `painel-sofia.js` | `sofia-aquecimento.test.js` › SOF-12 aquecimento<br>`sofia-aquecimento.test.js` › SOF-12 envios<br>`sofia-aquecimento.test.js` › SOF-12 SoFIA<br>`sofia-aquecimento.test.js` › SOF-12 fila de cobrança<br>`sofia-aquecimento.test.js` › SOF-12 bloqueio do app<br>`sofia-aquecimento.test.js` › SOF-12 follow-up segurado<br>`sofia-aquecimento.test.js` › SOF-12 painel | parcial: a ligação no TypeScript é conferida pelo texto do código |
 
 ## EVO e aula experimental (`evo.md`)
@@ -218,6 +219,7 @@ Testes: 277 no total, 236 ligados a uma regra. Os outros 41 conferem funções q
 | NOV-01 | Nova loja pelo painel: senha só na 1ª vez, chave depois, impressão digital, segredos em arquivo apagado; loja nova nasce no Fitily (chave do Fitily, sem EVO) | `nova-loja-remoto.js`, `nova-loja.js`, `painel-nova-loja.js`, `setup-novo-studio.sh`, `fonte-gestao.js` | `nova-loja-remoto.test.js` › NOV-01 nova loja: dados<br>`nova-loja-remoto.test.js` › NOV-01 nova loja: segredos<br>`nova-loja-remoto.test.js` › NOV-01 nova loja: diagnóstico<br>`nova-loja-remoto.test.js` › NOV-01 setup-novo-studio.sh: --segredos<br>`nova-loja-remoto.test.js` › NOV-01 nova loja: num servidor<br>`nova-loja-remoto.test.js` › NOV-01 setup-novo-studio.sh: nunca<br>`nova-loja-remoto.test.js` › NOV-01 nova loja: leitura<br>`nova-loja.test.js` › NOV-01 nova loja: o formulário<br>`nova-loja.test.js` › NOV-01 nova loja: endereço primeiro<br>`nova-loja.test.js` › NOV-01 nova loja: andamento<br>`nova-loja.test.js` › NOV-01 nova loja: só no painel<br>`nova-loja.test.js` › NOV-01 nova loja: na 1ª vez<br>`perfis.test.js` › PAI-01..04 cada perfil<br>`nova-loja.test.js` › NOV-01 nova loja: nasce no Fitily | parcial: o teste com servidor de verdade (SSH) só roda com `SF_TESTE_VPS` (Ubuntu em Docker) |
 | NOV-02 | Endereço no DuckDNS (2 contas, tokens só no .env), apontado e conferido antes de instalar | `nova-loja-duckdns.js`, `nova-loja.js` | `nova-loja.test.js` › NOV-02 duckdns | parcial: o DuckDNS de verdade não é chamado nos testes |
 | NOV-03 | Conferência no fim: https, --check, pm2, IA, Fitily (chave e origens pelo nome) ou 3 segmentos do EVO (só leitura), aquecimento ligado | `nova-loja-remoto.js`, `nova-loja.js`, `conferir-segmentos.js`, `painel-nova-loja.js`, `fitily-origens-padrao.js` | `nova-loja.test.js` › NOV-03 conferência: lê<br>`nova-loja.test.js` › NOV-03 conferência: o script<br>`nova-loja.test.js` › NOV-03 conferência: concluiu<br>`nova-loja.test.js` › NOV-03 conferência: --check que passa<br>`nova-loja.test.js` › NOV-03 conferência da loja no Fitily | parcial: o EVO e a Anthropic de verdade não são chamados nos testes |
+| NOV-04 | Segunda loja ligada à SoFIA da primeira na instalação | `sofia-juntar-loja.js`, `nova-loja-remoto.js`, `nova-loja.js`, `painel-nova-loja.js` | `sofia-duas-lojas.test.js` › NOV-04 instalação | parcial: o pm2 do servidor não roda no teste |
 
 ## Testes (`testes.md`)
 

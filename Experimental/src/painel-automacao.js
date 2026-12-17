@@ -198,6 +198,13 @@ function processarAgendamentos() {
     if (String(ev.canal || '').toLowerCase() === 'express') continue;
     try { sofia.enfileirarPedidoFicha({ telefone: ev.telefone, nome: ev.nome || '', quando: ev.when || '' }); } catch (_) {}
   }
+  // SOF-21: SoFIA de duas lojas — a etiqueta da unidade (a desta loja) em quem agendou aqui.
+  try {
+    const modo = require('./sofia-unidades').modoPainel();
+    if (modo.compartilhada && modo.unidade && modo.unidade.tag) {
+      for (const ev of evs) aplicarAutomacao({ telefone: ev.telefone, nome: ev.nome || '', tag: modo.unidade.tag, avisarWpp: '', motivo: 'agendou', extra: ev.when ? `📅 ${ev.when}` : '', canal: ev.canal, em: ev.em });
+    }
+  } catch (_) {}
   // Notificação do painel: uma por agendamento (não depende das tags nem do aviso por WhatsApp).
   for (const ev of evs) { try { require('./push-eventos').agendou(ev); } catch (_) {} }
   let autos = [];
@@ -434,7 +441,7 @@ async function processarExpressInbox() {
           if (data.aviso) res.aviso = String(data.aviso);   // ex.: EVO não separou (mesmo e-mail)
           // IND-02: Cadastro Express → Express; botão 📅 Agendar dentro da conversa (origem
           // "painel") → SoFIA, como quando a própria SoFIA agenda (decisão do dono, 09/12/2026).
-          try { sofia.registrarAgendou({ telefone, nome, when: res.when, canal: canalDoPedido(op.origem) }); } catch (_) {}
+          try { sofia.registrarAgendou({ telefone, nome, when: res.when, canal: canalDoPedido(op.origem), unidade: String(op.unidade || '') }); } catch (_) {}
         } else if (r.status === 409 && data && data.motivo === 'cadastro_existente' && data.existente) {
           // Cadastro de OUTRA pessoa com o mesmo e-mail/telefone (mãe x filha):
           // a tela decide sobrescrever ou criar novo, e reenvia com acao_duplicado.

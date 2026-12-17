@@ -1,0 +1,68 @@
+// SOF-21: uma SoFIA (um número) para duas ou mais lojas. Sem sofia-unidades.json nada
+// muda; com ele, cada ferramenta usa a grade, o formulário, as mídias e a recepção da
+// loja escolhida, e o agendamento vai para o formulário DAQUELA loja.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const { ambienteIsolado } = require('../ajuda');
+const RAIZ = path.resolve(__dirname, '..', '..', '..');
+
+function montar(amb, unidades) {
+  const pastaB = path.join(amb.raiz, 'lojaB');
+  fs.mkdirSync(path.join(pastaB, 'ChatBot'), { recursive: true });
+  fs.writeFileSync(path.join(pastaB, 'ChatBot', '.env'), 'SOFIA_BOOK_URL=http://127.0.0.1:5002/api/book-sofia\nSOFIA_TOKEN=token-de-exemplo-b\n');
+  const arq = path.join(amb.sofia, 'sofia-unidades.json');
+  fs.writeFileSync(arq, JSON.stringify({ unidades: unidades(pastaB) }));
+  return { arq, pastaB, env: { SOFIA_BOOK_URL: 'http://127.0.0.1:5001/api/book-sofia', SOFIA_TOKEN: 'token-de-exemplo-a' } };
+}
+
+test('SOF-21 unidades da SoFIA: sem o arquivo (ou com uma só) nada muda; com duas, cada uma com o formulário e o token dela', () => {
+  const amb = ambienteIsolado();
+  try {
+    const su = amb.req('sofia-unidades');
+    assert.deepStrictEqual(su.lerUnidades({ arq: path.join(amb.sofia, 'nao-existe.json') }), [], 'sem arquivo: SoFIA de uma loja só');
+    const m = montar(amb, (pastaB) => [
+      { id: 'an1', nome: 'Asa Norte 1', principal: true, recepcao: '(61) 99999-0001' },
+      { id: 'an2', nome: 'Asa Norte 2', pasta: pastaB, tag: 'AN2', recepcao: '5561999990002', midias: { grade_imagem: '/m/grade-b.png', grade_link: 'https://exemplo/grade-b' } },
+    ]);
+    const l = su.lerUnidades({ arq: m.arq, env: m.env, raizPrincipal: '/inst/a' });
+    assert.strictEqual(l.length, 2);
+    const [a, b] = l;
+    assert.deepStrictEqual([a.id, a.principal, a.bookUrl, a.token, a.slotsUrl, a.recepcao, a.tag, a.expDir], ['an1', true, m.env.SOFIA_BOOK_URL, 'token-de-exemplo-a', 'http://127.0.0.1:5001/api/slots', '61999990001', 'Asa Norte 1', path.join('/inst/a', 'Experimental')]);
+    assert.deepStrictEqual([b.id, b.principal, b.bookUrl, b.token, b.slotsUrl, b.tag, b.midias.grade_link], ['an2', false, 'http://127.0.0.1:5002/api/book-sofia', 'token-de-exemplo-b', 'http://127.0.0.1:5002/api/slots', 'AN2', 'https://exemplo/grade-b']);
+    assert.ok(!JSON.stringify(su.semSegredo(b)).includes('token-de-exemplo'), 'o token não vai para tela/log');
+    assert.strictEqual(su.acharUnidade('asa norte 2', l).id, 'an2');
+    assert.strictEqual(su.acharUnidade('Asa Norte 1', l).id, 'an1');
+    assert.strictEqual(su.acharUnidade('AN2', l).id, 'an2');
+    assert.strictEqual(su.acharUnidade('Asa Norte', l), null, 'nome que serve para as duas não escolhe nenhuma');
+    assert.strictEqual(su.acharUnidade('', l), null);
+    // loja sem pasta válida, sem principal ou com uma só → desligado
+    const so1 = montar(amb, (pastaB) => [{ id: 'an1', nome: 'Asa Norte 1', principal: true }, { id: 'an2', nome: 'Asa Norte 2', pasta: 'relativa' }]);
+    assert.deepStrictEqual(su.lerUnidades({ arq: so1.arq, env: so1.env }), []);
+    const semP = montar(amb, (pastaB) => [{ id: 'an1', nome: 'Asa Norte 1', pasta: pastaB }, { id: 'an2', nome: 'Asa Norte 2', pasta: pastaB }]);
+    assert.deepStrictEqual(su.lerUnidades({ arq: semP.arq, env: semP.env }), [], 'sem a principal não liga');
+  } finally { amb.limpar(); }
+});
+
+test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a loja escolhida em tudo', () => {
+  const ts = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia.ts'), 'utf8');
+  assert.match(ts, /import sofiaUnidades from "\.\.\/Experimental\/src\/sofia-unidades\.js"/, 'fonte única com o painel');
+  assert.match(ts, /const PARAM_UNIDADE = UNIDADES_INICIO\.length >= 2\s*\?/, 'parâmetro só com duas ou mais lojas');
+  for (const f of ['enviar_midia', 'verificar_disponibilidade', 'solicitar_agendamento', 'consultar_vaga', 'desmarcar_experimental', 'remarcar_experimental']) {
+    const ini = ts.indexOf(`"${f}"`), fim = ts.indexOf('\nconst ', ini + 10) > 0 ? ts.indexOf('\n);', ini) : -1;
+    const corpo = ts.slice(ini, fim);
+    assert.match(corpo, /\.\.\.PARAM_UNIDADE/, `${f} recebe a unidade`);
+    assert.match(corpo, /unidadeDaConversa\(unidade\)/, `${f} resolve a unidade`);
+    assert.match(corpo, /if \(un\.pedir\) return un\.pedir;/, `${f} pede a unidade quando falta`);
+  }
+  assert.match(ts, /buscarSlots\(un\.u\)/); assert.match(ts, /antecedenciaHoras\(un\.u\)/); assert.match(ts, /midiasAtuais\(un\.u\)/);
+  assert.match(ts, /bookNoEvo\(tel, nome_completo, email, `\$\{data\} \$\{horario\}`, "", \{ nascimento: nasc, unidade: un\.u\?\.id \}\)/, 'agenda na loja escolhida');
+  assert.match(ts, /const urlBook = u \? u\.bookUrl : SOFIA_BOOK_URL, tokenBook = u \? u\.token : SOFIA_TOKEN;/);
+  assert.match(ts, /registrarAgendamento\(telefone, nome, data\.when, canalDoAgendamento\(origem\), u \? u\.id : ""\)/, 'o painel sabe de qual loja é o agendamento');
+  assert.match(ts, /const numero = \(u && u\.recepcao\) \|\| cfg\.recepcaoNumero;/, 'aviso para a recepção da loja escolhida');
+  assert.match(ts, /if \(u && !u\.principal\) return \{ grade_imagem: u\.midias\.grade_imagem \|\| ""/, 'nunca a grade de outra loja');
+  assert.match(ts, /if \(lerUnidades\(\)\.length >= 2 && !conversa\.unidade\)/, 'agendamento automático só com a loja escolhida');
+  const li = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia-listener.ts'), 'utf8');
+  assert.match(li, /unidade: String\(op\?\.unidade \|\| ""\) \}\)/, 'o pedido do painel diz a loja');
+});

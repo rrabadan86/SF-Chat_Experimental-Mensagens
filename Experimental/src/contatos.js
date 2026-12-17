@@ -9,7 +9,15 @@
 const fs = require('fs');
 const path = require('path');
 
-const DATA_DIR = path.resolve(__dirname, '..', 'data');
+// SOF-21: duas lojas com uma SoFIA só dividem os contatos — a loja que não é a principal
+// aponta CONTATOS_DIR (no Experimental/.env dela) para o Experimental/data da principal.
+function dirContatos() {
+  let v = '';
+  try { v = require('./env-arquivo').ler('CONTATOS_DIR', path.resolve(__dirname, '..', '.env')); } catch (_) {}
+  v = String(v || process.env.CONTATOS_DIR || '').trim();
+  return v && path.isAbsolute(v) ? v : path.resolve(__dirname, '..', 'data');
+}
+const DATA_DIR = dirContatos();
 const ARQUIVO = path.join(DATA_DIR, 'contatos.json');
 const ARQUIVO_TAGCFG = path.join(DATA_DIR, 'tags-config.json');
 
