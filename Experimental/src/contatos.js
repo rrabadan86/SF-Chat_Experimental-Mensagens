@@ -19,6 +19,18 @@ function dirContatos() {
 }
 const DATA_DIR = dirContatos();
 const ARQUIVO = path.join(DATA_DIR, 'contatos.json');
+// SOF-21: os contatos são divididos, mas o CÓDIGO DA ALUNA (idEvo) é do sistema de cada loja
+// (EVO/Fitily de cada uma — o 123 de uma loja é outra pessoa na outra). Cada loja guarda o
+// dela em idEvoUn[<loja>]; c.idEvo continua sendo o da principal. Na loja que lê os contatos
+// da principal, quem chama carregar() vê em c.idEvo o código DESTA loja (os envios do robô
+// acham o telefone por ele) e salvar() devolve o da principal ao arquivo.
+const UNIDADE = (() => {
+  let v = '';
+  try { v = require('./env-arquivo').ler('SOFIA_UNIDADE', path.resolve(__dirname, '..', '.env')); } catch (_) {}
+  return String(v || process.env.SOFIA_UNIDADE || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+})();
+const OUTRA_LOJA = !!UNIDADE && DATA_DIR !== path.resolve(__dirname, '..', 'data');
+const ID_PRINCIPAL = Symbol('idEvoDaPrincipal');
 const ARQUIVO_TAGCFG = path.join(DATA_DIR, 'tags-config.json');
 
 function normTel(t) {
@@ -56,7 +68,19 @@ function acharPorTel(telefone, map) {
 function carregar() {
   let txt = null;
   try { txt = fs.readFileSync(ARQUIVO, 'utf8'); } catch (_) { return {}; } // ainda não existe
-  try { const o = JSON.parse(txt); return (o && typeof o === 'object') ? o : {}; }
+  try {
+    const o = JSON.parse(txt);
+    if (!o || typeof o !== 'object') return {};
+    if (OUTRA_LOJA) {
+      for (const k in o) {
+        const c = o[k]; if (!c || typeof c !== 'object') continue;
+        c[ID_PRINCIPAL] = c.idEvo;
+        const meu = c.idEvoUn && c.idEvoUn[UNIDADE];
+        if (meu) c.idEvo = String(meu); else delete c.idEvo;
+      }
+    }
+    return o;
+  }
   catch (e) {
     // Arquivo existe mas está corrompido: guarda uma cópia ANTES de seguir vazio —
     // senão o próximo salvar() gravaria {} por cima e a base inteira se perderia.
@@ -105,7 +129,15 @@ const comTrava = (fn) => function (...args) { travar(); try { return fn.apply(th
 function salvar(map) {
   try { if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true }); }
   catch (_) {}
-  gravarAtomico(ARQUIVO, JSON.stringify(map));
+  gravarAtomico(ARQUIVO, serializar(map));
+}
+// Na loja que lê os contatos da principal, o c.idEvo gravado é sempre o da principal.
+function serializar(map) {
+  if (!OUTRA_LOJA) return JSON.stringify(map);
+  return JSON.stringify(map, function (k, v) {
+    if (k === 'idEvo' && this && typeof this === 'object' && !Array.isArray(this)) return this[ID_PRINCIPAL]; // sem o lido = contato novo daqui: fica sem
+    return v;
+  });
 }
 
 function limparTags(v) {
@@ -448,7 +480,10 @@ function adicionarTag(telefone, nome, tag, opts) {
   // do EVO SOBREPÕE o da conversa.
   if (nome && (!c.nome || (opts && opts.forcarNome))) c.nome = String(nome).trim();
   // Código do cliente no EVO (vem da sincronização de alunas) — o painel monta o link do perfil.
-  if (opts && opts.idEvo && /^\d+$/.test(String(opts.idEvo))) c.idEvo = String(opts.idEvo);
+  if (opts && opts.idEvo && /^\d+$/.test(String(opts.idEvo))) {
+    c.idEvo = String(opts.idEvo);
+    if (UNIDADE) c.idEvoUn = { ...(c.idEvoUn && typeof c.idEvoUn === 'object' ? c.idEvoUn : {}), [UNIDADE]: String(opts.idEvo) }; // SOF-21: o código desta loja
+  }
   tag = String(tag || '').trim();
   if (tag && !c.tags.includes(tag)) c.tags.push(tag);
   // aplica transições (ex.: sai de "Contato inicial"). A tag aplicada agora fica,
@@ -608,7 +643,7 @@ function adicionar({ nome, telefone, tags, instrucoes }) {
 // As funções que GRAVAM saem embrulhadas na trava; as de leitura, não.
 module.exports = {
   normTel, variantes9, acharPorTel, carregar, importarCSV: comTrava(importarCSV), exportarCSV, setTags: comTrava(setTags), listar, tagsDistintas, totalContatos,
-  remover: comTrava(remover), removerLote: comTrava(removerLote), editarContato: comTrava(editarContato), renomearTag: comTrava(renomearTag), excluirTag: comTrava(excluirTag), existe, adicionar: comTrava(adicionar), ARQUIVO,
+  remover: comTrava(remover), removerLote: comTrava(removerLote), editarContato: comTrava(editarContato), renomearTag: comTrava(renomearTag), excluirTag: comTrava(excluirTag), existe, adicionar: comTrava(adicionar), ARQUIVO, serializar,
   tagConfig, definirTagConfig: comTrava(definirTagConfig), tagsPorGatilho, criarTag: comTrava(criarTag), adicionarTag: comTrava(adicionarTag), removerTag: comTrava(removerTag), lerTagsConfig, salvarTagsConfig, GATILHOS,
   aplicarTagLote: comTrava(aplicarTagLote), contarFiltrados,
   nomeDoAgendamento: comTrava(nomeDoAgendamento), marcarNomeManual: comTrava(marcarNomeManual),

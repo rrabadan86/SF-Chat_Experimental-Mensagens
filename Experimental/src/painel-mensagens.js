@@ -2769,8 +2769,15 @@ const server = http.createServer(protegido((req, res) => {
       const p = new URLSearchParams(corpo);
       const ed = {};
       for (const [k, v] of p) { const m = /^un_([a-z0-9]+)_([a-z_]+)$/.exec(k); if (m) (ed[m[1]] = ed[m[1]] || {})[m[2]] = v; }
-      const r = require('./sofia-unidades').salvarEdicao(ed);
-      if (r.ok) { try { auditoria.registrar(sess.usuario, 'sofia.unidades', '', Object.keys(ed).join(', ')); } catch (_) {} }
+      const su = require('./sofia-unidades');
+      const antes = su.paraEdicao();
+      const r = su.salvarEdicao(ed);
+      if (r.ok) {
+        // etiqueta da unidade trocada → troca também nos contatos (senão as alunas e leads
+        // daquela loja deixariam de ser reconhecidas como dela)
+        try { const depois = su.paraEdicao(); for (const a of antes) { const d = depois.find((x) => x.id === a.id); if (d && a.tag && d.tag && a.tag !== d.tag) contatos.renomearTag(a.tag, d.tag); } } catch (_) {}
+        try { auditoria.registrar(sess.usuario, 'sofia.unidades', '', Object.keys(ed).join(', ')); } catch (_) {}
+      }
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(r));
     });
   }

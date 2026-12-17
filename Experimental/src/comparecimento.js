@@ -214,10 +214,14 @@ async function rodar({ dry = false } = {}) {
   let mapa; // last8 -> { tel, nome, tags }
   try {
     const todos = contatos.carregar() || {};
+    // SOF-21: contatos divididos entre duas lojas — a presença só mexe em quem está nas aulas
+    // DESTA loja; o "ainda sem veredito" do relatório lista só as leads daqui (etiqueta da unidade)
+    let daLoja = () => true;
+    try { const su = require('./sofia-unidades'), modo = su.modoPainel(); if (modo.compartilhada) daLoja = (tags) => su.daLoja(tags, modo); } catch (_) {}
     mapa = {};
     for (const tel in todos) {
       const c = todos[tel];
-      if ((c.tags || []).some(tg => origem.includes(tg))) mapa[last8(tel)] = { tel, nome: c.nome || '', tags: c.tags || [] };
+      if ((c.tags || []).some(tg => origem.includes(tg))) mapa[last8(tel)] = { tel, nome: c.nome || '', tags: c.tags || [], daqui: daLoja(c.tags) };
     }
   } catch (e) { resumo.erro = 'não consegui ler os contatos: ' + (e && e.message); return resumo; }
 
@@ -294,7 +298,7 @@ async function rodar({ dry = false } = {}) {
   }
   // Quem estava aguardando mas não apareceu na semana com veredito (aula futura,
   // ou não achei no EVO) — fica como está.
-  for (const k in mapa) if (!jaMexido.has(k)) resumo.semTag.push({ nome: mapa[k].nome, telefone: mapa[k].tel });
+  for (const k in mapa) if (!jaMexido.has(k) && mapa[k].daqui !== false) resumo.semTag.push({ nome: mapa[k].nome, telefone: mapa[k].tel });
 
   resumo.remarcadas = resumo_remarcadas;   // faltou na antiga, mas tem aula futura → mantida "agendou"
   return resumo;

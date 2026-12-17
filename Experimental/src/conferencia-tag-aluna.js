@@ -30,7 +30,10 @@ function conferir({ hist, mapa, tagAluna = '0. Aluna' }) {
   for (const id of ativos) { const p = pessoas[id]; if (p && p.nc && p.n) idPorNome.set(normNome(p.n), id); }
 
   const todos = Object.entries(mapa || {}).map(([tel, c]) => ({ tel, c: c || {} }));
-  const comTag = todos.filter(({ c }) => (c.tags || []).some((t) => semAcento(t).trim() === tagLc));
+  // SOF-21: contatos divididos entre duas lojas — só as alunas desta loja (etiqueta da unidade)
+  let daLoja = () => true;
+  try { const su = require('./sofia-unidades'), modo = su.modoPainel(); if (modo.compartilhada) daLoja = (c) => su.daLoja(c.tags, modo); } catch (_) {}
+  const comTag = todos.filter(({ c }) => (c.tags || []).some((t) => semAcento(t).trim() === tagLc) && daLoja(c));
   const idDoContato = ({ c }) => {
     const ide = c.idEvo ? String(c.idEvo) : '';
     if (ide && ativos.has(ide)) return ide;
