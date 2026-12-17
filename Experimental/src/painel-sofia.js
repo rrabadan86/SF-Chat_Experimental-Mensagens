@@ -88,7 +88,7 @@ function cardUnidadesSofia() {
       <div style="font-weight:800;margin:0 0 8px">${esc(u.nome)} ${u.principal ? '<span class="sd-pill sd-ok" style="margin-left:4px">principal — a SoFIA roda aqui</span>' : ''}</div>
       <div class="cfg-grid">
         ${inp(u, 'nome', 'Nome', u.nome, '', 'Como a SoFIA chama a unidade ao perguntar onde a lead quer a aula.')}
-        ${inp(u, 'tag', 'Etiqueta', u.tag, '', 'Entra no contato quando ele agenda nesta loja e quando vira aluna dela.')}
+        ${inp(u, 'tag', 'Etiqueta', u.tag, '', 'Entra no contato quando ele agenda nesta loja e quando vira aluna dela. Mudou o nome aqui? Os contatos que tinham a etiqueta antiga passam para a nova.')}
         ${inp(u, 'recepcao', 'WhatsApp da recepção', u.recepcao, '5561999990000', 'Recebe os avisos da SoFIA sobre esta loja (aluna pedindo algo, desmarcação, mais pessoas). Com DDD.')}
         ${u.principal ? '' : inp(u, 'grade_link', 'Link da grade', (u.midias || {}).grade_link, 'https://…', 'O link que a SoFIA manda junto com a grade DESTA loja.')
           + inp(u, 'grade_imagem', 'Imagem da grade', (u.midias || {}).grade_imagem, 'https://… ou caminho da imagem', 'A imagem da grade desta loja. A da loja principal fica em Mídias, acima.')

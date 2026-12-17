@@ -68,7 +68,7 @@ function lerUnidades(opc = {}) {
     const principal = id === idPrincipal; // só UMA principal (a primeira marcada no arquivo)
     let pasta = '', bookUrl = '', token = '', slotsUrl = '';
     if (principal) {
-      pasta = opc.raizPrincipal || path.resolve(process.cwd(), '..');
+      pasta = opc.raizPrincipal || path.resolve(__dirname, '..', '..'); // a instalação deste código (não depende de onde o pm2 subiu)
       bookUrl = String(env.SOFIA_BOOK_URL || ''); token = String(env.SOFIA_TOKEN || ''); slotsUrl = String(env.SOFIA_SLOTS_URL || '');
     } else {
       pasta = String((u && u.pasta) || '').trim();

@@ -53,7 +53,7 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
     const ini = ts.indexOf(`"${f}"`), fim = ts.indexOf('\nconst ', ini + 10) > 0 ? ts.indexOf('\n);', ini) : -1;
     const corpo = ts.slice(ini, fim);
     assert.match(corpo, /\.\.\.PARAM_UNIDADE/, `${f} recebe a unidade`);
-    assert.match(corpo, /unidadeDaConversa\(unidade(?:, !!__sim)?\)/, `${f} resolve a unidade`);
+    assert.match(corpo, /unidadeDaConversa\(unidade(?:, !!__sim|, false, true)?\)/, `${f} resolve a unidade`);
     assert.match(corpo, /if \(un\.pedir\) return un\.pedir;/, `${f} pede a unidade quando falta`);
   }
   assert.match(ts, /buscarSlots\(un\.u\)/); assert.match(ts, /antecedenciaHoras\(un\.u\)/); assert.match(ts, /midiasAtuais\(un\.u\)/);
@@ -64,6 +64,10 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   assert.match(ts, /if \(u && !u\.principal\) return \{ grade_imagem: u\.midias\.grade_imagem \|\| ""/, 'nunca a grade de outra loja');
   assert.match(ts, /if \(lerUnidades\(\)\.length >= 2 && !conversa\.unidade\)/, 'agendamento automático só com a loja escolhida');
   assert.match(ts, /Pergunte quando ela for AGENDAR ou pedir a GRADE, os HORÁRIOS ou a TABELA DE PREÇOS/, 'pede a unidade quando ela pede a grade ou os preços');
+  // a etiqueta de uma aula antiga não escolhe a loja sozinha para ver grade/vagas ou agendar
+  assert.match(ts, /if \(!u && !sim && porEtiqueta\)/, 'só remarcar/desmarcar usam a etiqueta');
+  assert.match(ts, /if \(!u && String\(nome \|\| ""\)\.trim\(\)\) return \{ u: null, pedir:/, 'nome que não bate: pergunta, não usa a escolha antiga');
+  assert.match(ts, /Ela já agendou antes na unidade \*\$\{antes\[0\]\.nome\}\*\. Na hora de ver a grade ou agendar, confirme/, 'a SoFIA confirma a loja de antes');
   assert.match(ts, /if \(lista\.length >= 2 && extra\.unidade && !u\)/, 'loja desconhecida no agendamento: não marca na principal');
   const li = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia-listener.ts'), 'utf8');
   assert.match(li, /unidade: String\(op\?\.unidade \|\| ""\) \}\)/, 'o pedido do painel diz a loja');

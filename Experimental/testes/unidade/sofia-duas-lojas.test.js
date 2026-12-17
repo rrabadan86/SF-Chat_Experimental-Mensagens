@@ -207,7 +207,7 @@ test('NOV-04 conferência da loja com a SoFIA da outra: não liga o aquecimento 
 
 test('SOF-21 simulador do painel: as ferramentas não leem nem gravam a unidade na conversa de uma lead de verdade', () => {
   const ts = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', 'ChatBot', 'sofia.ts'), 'utf8');
-  assert.match(ts, /function unidadeDaConversa\(nome\?: string, sim = false\)/);
+  assert.match(ts, /function unidadeDaConversa\(nome\?: string, sim = false, porEtiqueta = false\)/);
   assert.match(ts, /const conv = sim \? null : _conversaDaVez;/);
   assert.match(ts, /return t\.handler\(\{ \.\.\.\(a \|\| \{\}\), __sim: true \}, x\)/, 'simReal marca a simulação');
   assert.match(ts, /unidadeDaConversa\(unidade, !!__sim\)/);
@@ -305,4 +305,58 @@ test('NOV-04 instalação: lojas com o mesmo nome ganham nomes diferentes e o ar
     const src = fs.readFileSync(path.join(amb.raiz, 'Experimental', 'src', 'sofia-juntar-loja.js'), 'utf8');
     assert.ok(src.indexOf("g('SOFIA_UNIDADE', idP") < src.indexOf('fs.renameSync(arq + \'.tmp\', arq)'), '.env antes; o arquivo que liga a SoFIA das duas por último');
   } finally { amb.limpar(); }
+});
+
+test('SOF-21 código da aluna por loja: com os contatos divididos, cada loja acha a aluna pelo código do sistema DELA (o robô nunca acha o telefone de outra pessoa)', () => {
+  const B = ambienteIsolado();
+  const antes = process.env.SOFIA_UNIDADE;
+  try {
+    const dirA = path.join(B.raiz, 'dataA'); fs.mkdirSync(dirA, { recursive: true });
+    const arq = path.join(dirA, 'contatos.json');
+    fs.writeFileSync(arq, JSON.stringify({ '5561911110001': { tel: '5561911110001', nome: 'Aluna da A', tags: ['0. Aluna', 'AN1'], idEvo: '123' } }));
+    fs.writeFileSync(path.join(B.exp, '.env'), `CONTATOS_DIR=${dirA}\nSOFIA_UNIDADE=an2\n`);
+    delete process.env.SOFIA_UNIDADE;
+    const cB = B.req('contatos');
+    assert.strictEqual(cB.carregar()['5561911110001'].idEvo, undefined, 'o 123 é da loja A: na B ela ainda não tem código');
+    cB.adicionarTag('5561911110001', 'Aluna da A', '0. Aluna', { idEvo: '777' });
+    cB.removerTag('5561911110001', 'X');
+    cB.adicionarTag('5561922220002', 'Só da B', '0. Aluna', { idEvo: '555' });
+    assert.strictEqual(cB.carregar()['5561911110001'].idEvo, '777', 'a loja B vê o código dela');
+    const gravado = JSON.parse(fs.readFileSync(arq, 'utf8'));
+    assert.strictEqual(gravado['5561911110001'].idEvo, '123', 'no arquivo, o código da principal não muda');
+    assert.deepStrictEqual(gravado['5561911110001'].idEvoUn, { an2: '777' });
+    assert.strictEqual(gravado['5561922220002'].idEvo, undefined, 'o código da B nunca vira o da principal');
+    // a principal (sem CONTATOS_DIR) continua lendo o código dela
+    const A = ambienteIsolado();
+    try {
+      fs.mkdirSync(A.data, { recursive: true }); fs.copyFileSync(arq, path.join(A.data, 'contatos.json'));
+      fs.writeFileSync(path.join(A.exp, '.env'), 'SOFIA_UNIDADE=an1\n');
+      const cA = A.req('contatos');
+      assert.deepStrictEqual([cA.carregar()['5561911110001'].idEvo, cA.carregar()['5561922220002'].idEvo], ['123', undefined]);
+    } finally { A.limpar(); }
+  } finally { if (antes === undefined) delete process.env.SOFIA_UNIDADE; else process.env.SOFIA_UNIDADE = antes; B.limpar(); }
+});
+
+test('SOF-21 conferência da etiqueta de aluna e relatório da presença: cada loja olha só as alunas e leads dela', () => {
+  comAmb((amb) => {
+    const conf = amb.req('conferencia-tag-aluna').conferir({
+      hist: { ultimo: { ids: ['1'] }, pessoas: { 1: { n: 'Ana Silva', nc: true } } },
+      mapa: {
+        '5561911110001': { nome: 'Ana Silva', tags: ['0. Aluna', 'AN1'], idEvo: '1' },
+        '5561911110002': { nome: 'Bia Souza', tags: ['0. Aluna', 'AN2'] },
+        '5561911110003': { nome: 'Cris Lima', tags: ['0. Aluna'] },
+      },
+    });
+    const nomes = conf.soTag.map(x => x.nome);
+    assert.ok(!nomes.includes('Bia Souza'), 'a aluna da outra loja não aparece como "etiqueta sem contrato"');
+    assert.ok(nomes.includes('Cris Lima'), 'sem etiqueta de loja: conta na principal, como antes');
+    const src = fs.readFileSync(path.join(amb.exp, 'src', 'comparecimento.js'), 'utf8');
+    assert.match(src, /mapa\[k\]\.daqui !== false/, 'o "ainda sem veredito" lista só as leads desta loja');
+  });
+});
+
+test('SOF-21 etiqueta da unidade renomeada no painel: os contatos passam para a nova', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'painel-mensagens.js'), 'utf8');
+  const ini = src.indexOf("url === '/sofia/unidades') {"), trecho = src.slice(ini, ini + 1500);
+  assert.match(trecho, /a\.tag !== d\.tag\) contatos\.renomearTag\(a\.tag, d\.tag\)/);
 });

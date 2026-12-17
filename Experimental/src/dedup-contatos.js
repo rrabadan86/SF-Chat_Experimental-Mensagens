@@ -57,7 +57,7 @@ function rodar({ dry = true } = {}) {
   }
   if (!dry && resumo.removidos) {
     try { fs.copyFileSync(contatos.ARQUIVO, contatos.ARQUIVO + '.bak-' + new Date().toISOString().replace(/[:.]/g, '-')); } catch (_) {}
-    fs.writeFileSync(contatos.ARQUIVO, JSON.stringify(map), 'utf8');
+    fs.writeFileSync(contatos.ARQUIVO, contatos.serializar(map), 'utf8'); // SOF-21: o código da aluna de cada loja fica certo
   }
   return resumo;
 }

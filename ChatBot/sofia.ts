@@ -342,7 +342,7 @@ try { // arquivo existe mas não deu 2 unidades válidas → a SoFIA atende uma 
   else if (UNIDADES_INICIO.length >= 2) console.log(`🏬 SoFIA de ${UNIDADES_INICIO.length} lojas: ${UNIDADES_INICIO.map((u) => u.nome + (u.principal ? " (principal)" : "") + (u.recepcao ? "" : " — SEM WhatsApp da recepção")).join(" · ")}`);
 } catch { /* só log */ }
 const PARAM_UNIDADE = UNIDADES_INICIO.length >= 2
-  ? { unidade: z.string().optional().describe(`Unidade da aula: ${UNIDADES_INICIO.map((u) => u.nome).join(" ou ")}. Pergunte à lead em qual unidade ela quer, na hora de agendar, e passe aqui. Sem ela, a ferramenta devolve faltando=unidade.`) }
+  ? { unidade: z.string().optional().describe(`Unidade da aula: ${UNIDADES_INICIO.map((u) => u.nome).join(" ou ")}. Pergunte à lead em qual unidade ela quer (ao agendar ou quando pedir grade, horários ou preços) e passe aqui. Sem ela, a ferramenta devolve faltando=unidade.`) }
   : {};
 // SOF-21: a loja desta conversa, sem perguntar: a já escolhida ou a etiqueta de loja do contato.
 // Uma loja só, ou sem saber → null (os avisos vão para o número configurado, como sempre).
@@ -357,13 +357,18 @@ function unidadeDoContato(telefone: string, conv?: Conversa | null): Unidade | n
 }
 
 // sim=true: o simulador do painel (não lê nem grava a conversa/etiquetas de uma lead de verdade).
-function unidadeDaConversa(nome?: string, sim = false): { u: Unidade | null; pedir?: ReturnType<typeof json> } {
+// porEtiqueta: só remarcar/desmarcar (a aula que já existe é da loja da etiqueta). Para ver a
+// grade, as vagas ou AGENDAR, a etiqueta de uma aula antiga NÃO escolhe a loja sozinha — ela
+// pode querer a outra agora; a SoFIA confirma (contextoUnidades avisa qual foi a última).
+function unidadeDaConversa(nome?: string, sim = false, porEtiqueta = false): { u: Unidade | null; pedir?: ReturnType<typeof json> } {
   const lista = lerUnidades();
   if (lista.length < 2) return { u: null };
   const conv = sim ? null : _conversaDaVez;
   let u = acharUnidade(nome, lista);
+  // nome que não bate com nenhuma (ou com as duas): pergunta — nunca cai na escolha antiga
+  if (!u && String(nome || "").trim()) return { u: null, pedir: json({ faltando: "unidade", unidades: lista.map((x) => x.nome), nota: `Não reconheci a unidade "${String(nome).slice(0, 40)}". Pergunte qual delas ela quer (${lista.map((x) => x.nome).join(" ou ")}) e chame de novo com o nome exato.` }) };
   if (!u && conv?.unidade) u = acharUnidade(conv.unidade, lista);
-  if (!u && !sim) { // a etiqueta da unidade entra no contato quando ele agenda (painel)
+  if (!u && !sim && porEtiqueta) { // a etiqueta da unidade entra no contato quando ele agenda (painel)
     const tags = tagsDoContato(_telefoneDaVez || "");
     const c = lista.filter((x) => tags.includes(chaveTag(x.tag)));
     if (c.length === 1) u = c[0];
@@ -627,7 +632,7 @@ const desmarcarExperimental = tool(
     ...PARAM_UNIDADE,
   },
   async ({ data, horario, unidade }: any) => {
-    const un = unidadeDaConversa(unidade);
+    const un = unidadeDaConversa(unidade, false, true);
     if (un.pedir) return un.pedir;
     console.log("📋 [SOFIA VAI DESMARCAR EXPERIMENTAL]", { tel: _telefoneDaVez, data, horario, unidade: un.u?.id });
     const r = await apiFormulario("/api/desmarcar-experimental", {
@@ -668,7 +673,7 @@ const remarcarExperimental = tool(
     ...PARAM_UNIDADE,
   },
   async ({ data_antiga, horario_antigo, data_nova, horario_novo, unidade }: any) => {
-    const un = unidadeDaConversa(unidade);
+    const un = unidadeDaConversa(unidade, false, true);
     if (un.pedir) return un.pedir;
     console.log("📋 [SOFIA VAI REMARCAR EXPERIMENTAL]", {
       tel: _telefoneDaVez, data_antiga, horario_antigo, data_nova, horario_novo,
@@ -1244,7 +1249,7 @@ export async function responderComMemoria(telefone: string, mensagem: string, te
   // nem metodologia de novo. Só vale quando ela NÃO é aluna contratada.
   const promptBase = carregarPrompt();
   const ctxHist = ctxAluna ? "" : contextoHistorico(telefone);
-  const promptDaVez = promptBase + ctxAluna + ctxHist + contextoUnidades(conversa) + contextoData(promptBase);
+  const promptDaVez = promptBase + ctxAluna + ctxHist + contextoUnidades(conversa, telefone) + contextoData(promptBase);
   const opcoesDaVez: ClaudeAgentOptions = conversa.sessionId
     ? { ...options, resume: conversa.sessionId, systemPrompt: promptDaVez }
     : { ...options, systemPrompt: promptDaVez };
@@ -2031,17 +2036,19 @@ function contextoData(prompt = ""): string {
 }
 
 // SOF-21: SoFIA de duas ou mais lojas — quais são, quando perguntar e a já escolhida.
-function contextoUnidades(conversa: Conversa | null): string {
+function contextoUnidades(conversa: Conversa | null, telefone = ""): string {
   const lista = lerUnidades();
   if (lista.length < 2) return "";
   const nomes = lista.map((u) => `*${u.nome}*`).join(" e ");
   const esc = conversa?.unidade ? lista.find((u) => u.id === conversa.unidade) : null;
+  // já agendou numa das lojas antes (etiqueta da unidade): a SoFIA confirma, não assume
+  const antes = !esc && telefone ? lista.filter((u) => tagsDoContato(telefone).includes(chaveTag(u.tag))) : [];
   return `
 
 # UNIDADES (esta SoFIA atende mais de uma loja)
 - Você atende as unidades ${nomes}. Cada uma tem a sua grade, as suas vagas e a sua recepção.
 - NÃO pergunte a unidade no começo da conversa. Pergunte quando ela for AGENDAR ou pedir a GRADE, os HORÁRIOS ou a TABELA DE PREÇOS (cada loja tem a sua) — antes de chamar a ferramenta — e passe 'unidade' em consultar_vaga, verificar_disponibilidade, solicitar_agendamento, enviar_midia, remarcar_experimental e desmarcar_experimental. Ex.: "Claro! Para qual unidade você quer ver a grade: ${lista.map((u) => u.nome).join(" ou ")}?".
-- Se ela perguntar o endereço, informe o das unidades, conforme o prompt.${esc ? `\n- Nesta conversa ela já escolheu a unidade *${esc.nome}* — use essa, a não ser que ela diga que mudou.` : ""}`;
+- Se ela perguntar o endereço, informe o das unidades, conforme o prompt.${esc ? `\n- Nesta conversa ela já escolheu a unidade *${esc.nome}* — use essa, a não ser que ela diga que mudou.` : ""}${antes.length === 1 ? `\n- Ela já agendou antes na unidade *${antes[0].nome}*. Na hora de ver a grade ou agendar, confirme: "Vai ser na ${antes[0].nome} de novo?" — e passe a unidade que ela disser.` : ""}`;
 }
 
 function recepcaoAtendendo(telefone: string): boolean {
