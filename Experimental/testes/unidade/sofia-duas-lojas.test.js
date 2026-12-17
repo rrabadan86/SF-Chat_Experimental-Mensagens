@@ -1,0 +1,166 @@
+// SOF-21 / NOV-04: uma SoFIA para duas lojas — cada painel trata só o que é da loja dele,
+// a etiqueta da unidade entra ao agendar e ao virar aluna, a aluna da outra loja não vira
+// ex-aluna aqui, a recepção certa é achada e a 2ª loja é ligada à SoFIA da 1ª na instalação.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const { ambienteIsolado } = require('../ajuda');
+
+const UNIDADES = { unidades: [
+  { id: 'an1', nome: 'Asa Norte 1', principal: true, tag: 'AN1', recepcao: '5561999990001' },
+  { id: 'an2', nome: 'Asa Norte 2', pasta: '/root/slimfit-an2', tag: 'AN2', recepcao: '5561999990002' },
+] };
+function comAmb(fn, { unidade = '', unidades = UNIDADES } = {}) {
+  const amb = ambienteIsolado();
+  const antes = process.env.SOFIA_UNIDADE;
+  if (unidade) process.env.SOFIA_UNIDADE = unidade; else delete process.env.SOFIA_UNIDADE;
+  if (unidades) fs.writeFileSync(path.join(amb.sofia, 'sofia-unidades.json'), JSON.stringify(unidades));
+  try { return fn(amb); } finally { if (antes === undefined) delete process.env.SOFIA_UNIDADE; else process.env.SOFIA_UNIDADE = antes; amb.limpar(); }
+}
+
+test('SOF-21 modo do painel: sem o arquivo nada muda; com ele, cada loja sabe quem é e o que é dela', () => {
+  comAmb((amb) => {
+    const su = amb.req('sofia-unidades');
+    const m = su.modoPainel();
+    assert.deepStrictEqual([m.compartilhada, m.principal], [false, true], 'loja de hoje: tudo como sempre');
+    assert.strictEqual(su.daLoja(['AN2'], m), true);
+    assert.strictEqual(su.eventoDaLoja('an2', m), true);
+  }, { unidades: null });
+  comAmb((amb) => {
+    const su = amb.req('sofia-unidades');
+    const m = su.modoPainel();
+    assert.deepStrictEqual([m.compartilhada, m.principal, m.minha], [true, true, 'an1'], 'sem SOFIA_UNIDADE = a principal');
+    assert.strictEqual(su.eventoDaLoja('', m), true, 'evento sem loja fica com a principal');
+    assert.strictEqual(su.eventoDaLoja('an2', m), false);
+    assert.strictEqual(su.daLoja([], m), true, 'contato sem etiqueta de loja fica com a principal');
+    assert.strictEqual(su.daLoja(['AN2'], m), false);
+  });
+  comAmb((amb) => {
+    const su = amb.req('sofia-unidades');
+    const m = su.modoPainel();
+    assert.deepStrictEqual([m.compartilhada, m.principal, m.minha], [true, false, 'an2']);
+    assert.strictEqual(su.eventoDaLoja('an2', m), true);
+    assert.strictEqual(su.eventoDaLoja('', m), false);
+    assert.strictEqual(su.daLoja([], m), false, 'contato sem etiqueta não é da loja 2');
+    assert.strictEqual(su.daLoja(['an2'], m), true, 'etiqueta sem ligar para maiúscula');
+    assert.strictEqual(su.daLoja(['AN1', 'AN2'], m), true, 'nas duas lojas: é desta também');
+  }, { unidade: 'an2' });
+});
+
+test('SOF-21 agendamentos e pedidos da fila: cada painel pega os da loja dele, os outros voltam para a fila', () => {
+  comAmb((amb) => {
+    const sofia = amb.req('sofia-editor');
+    const ag = path.join(amb.sofia, 'sofia-agendou.jsonl');
+    fs.writeFileSync(ag, [{ telefone: '5561911110001', unidade: 'an1' }, { telefone: '5561911110002', unidade: 'an2' }, { telefone: '5561911110003' }].map(JSON.stringify).join('\n') + '\n');
+    const meus = sofia.consumirAgendamentos();
+    assert.deepStrictEqual(meus.map(e => e.telefone), ['5561911110002'], 'o painel da loja 2 pega só o da loja 2');
+    const ficaram = fs.readFileSync(ag, 'utf8').trim().split('\n').map(l => JSON.parse(l).telefone);
+    assert.deepStrictEqual(ficaram, ['5561911110001', '5561911110003'], 'os da principal voltam para a fila');
+    sofia.enfileirarAgendamento({ chave: '5561922220001', nome: 'Lead Teste', email: 'a@exemplo.com', when: '2026-12-20 08:00' });
+    const fila = fs.readFileSync(path.join(amb.sofia, 'sofia-agendar-inbox.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+    assert.strictEqual(fila[0].unidade, 'an2', 'o pedido do painel diz a loja dele');
+    fs.appendFileSync(path.join(amb.sofia, 'sofia-agendar-inbox.jsonl'), JSON.stringify({ id: 'x1', unidade: 'an1' }) + '\n');
+    assert.deepStrictEqual(sofia.consumirAgendarInbox().map(o => o.unidade), ['an2']);
+    assert.deepStrictEqual(fs.readFileSync(path.join(amb.sofia, 'sofia-agendar-inbox.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l).id), ['x1']);
+    sofia.registrarAgendou({ telefone: '5561933330001', nome: 'Form', canal: 'formulario' });
+    assert.strictEqual(JSON.parse(fs.readFileSync(ag, 'utf8').trim().split('\n').pop()).unidade, 'an2', 'o formulário desta loja grava a loja');
+  }, { unidade: 'an2' });
+});
+
+test('SOF-21 indicadores: com duas lojas, cada uma conta só os agendamentos dela', () => {
+  comAmb((amb) => {
+    const reg = amb.req('agendou-registro');
+    const agora = Date.now();
+    reg.registrar([{ telefone: '5561944440001', canal: 'sofia', em: agora, unidade: 'an1' }, { telefone: '5561944440002', canal: 'sofia', em: agora, unidade: 'an2' }, { telefone: '5561944440003', canal: 'formulario', em: agora }]);
+    assert.deepStrictEqual(Object.keys(reg.porPessoa()).sort(), ['44440002']);
+  }, { unidade: 'an2' });
+});
+
+test('SOF-21 auto-tag: a aluna desta loja ganha a etiqueta da unidade; a da outra loja não vira ex-aluna; nas duas, perde só a etiqueta daqui', () => {
+  comAmb((amb) => {
+    const contatos = amb.req('contatos');
+    amb.gravarData('auto-tag-alunas.json', { on: true, tagAluna: '0. Aluna', tagExAluna: '0. Ex Aluna' });
+    contatos.adicionarTag('5561955550001', 'Ativa Aqui', '0. Aluna');
+    contatos.adicionarTag('5561955550002', 'Aluna da Outra', '0. Aluna'); contatos.adicionarTag('5561955550002', 'Aluna da Outra', 'AN1');
+    contatos.adicionarTag('5561955550003', 'Nas Duas', '0. Aluna'); contatos.adicionarTag('5561955550003', 'Nas Duas', 'AN1'); contatos.adicionarTag('5561955550003', 'Nas Duas', 'AN2');
+    contatos.adicionarTag('5561955550004', 'Saiu Daqui', '0. Aluna'); contatos.adicionarTag('5561955550004', 'Saiu Daqui', 'AN2');
+    const r = amb.req('auto-tag-alunas').sincronizarTags([{ id: '1', nome: 'Ativa Aqui', telefone: '5561955550001' }]);
+    const tags = (t) => (contatos.acharPorTel(t).contato.tags || []).slice().sort();
+    assert.deepStrictEqual(tags('5561955550001'), ['0. Aluna', 'AN2'], 'a etiqueta da unidade entra');
+    assert.deepStrictEqual(tags('5561955550002'), ['0. Aluna', 'AN1'], 'a aluna da outra loja fica como está');
+    assert.deepStrictEqual(tags('5561955550003'), ['0. Aluna', 'AN1'], 'segue aluna na outra loja: só sai a etiqueta daqui');
+    assert.deepStrictEqual(tags('5561955550004'), ['0. Ex Aluna', 'AN2'], 'só desta loja: vira ex-aluna');
+    assert.strictEqual(r.exAlunas, 1);
+  }, { unidade: 'an2' });
+});
+
+test('SOF-21 aluna: a loja dela pelo Fitily de cada loja (só leitura); erro numa loja não derruba a outra', async () => {
+  const amb = ambienteIsolado();
+  try {
+    const su = amb.req('sofia-unidades');
+    const lista = [{ id: 'an1', expDir: '/x/a/Experimental' }, { id: 'an2', expDir: '/x/b/Experimental' }];
+    const pedidos = [];
+    const fn = async (tel, opc) => { pedidos.push(opc.arq); if (opc.arq.includes('/a/')) throw new Error('fora do ar'); return { kind: 'aluna' }; };
+    assert.deepStrictEqual((await su.lojasDaAlunaNoFitily('(61) 99999-0000', lista, fn)).map(u => u.id), ['an2']);
+    assert.deepStrictEqual(pedidos, ['/x/a/Experimental/.env', '/x/b/Experimental/.env'], 'a chave do Fitily de cada loja');
+    assert.deepStrictEqual(await su.lojasDaAlunaNoFitily('', lista, fn), []);
+    assert.deepStrictEqual((await su.lojasDaAlunaNoFitily('61999990000', lista, async () => ({ kind: 'ex_aluna' }))), []);
+  } finally { amb.limpar(); }
+  const ts = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', 'ChatBot', 'sofia.ts'), 'utf8');
+  const ch = ts.slice(ts.indexOf('const chamarRecepcao = tool('), ts.indexOf('const desmarcarExperimental = tool('));
+  assert.match(ch, /const lojas = await lojasDaAluna\(_telefoneDaVez \|\| ""\);/);
+  assert.match(ch, /lojas\.map\(\(u\) => avisarRecepcao\(_telefoneDaVez \|\| "", assunto, false, "", u\)\)/, 'avisa a recepção de cada loja dela');
+  assert.match(ts, /return us\.length \? us : lista;/, 'sem saber a loja: as recepções das duas');
+});
+
+test('SOF-21 unidades no painel: edição só de nome, etiqueta, recepção e mídias (a pasta e a principal ficam)', () => {
+  comAmb((amb) => {
+    const su = amb.req('sofia-unidades');
+    assert.strictEqual(su.salvarEdicao({ an2: { nome: '', tag: 'x' } }).campo, 'un_an2_nome');
+    assert.strictEqual(su.salvarEdicao({ an2: { nome: 'Asa Norte 2', recepcao: '123' } }).campo, 'un_an2_recepcao');
+    assert.deepStrictEqual(su.salvarEdicao({ an1: { nome: 'Asa Norte Um', tag: 'Asa Norte 1', recepcao: '(61) 99999-0011', grade_link: 'nao-entra' }, an2: { nome: 'Asa Norte 2', tag: '', recepcao: '', grade_link: 'https://exemplo/grade', principal: true, pasta: '/outra' } }), { ok: true });
+    const l = su.paraEdicao();
+    assert.deepStrictEqual(l.map(u => [u.id, u.nome, u.tag, u.recepcao, u.principal, u.pasta]), [['an1', 'Asa Norte Um', 'Asa Norte 1', '61999990011', true, ''], ['an2', 'Asa Norte 2', 'Asa Norte 2', '', false, '/root/slimfit-an2']]);
+    assert.deepStrictEqual(l[0].midias, {}, 'a principal usa as Mídias de sempre');
+    assert.strictEqual(l[1].midias.grade_link, 'https://exemplo/grade');
+  });
+});
+
+test('NOV-04 instalação: a 2ª loja é ligada à SoFIA da 1ª (unidades, .env das duas, sem copiar segredo) e o comando reinicia o que precisa', () => {
+  const amb = ambienteIsolado();
+  try {
+    const A = path.join(amb.raiz, 'lojaA'), B = path.join(amb.raiz, 'lojaB'), sofiaA = path.join(amb.raiz, 'sofia-a');
+    for (const d of [A, B]) { fs.mkdirSync(path.join(d, 'Experimental'), { recursive: true }); fs.mkdirSync(path.join(d, 'ChatBot'), { recursive: true }); }
+    fs.writeFileSync(path.join(A, 'Experimental', '.env'), `PM2_SLUG=asanorte1\nSTUDIO_NOME=Studio SlimFit Asa Norte 1\nSOFIA_DIR=${sofiaA}\n`);
+    fs.writeFileSync(path.join(B, 'Experimental', '.env'), `PM2_SLUG=asanorte2\nSTUDIO_NOME=Studio SlimFit Asa Norte 2\nSOFIA_DIR=/root/sofia-data-asanorte2\n`);
+    fs.writeFileSync(path.join(B, 'ChatBot', '.env'), 'SOFIA_DIR=/root/sofia-data-asanorte2\nSOFIA_TOKEN=token-de-exemplo-b\nSOFIA_BOOK_URL=http://127.0.0.1:8091/api/book-sofia\n');
+    const { juntar } = amb.req('sofia-juntar-loja');
+    assert.strictEqual(juntar({ principal: A, nova: A }).ok, false);
+    const r = juntar({ principal: A, nova: B, recepcao: '(61) 99999-0002', pm2Sofia: 'asanorte1-sofia' });
+    assert.strictEqual(r.ok, true, r.erro);
+    const un = JSON.parse(fs.readFileSync(path.join(sofiaA, 'sofia-unidades.json'), 'utf8')).unidades;
+    assert.deepStrictEqual(un.map(u => [u.id, u.nome, u.tag, !!u.principal]), [['asanorte1', 'Asa Norte 1', 'Asa Norte 1', true], ['asanorte2', 'Asa Norte 2', 'Asa Norte 2', false]]);
+    assert.deepStrictEqual([un[1].pasta, un[1].recepcao], [B, '61999990002']);
+    assert.ok(!JSON.stringify(un).includes('token-de-exemplo'), 'o token do formulário não é copiado');
+    const envB = require('dotenv').parse(fs.readFileSync(path.join(B, 'Experimental', '.env')));
+    assert.deepStrictEqual([envB.SOFIA_DIR, envB.CONTATOS_DIR, envB.SOFIA_UNIDADE, envB.PM2_APP_SOFIA], [sofiaA, path.join(A, 'Experimental', 'data'), 'asanorte2', 'asanorte1-sofia']);
+    assert.strictEqual(require('dotenv').parse(fs.readFileSync(path.join(B, 'ChatBot', '.env'))).SOFIA_DIR, sofiaA);
+    assert.strictEqual(require('dotenv').parse(fs.readFileSync(path.join(A, 'Experimental', '.env'))).SOFIA_UNIDADE, 'asanorte1');
+    assert.strictEqual(juntar({ principal: A, nova: B }).unidades.length, 2, 'rodar de novo não duplica');
+    // a SoFIA lê as duas lojas: a 2ª com o formulário e o token do ChatBot/.env DELA
+    const l = amb.req('sofia-unidades').lerUnidades({ arq: path.join(sofiaA, 'sofia-unidades.json'), env: { SOFIA_BOOK_URL: 'http://127.0.0.1:8090/api/book-sofia', SOFIA_TOKEN: 't' }, raizPrincipal: A });
+    assert.deepStrictEqual(l.map(u => [u.id, u.bookUrl, u.token]), [['asanorte1', 'http://127.0.0.1:8090/api/book-sofia', 't'], ['asanorte2', 'http://127.0.0.1:8091/api/book-sofia', 'token-de-exemplo-b']]);
+
+    const rem = amb.req('nova-loja-remoto');
+    const d = { host: '203.0.113.10', usuario: 'root', slug: 'asanorte2', studio: 'Studio SlimFit Asa Norte 2', dominio: 'painel-an2.duckdns.org', segundaLoja: true, sofiaCompartilhada: true, recepcaoSofia: '5561999990002' };
+    const cmd = rem.comandoInstalacao(d);
+    assert.ok(cmd.indexOf('setup-novo-studio.sh') < cmd.indexOf('sofia-juntar-loja.js'), 'liga a SoFIA depois de instalar');
+    assert.match(cmd, /--principal '\/root\/SF-Chat_Experimental-Mensagens' --pm2-sofia "\$PSOFIA" --recepcao '5561999990002'/);
+    assert.match(cmd, /pm2 delete 'asanorte2-sofia'/, 'a SoFIA da pasta nova não roda');
+    assert.match(cmd, /pm2 restart "\$PSOFIA" --update-env/);
+    assert.ok(!rem.comandoInstalacao({ ...d, sofiaCompartilhada: false }).includes('sofia-juntar-loja'), 'sem a opção, nada muda');
+    assert.ok(rem.validar({ ...d, segundaLoja: false }).some(e => e.campo === 'sofiaCompartilhada'), 'só na 2ª loja do servidor');
+    assert.ok(rem.validar({ ...d, recepcaoSofia: '12a' }).some(e => e.campo === 'recepcaoSofia'));
+  } finally { amb.limpar(); }
+});

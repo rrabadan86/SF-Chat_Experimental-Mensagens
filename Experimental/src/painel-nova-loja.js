@@ -57,7 +57,11 @@ function secaoNovaLoja({ demo = false } = {}) {
         ${campo('usuario', 'Usuário', { valor: 'root', obrig: true })}
         ${campo('senha', 'Senha do servidor', { tipo: 'password', dica: 'A senha root da KVM. Só é usada para entrar a primeira vez: o painel instala uma chave própria e esquece a senha (não é gravada). No "Continuar" não precisa.' })}
       </div>
-      <label class="chk" style="margin:12px 0 0"><input type="checkbox" name="segundaLoja" value="1"> <span>Este servidor já tem uma loja (instalar a <b>segunda</b>, como Lago Sul 1 e 2)</span></label>
+      <label class="chk" style="margin:12px 0 0"><input type="checkbox" name="segundaLoja" value="1" onchange="var c=document.getElementById('nlCompart');if(c)c.style.display=this.checked?'':'none'"> <span>Este servidor já tem uma loja (instalar a <b>segunda</b>, como Lago Sul 1 e 2)</span></label>
+      <div id="nlCompart" style="display:none;margin:8px 0 0 24px">
+        <label class="chk" style="margin:0"><input type="checkbox" name="sofiaCompartilhada" value="1"> <span>Usar a <b>SoFIA da loja que já está neste servidor</b> — um número de SoFIA para as duas lojas ${infoI('A SoFIA pergunta a unidade na hora de agendar e marca no formulário da loja escolhida; confirmação, aviso à recepção e o robô seguem por aquela loja. Os dois painéis veem as mesmas conversas. Esta loja não terá SoFIA própria (só o robô). No fim, a SoFIA da outra loja é reiniciada: instale fora do horário de envio.')}</span></label>
+        <div class="cfg-grid" style="margin-top:8px">${campo('recepcaoSofia', 'WhatsApp da recepção desta loja', { ph: '5561999990000', dica: 'Para a SoFIA avisar a recepção certa (aluna pedindo algo, desmarcação). Com DDD. Pode completar depois em SoFIA → Configuração → Unidades.' })}</div>
+      </div>
       <h3 class="nl-t">2. Loja</h3>
       <div class="cfg-grid">
         ${campo('studio', 'Nome da loja', { ph: 'Studio SlimFit Marista', obrig: true, dica: 'Como a aluna vê (formulário, mensagens).' })}
@@ -100,7 +104,7 @@ function secaoNovaLoja({ demo = false } = {}) {
       nlVer(j.slug);
     }).catch(function(){t('nlBotao').disabled=false;window.sfErroSalvar('Sem resposta do painel. Tente de novo.',{});});
     return false;};
-  window.nlContinuar=function(d){var f=t('nlForm');Object.keys(d||{}).forEach(function(k){var c=f.elements[k==='dominio'?'endereco':k];if(!c)return;if(c.type==='checkbox')c.checked=!!d[k];else c.value=(k==='dominio'?String(d[k]).replace(/\\.duckdns\\.org$/,''):d[k]);});
+  window.nlContinuar=function(d){var f=t('nlForm');Object.keys(d||{}).forEach(function(k){var c=f.elements[k==='dominio'?'endereco':k];if(!c)return;if(c.type==='checkbox')c.checked=!!d[k];else c.value=(k==='dominio'?String(d[k]).replace(/\\.duckdns\\.org$/,''):d[k]);});var cc=t('nlCompart');if(cc&&f.elements.segundaLoja)cc.style.display=f.elements.segundaLoja.checked?'':'none';
     f.scrollIntoView({behavior:'smooth'});};
   window.nlVer=function(slug){var a=t('nlAnd');a.hidden=false;a.scrollIntoView({behavior:'smooth'});vez++;var minha=vez;if(timer)clearTimeout(timer);
     (function puxa(){fetch('/perfis/novaloja/status?slug='+encodeURIComponent(slug)).then(function(r){return r.json();}).then(function(s){if(minha!==vez)return;mostra(s);

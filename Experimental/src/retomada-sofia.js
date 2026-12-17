@@ -62,6 +62,7 @@ function candidatas(agora = Date.now()) {
   let tagAluna = '0. aluna'; try { tagAluna = semAcento(require('./auto-tag-alunas').ler().tagAluna || tagAluna).trim(); } catch (_) {}
   const reg = ler();
   const soTags = lerCfg().tags.map(t => semAcento(t).trim());
+  const modo = require('./sofia-unidades').modoPainel(); // SOF-21: só os contatos desta loja
   const out = [];
   for (const [chave, c] of Object.entries(convs)) {
     const msgs = Array.isArray(c && c.msgs) ? c.msgs : [];
@@ -78,6 +79,7 @@ function candidatas(agora = Date.now()) {
     const tags = ((ct && ct.contato && ct.contato.tags) || []).map(semAcento);
     if (!tel) item.motivo = 'sem telefone (conversa só com LID)';
     else if (reg[l8] && reg[l8].ultimaContato === ult) item.motivo = 'já recebeu a retomada neste período';
+    else if (!require('./sofia-unidades').daLoja(tags, modo)) item.motivo = 'é de outra unidade (SoFIA de duas lojas)';
     else if (tags.includes(tagAluna) || fe.virouAluna(tel)) item.motivo = 'é aluna';
     else if (tags.some(t => /sem interesse/.test(t))) item.motivo = 'tag "sem interesse"';
     else if (soTags.length && !tags.some(t => soTags.includes(t.trim()))) item.motivo = 'não tem a tag escolhida';

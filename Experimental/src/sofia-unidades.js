@@ -1,0 +1,174 @@
+/**
+ * sofia-unidades.js — SOF-21: UMA SoFIA (um número) atendendo DUAS ou mais lojas.
+ * Fonte única: a SoFIA (ChatBot/sofia.ts) e o painel usam este arquivo.
+ *
+ * Liga só com o arquivo sofia-unidades.json no SOFIA_DIR com 2+ unidades válidas; sem
+ * ele (todas as lojas de hoje) nada muda.
+ *
+ *   { "unidades": [
+ *       { "id": "an1", "nome": "Asa Norte 1", "principal": true, "tag": "Asa Norte 1", "recepcao": "5561..." },
+ *       { "id": "an2", "nome": "Asa Norte 2", "pasta": "/root/slimfit-an2", "tag": "Asa Norte 2", "recepcao": "5561...",
+ *         "midias": { "grade_imagem": "...", "grade_link": "...", "precos_imagem": "...", "precos_link": "..." } } ] }
+ *
+ * principal = a loja onde a SoFIA roda: usa o .env de sempre (SOFIA_BOOK_URL, SOFIA_TOKEN),
+ * as mídias e a recepção da própria configuração. As outras dizem a "pasta" da instalação
+ * delas (onde ficam Experimental/ e ChatBot/): o endereço do formulário e o token vêm do
+ * ChatBot/.env DELA (o segredo não é copiado para cá) e a antecedência do Experimental/data dela.
+ */
+const fs = require('fs');
+const path = require('path');
+const dotenv = require('dotenv');
+
+const NOME_ARQ = 'sofia-unidades.json';
+const arquivo = (dir) => path.join(dir || process.env.SOFIA_DIR || process.cwd(), NOME_ARQ);
+
+function envDe(arq) { try { return dotenv.parse(fs.readFileSync(arq)); } catch (_) { return {}; } }
+function normNome(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+const soDig = (s) => String(s || '').replace(/\D/g, '');
+
+/**
+ * Lê o arquivo a cada uso (mudança vale sem reiniciar). Menos de 2 unidades válidas → [].
+ * opc: { arq, env (o .env da SoFIA principal), raizPrincipal (pasta da instalação principal) }
+ */
+function lerUnidades(opc = {}) {
+  const arq = opc.arq || arquivo();
+  const env = opc.env || process.env;
+  let bruto;
+  try { bruto = JSON.parse(fs.readFileSync(arq, 'utf8')); } catch (_) { return []; }
+  const lista = Array.isArray(bruto && bruto.unidades) ? bruto.unidades : [];
+  const out = [], ids = new Set();
+  for (const u of lista) {
+    const id = normNome(u && u.id).replace(/ /g, '');
+    const nome = String((u && u.nome) || '').trim().slice(0, 40);
+    if (!id || !nome || ids.has(id)) continue;
+    const principal = !!(u && u.principal);
+    let pasta = '', bookUrl = '', token = '', slotsUrl = '';
+    if (principal) {
+      pasta = opc.raizPrincipal || path.resolve(process.cwd(), '..');
+      bookUrl = String(env.SOFIA_BOOK_URL || ''); token = String(env.SOFIA_TOKEN || ''); slotsUrl = String(env.SOFIA_SLOTS_URL || '');
+    } else {
+      pasta = String((u && u.pasta) || '').trim();
+      if (!pasta || !path.isAbsolute(pasta)) continue;
+      const e = envDe(path.join(pasta, 'ChatBot', '.env'));
+      bookUrl = String(e.SOFIA_BOOK_URL || ''); token = String(e.SOFIA_TOKEN || ''); slotsUrl = String(e.SOFIA_SLOTS_URL || '');
+    }
+    if (!bookUrl) continue;
+    if (!slotsUrl) slotsUrl = bookUrl.replace(/\/api\/book-sofia\/?$/, '/api/slots');
+    const m = (u && typeof u.midias === 'object' && u.midias) || {};
+    const midias = {};
+    for (const k of ['grade_imagem', 'grade_link', 'precos_imagem', 'precos_link']) if (m[k]) midias[k] = String(m[k]);
+    ids.add(id);
+    out.push({ id, nome, principal, bookUrl, slotsUrl, token, recepcao: soDig(u && u.recepcao), tag: String((u && u.tag) || nome).trim(), pasta, expDir: path.join(pasta, 'Experimental'), midias });
+  }
+  if (out.length < 2) return [];
+  if (!out.some((u) => u.principal)) return []; // sem a principal não dá para saber onde a SoFIA roda
+  return out;
+}
+
+/** Acha a unidade pelo id, nome ou etiqueta ("asa norte 2", "Asa Norte 2", "an2"). */
+function acharUnidade(nome, lista) {
+  const n = normNome(nome);
+  if (!n || !lista) return null;
+  const sem = n.replace(/ /g, '');
+  return lista.find((u) => u.id === sem)
+    || lista.find((u) => normNome(u.nome) === n)
+    || lista.find((u) => normNome(u.tag) === n)
+    || (() => { const c = lista.filter((u) => normNome(u.nome).includes(n) || n.includes(normNome(u.nome))); return c.length === 1 ? c[0] : null; })();
+}
+
+/** Sem o token (vai para a tela/log). */
+function semSegredo(u) { if (!u) return u; const { token, ...resto } = u; return { ...resto, temToken: !!token }; }
+
+// ── Lado do painel e do robô de cada loja ────────────────────────────────────
+// A loja que não é a principal aponta SOFIA_DIR (e CONTATOS_DIR) para os da principal e
+// diz qual é ela em SOFIA_UNIDADE (no Experimental/.env). Sem o arquivo de unidades →
+// { compartilhada: false, principal: true } e tudo funciona como sempre.
+function modoPainel(opc = {}) {
+  const sem = { compartilhada: false, principal: true, minha: '', unidade: null, lista: [] };
+  let bruto;
+  try { bruto = JSON.parse(fs.readFileSync(arquivo(opc.dir), 'utf8')); } catch (_) { return sem; }
+  const lista = (Array.isArray(bruto && bruto.unidades) ? bruto.unidades : [])
+    .map((u) => ({ id: normNome(u && u.id).replace(/ /g, ''), nome: String((u && u.nome) || '').trim().slice(0, 40), principal: !!(u && u.principal), tag: String((u && (u.tag || u.nome)) || '').trim(), recepcao: soDig(u && u.recepcao) }))
+    .filter((u) => u.id && u.nome);
+  if (lista.length < 2 || !lista.some((u) => u.principal)) return sem;
+  const pedida = normNome(opc.minha !== undefined ? opc.minha : process.env.SOFIA_UNIDADE).replace(/ /g, '');
+  // Sem SOFIA_UNIDADE = a loja principal (a que já existia; a outra é instalada com ela).
+  const unidade = pedida ? (lista.find((u) => u.id === pedida) || null) : lista.find((u) => u.principal);
+  return { compartilhada: true, principal: !!(unidade && unidade.principal), minha: unidade ? unidade.id : pedida, unidade, lista };
+}
+
+/** O contato é desta loja? Pela etiqueta da unidade; sem nenhuma, fica com a principal. */
+function daLoja(tags, modo = modoPainel()) {
+  if (!modo.compartilhada) return true;
+  const t = new Set((tags || []).map(normNome));
+  const minhas = modo.lista.filter((u) => t.has(normNome(u.tag)));
+  if (!minhas.length) return modo.principal;
+  return !!modo.unidade && minhas.some((u) => u.id === modo.unidade.id);
+}
+
+/** O evento (agendamento, pedido) é desta loja? Pela unidade gravada; sem ela, da principal. */
+function eventoDaLoja(unidade, modo = modoPainel()) {
+  if (!modo.compartilhada) return true;
+  const u = normNome(unidade).replace(/ /g, '');
+  if (!u || !modo.lista.some((x) => x.id === u)) return modo.principal;
+  return u === modo.minha;
+}
+
+/**
+ * SOF-21: de que loja é esta ALUNA (contrato ativo), procurando o telefone no Fitily de
+ * cada loja (a chave do Experimental/.env de cada uma; só leitura, /contacts).
+ * Devolve as lojas onde ela é aluna — [] se em nenhuma ou se não deu para ler.
+ */
+async function lojasDaAlunaNoFitily(telefone, lista, contatoFn) {
+  const tel = soDig(telefone);
+  if (!tel || !Array.isArray(lista)) return [];
+  const ler = contatoFn || ((t, opc) => require('./fitily-api').contato(t, opc));
+  const out = [];
+  for (const u of lista) {
+    try {
+      const c = await ler(tel, { arq: path.join(u.expDir, '.env'), tentativas: 1, timeoutMs: 8000 });
+      if (c && c.kind === 'aluna') out.push(u);
+    } catch (_) { /* sem chave / fora do ar: essa loja não conta */ }
+  }
+  return out;
+}
+
+/**
+ * Edição pelo painel (SoFIA → Configuração → Unidades, só admin): nome, etiqueta, WhatsApp
+ * da recepção e, nas lojas que não são a principal, as imagens/links da grade e dos preços.
+ * A pasta e quem é a principal não mudam aqui (são da instalação). → { ok } | { ok:false, erro, campo }
+ */
+function salvarEdicao(edicao, opc = {}) {
+  const arq = arquivo(opc.dir);
+  let atual;
+  try { atual = JSON.parse(fs.readFileSync(arq, 'utf8')) || {}; } catch (_) { return { ok: false, erro: 'Esta SoFIA não atende mais de uma loja.' }; }
+  const lista = Array.isArray(atual.unidades) ? atual.unidades : [];
+  for (const u of lista) {
+    const id = normNome(u && u.id).replace(/ /g, '');
+    const e = (edicao || {})[id];
+    if (!e) continue;
+    const nome = String(e.nome || '').trim();
+    if (!nome || nome.length > 40 || /[\r\n]/.test(nome)) return { ok: false, erro: 'Nome da unidade: de 1 a 40 letras.', campo: `un_${id}_nome` };
+    const rec = soDig(e.recepcao);
+    if (rec && (rec.length < 10 || rec.length > 13)) return { ok: false, erro: `WhatsApp da recepção de ${nome}: só números, com DDD.`, campo: `un_${id}_recepcao` };
+    u.nome = nome;
+    u.tag = String(e.tag || '').trim().slice(0, 60) || nome;
+    u.recepcao = rec;
+    if (!u.principal) {
+      const m = {};
+      for (const k of ['grade_imagem', 'grade_link', 'precos_imagem', 'precos_link']) { const v = String(e[k] || '').trim(); if (/[\r\n]/.test(v)) return { ok: false, erro: 'Link inválido.', campo: `un_${id}_${k}` }; if (v) m[k] = v.slice(0, 500); }
+      u.midias = m;
+    }
+  }
+  fs.writeFileSync(arq + '.tmp', JSON.stringify({ ...atual, unidades: lista }, null, 2));
+  fs.renameSync(arq + '.tmp', arq);
+  return { ok: true };
+}
+/** O que vai para a tela de edição (sem token, sem segredo). */
+function paraEdicao(opc = {}) {
+  let bruto; try { bruto = JSON.parse(fs.readFileSync(arquivo(opc.dir), 'utf8')) || {}; } catch (_) { return []; }
+  return (Array.isArray(bruto.unidades) ? bruto.unidades : []).filter((u) => u && u.id && u.nome)
+    .map((u) => ({ id: normNome(u.id).replace(/ /g, ''), nome: String(u.nome), tag: String(u.tag || u.nome), recepcao: soDig(u.recepcao), principal: !!u.principal, pasta: String(u.pasta || ''), midias: (u.midias && typeof u.midias === 'object') ? u.midias : {} }));
+}
+
+module.exports = { NOME_ARQ, arquivo, lerUnidades, acharUnidade, normNome, semSegredo, modoPainel, daLoja, eventoDaLoja, lojasDaAlunaNoFitily, salvarEdicao, paraEdicao };

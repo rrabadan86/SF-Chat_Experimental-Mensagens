@@ -56,9 +56,9 @@ function ler(rota, params, opc = {}) {
   _fila = tarefa.catch(() => {});
   return tarefa;
 }
-async function lerAgora(rota, params, { tentativas = 3, timeoutMs = 30000, fetchFn } = {}) {
+async function lerAgora(rota, params, { tentativas = 3, timeoutMs = 30000, fetchFn, arq } = {}) { // arq: o .env de OUTRA loja (SoFIA de duas lojas, SOF-21)
   if (String(process.env.PAINEL_DEMO || '') === '1') throw erroFitily(0, null, 'Na demonstração o painel não fala com o Fitily.');
-  const k = chave();
+  const k = chave(arq);
   if (!k) throw erroFitily(0, null, 'A chave do Fitily ainda não foi salva nesta unidade.');
   const q = new URLSearchParams();
   for (const [n, v] of Object.entries(params || {})) if (v !== undefined && v !== null && v !== '') q.set(n, String(v));

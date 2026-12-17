@@ -145,7 +145,7 @@ test('IND-02 Cadastro Express conta como Express mesmo quando a SoFIA executa o 
   assert.strictEqual(canal(' Express '), 'express');
   assert.strictEqual(canal(''), 'sofia', 'a própria SoFIA');
   assert.strictEqual(canal('painel'), 'sofia', 'atendente pela conversa: como antes');
-  assert.match(ts, /registrarAgendamento\(telefone, nome, data\.when, canalDoAgendamento\(origem\)\)/);
+  assert.match(ts, /registrarAgendamento\(telefone, nome, data\.when, canalDoAgendamento\(origem\)(?:, [^)]*)?\)/); // (+ a unidade, SOF-21)
   // o painel não avisa a recepção de agendamento do Express
   const auto = fs.readFileSync(path.resolve(__dirname, '..', '..', 'src', 'painel-automacao.js'), 'utf8');
   assert.match(auto, /const pularAviso = String\(canal \|\| ''\)\.toLowerCase\(\) === 'express';/);

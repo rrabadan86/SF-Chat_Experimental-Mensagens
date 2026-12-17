@@ -45,6 +45,8 @@ function validar(d) {
   if (d.portaSsh !== undefined && d.portaSsh !== '' && !RX.porta.test(String(d.portaSsh))) e.push({ campo: 'portaSsh', msg: 'porta SSH inválida' });
   const nome = String(d.studio || '').trim();
   if (!nome || nome.length > 60 || /[\r\n]/.test(nome)) e.push({ campo: 'studio', msg: 'nome da loja: até 60 letras' });
+  if (d.sofiaCompartilhada && !d.segundaLoja) e.push({ campo: 'sofiaCompartilhada', msg: 'a SoFIA compartilhada é só para a segunda loja do mesmo servidor' });
+  if (d.recepcaoSofia && !/^\d{10,13}$/.test(String(d.recepcaoSofia))) e.push({ campo: 'recepcaoSofia', msg: 'WhatsApp da recepção: só números, com DDD (ex.: 5561999990000)' });
   return e;
 }
 
@@ -98,7 +100,28 @@ function comandoInstalacao(d) {
     `if [ -d ${q(pasta + '/.git')} ]; then echo "📂 Código já baixado em ${pasta.replace(/"/g, '')}"; else echo "📥 Baixando o código…"; git clone -q ${q(REPO_URL)} ${q(pasta)}; fi`,
     `cd ${q(pasta + '/Experimental')}`,
     `bash setup-novo-studio.sh ${flags.join(' ')} </dev/null`,
+    ...(d.segundaLoja && d.sofiaCompartilhada ? comandoSofiaCompartilhada(d) : []),
   ].join('\n');
+}
+
+/**
+ * SOF-21 / NOV-04: depois de instalar a 2ª loja, liga ela à SoFIA da 1ª (um número para as
+ * duas): grava as unidades e os .env (sofia-juntar-loja.js), tira a SoFIA desta pasta do
+ * pm2 e reinicia a SoFIA da principal e o painel/robô desta loja.
+ */
+function comandoSofiaCompartilhada(d) {
+  const principal = '/root/SF-Chat_Experimental-Mensagens';
+  const s = String(d.slug);
+  return [
+    'echo "🤝 Ligando esta loja à SoFIA da loja que já está no servidor…"',
+    `PSOFIA="$(cd ${q(principal + '/Experimental')} && node -e "require('dotenv').config();console.log(require('./src/pm2-nomes').nome('sofia'))")"`,
+    `node src/sofia-juntar-loja.js --principal ${q(principal)} --pm2-sofia "$PSOFIA"${d.recepcaoSofia ? ' --recepcao ' + q(d.recepcaoSofia) : ''}`,
+    `pm2 delete ${q(s + '-sofia')} >/dev/null 2>&1 || true`,
+    `pm2 restart ${q(s + '-painel')} ${q(s + '-exp')} --update-env >/dev/null`,
+    'pm2 restart "$PSOFIA" --update-env >/dev/null',
+    'pm2 save >/dev/null 2>&1 || true',
+    'echo "✅ SoFIA compartilhada ligada ($PSOFIA atende as duas lojas)."',
+  ];
 }
 
 // ── estado e log (sem segredos) ───────────────────────────────────────────────
@@ -236,7 +259,7 @@ async function instalar(d, { senha, segredos = {}, aoLinha = () => {}, comando }
   const est = lerEstado(slug) || { slug, criadoEm: Date.now(), passos: {} };
   Object.assign(est, { host: d.host, portaSsh: +d.portaSsh || 22, usuario: d.usuario, dominio: String(d.dominio).toLowerCase(), studio: String(d.studio).trim(), segundaLoja: !!d.segundaLoja, atualizadoEm: Date.now(),
     // o que dá para preencher de novo no "Continuar" (nada de senha/segredo)
-    dados: { host: d.host, portaSsh: String(d.portaSsh || '22'), usuario: d.usuario, slug, studio: String(d.studio).trim(), dominio: String(d.dominio).toLowerCase(), porta: String(d.porta || ''), segundaLoja: !!d.segundaLoja, contaDuck: d.contaDuck ? String(d.contaDuck) : '' } });
+    dados: { host: d.host, portaSsh: String(d.portaSsh || '22'), usuario: d.usuario, slug, studio: String(d.studio).trim(), dominio: String(d.dominio).toLowerCase(), porta: String(d.porta || ''), segundaLoja: !!d.segundaLoja, sofiaCompartilhada: !!d.sofiaCompartilhada, recepcaoSofia: String(d.recepcaoSofia || ''), contaDuck: d.contaDuck ? String(d.contaDuck) : '' } });
   const mascara = [senha, ...Object.values(segredos)];
   const fala = (t) => { const m = mascarar(t, mascara); anotarLog(slug, `[${new Date().toISOString()}] ${m}`); aoLinha(m); };
   const passo = (nome, info) => { est.passos[nome] = Object.assign({ em: Date.now() }, info || {}); est.atualizadoEm = Date.now(); gravarEstado(slug, est); };
@@ -432,4 +455,4 @@ function listar() {
   return nomes.map((f) => lerEstado(f.slice(0, -5))).filter(Boolean).sort((a, b) => (b.atualizadoEm || 0) - (a.atualizadoEm || 0));
 }
 
-module.exports = { scriptConferencia, lerConferencia, conferir, evoDaUrl, remotos, lerAcompanhamento, acompanhar, listar, validar, q, arquivoSegredos, mascarar, comandoInstalacao, pastaDaLoja, conectar, executar, enviarArquivo, lerDiagnostico, avaliarDiagnostico, instalar, lerEstado, chaveDoPainel, impressaoDe, SCRIPT_DIAG, SEGREDOS_ACEITOS, ARQ_SEGREDOS_REMOTO, DIR };
+module.exports = { comandoSofiaCompartilhada, scriptConferencia, lerConferencia, conferir, evoDaUrl, remotos, lerAcompanhamento, acompanhar, listar, validar, q, arquivoSegredos, mascarar, comandoInstalacao, pastaDaLoja, conectar, executar, enviarArquivo, lerDiagnostico, avaliarDiagnostico, instalar, lerEstado, chaveDoPainel, impressaoDe, SCRIPT_DIAG, SEGREDOS_ACEITOS, ARQ_SEGREDOS_REMOTO, DIR };

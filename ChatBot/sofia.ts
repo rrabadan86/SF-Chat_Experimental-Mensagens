@@ -21,6 +21,10 @@ import "dotenv/config";
 import { query, tool, createSdkMcpServer, type ClaudeAgentOptions } from "@anthropic-ai/claude-agent-sdk";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import sofiaUnidades from "../Experimental/src/sofia-unidades.js"; // SOF-21: uma SoFIA para duas ou mais lojas (fonte única com o painel)
+type Unidade = { id: string; nome: string; principal: boolean; bookUrl: string; slotsUrl: string; token: string; recepcao: string; tag: string; pasta: string; expDir: string; midias: Record<string, string> };
+const lerUnidades = (): Unidade[] => sofiaUnidades.lerUnidades();
+const acharUnidade = (nome: any, lista: Unidade[]): Unidade | null => sofiaUnidades.acharUnidade(nome, lista);
 import iaConta from "../Experimental/src/ia-conta.js"; // SOF-09: IA sem crédito/chave recusada → avisa a equipe, não insiste
 import * as readline from "node:readline/promises";
 import * as fs from "node:fs";
@@ -199,7 +203,9 @@ function lerMidias(): Record<string, string> {
 // painel passa a valer SEM reiniciar a SoFIA (igual ao prompt, que já é relido).
 // Sem imagem definida (arquivo vivo / env vazios) a Sofia simplesmente não envia
 // a imagem — nada de imagem de outra unidade.
-function midiasAtuais() {
+function midiasAtuais(u?: Unidade | null) {
+  // SOF-21: loja que não é a principal usa SÓ as mídias dela (nunca a grade de outra loja).
+  if (u && !u.principal) return { grade_imagem: u.midias.grade_imagem || "", grade_link: u.midias.grade_link || "", precos_imagem: u.midias.precos_imagem || "", precos_link: u.midias.precos_link || "" };
   const _mid = lerMidias();
   return {
     grade_imagem: _mid.grade_imagem || process.env.MIDIA_GRADE_IMG || "",
@@ -257,9 +263,10 @@ function json(obj: unknown) { return { content: [{ type: "text" as const, text: 
 // Experimental/data/sofia-antecedencia-horas.txt. O listener roda com cwd no
 // ChatBot, então o arquivo fica em ../Experimental/data. Sem arquivo → 4h.
 const ANTEC_FILE = path.join(process.cwd(), "..", "Experimental", "data", "sofia-antecedencia-horas.txt");
-function antecedenciaHoras(): number {
+function antecedenciaHoras(u?: Unidade | null): number {
+  const arq = u && !u.principal ? path.join(u.expDir, "data", "sofia-antecedencia-horas.txt") : ANTEC_FILE; // SOF-21: a da loja escolhida
   try {
-    const n = parseFloat(String(fs.readFileSync(ANTEC_FILE, "utf-8")).trim().replace(",", "."));
+    const n = parseFloat(String(fs.readFileSync(arq, "utf-8")).trim().replace(",", "."));
     if (isFinite(n) && n >= 0) return n;
   } catch { /* sem arquivo → padrão */ }
   return 4;
@@ -268,9 +275,9 @@ function antecedenciaHoras(): number {
 // Busca a grade REAL do EVO (via /api/slots que o formulário expõe): mapa
 // data(AAAA-MM-DD) -> lista de slots { time, activityDate, disponivel, freeSpots }.
 // Devolve null se a rede/serviço falhar — aí o chamador usa o fallback local.
-async function buscarSlots(): Promise<Record<string, any[]> | null> {
+async function buscarSlots(u?: Unidade | null): Promise<Record<string, any[]> | null> {
   const base = process.env.SOFIA_BOOK_URL || "";
-  const slotsUrl = process.env.SOFIA_SLOTS_URL || base.replace(/\/api\/book-sofia\/?$/, "/api/slots");
+  const slotsUrl = u ? u.slotsUrl : (process.env.SOFIA_SLOTS_URL || base.replace(/\/api\/book-sofia\/?$/, "/api/slots")); // SOF-21: a grade da loja escolhida
   try {
     const r = await comRetry(async () => {
       const resp = await fetch(slotsUrl + "?days=30", { headers: { Accept: "application/json" } }); // o formulário corta na janela da loja (AGE-08)
@@ -289,8 +296,8 @@ async function buscarSlots(): Promise<Record<string, any[]> | null> {
 //  - []   quando a data está DENTRO do alcance do feed mas sem aula (dia fechado);
 //  - null quando o feed está indisponível/vazio, ou a data está FORA do alcance —
 //    aí o chamador usa a reserva configurada ou é tolerante (não rejeita).
-async function horariosDoDiaEvo(dataISO: string): Promise<string[] | null> {
-  const dias = await buscarSlots();
+async function horariosDoDiaEvo(dataISO: string, u?: Unidade | null): Promise<string[] | null> {
+  const dias = await buscarSlots(u);
   if (!dias) return null;
   const keys = Object.keys(dias);
   if (keys.length === 0) return null;
@@ -310,12 +317,49 @@ async function horariosDoDiaEvo(dataISO: string): Promise<string[] | null> {
 let _midiasDaVez: { imagem: string; link: string }[] = [];
 export function drenarMidias(): { imagem: string; link: string }[] { const m = _midiasDaVez; _midiasDaVez = []; return m; }
 
+// SOF-21: de que loja(s) é a aluna — etiqueta da unidade no contato; sem ela, o Fitily de
+// cada loja; sem saber, todas (a recepção das duas é avisada). Uma loja só → [].
+async function lojasDaAluna(telefone: string): Promise<Unidade[]> {
+  const lista = lerUnidades();
+  if (lista.length < 2) return [];
+  const tags = tagsDoContato(telefone);
+  let us = lista.filter((u) => tags.includes(chaveTag(u.tag)));
+  if (!us.length) { try { us = await sofiaUnidades.lojasDaAlunaNoFitily(telefone, lista); } catch { us = []; } }
+  return us.length ? us : lista;
+}
+
+// ══ SOF-21: UMA SoFIA para duas ou mais lojas ════════════════════════════════
+// Com sofia-unidades.json (2+ unidades), as ferramentas ganham "unidade" e cada uma
+// usa a grade, o formulário, as mídias e a recepção da loja escolhida. Sem o arquivo
+// (todas as lojas de hoje), as ferramentas são exatamente as de antes.
+const UNIDADES_INICIO = lerUnidades();
+const PARAM_UNIDADE = UNIDADES_INICIO.length >= 2
+  ? { unidade: z.string().optional().describe(`Unidade da aula: ${UNIDADES_INICIO.map((u) => u.nome).join(" ou ")}. Pergunte à lead em qual unidade ela quer, na hora de agendar, e passe aqui. Sem ela, a ferramenta devolve faltando=unidade.`) }
+  : {};
+function unidadeDaConversa(nome?: string): { u: Unidade | null; pedir?: ReturnType<typeof json> } {
+  const lista = lerUnidades();
+  if (lista.length < 2) return { u: null };
+  const conv = _conversaDaVez;
+  let u = acharUnidade(nome, lista);
+  if (!u && conv?.unidade) u = acharUnidade(conv.unidade, lista);
+  if (!u) { // a etiqueta da unidade entra no contato quando ele agenda (painel)
+    const tags = tagsDoContato(_telefoneDaVez || "");
+    const c = lista.filter((x) => tags.includes(chaveTag(x.tag)));
+    if (c.length === 1) u = c[0];
+  }
+  if (!u) return { u: null, pedir: json({ faltando: "unidade", unidades: lista.map((x) => x.nome), nota: `Pergunte em qual unidade ela quer fazer a aula (${lista.map((x) => x.nome).join(" ou ")}) e chame de novo com 'unidade'. Se ela perguntar o endereço, informe o das unidades conforme o prompt.` }) };
+  if (conv && conv.unidade !== u.id) { conv.unidade = u.id; marcarConversas(); }
+  return { u };
+}
+
 const enviarMidia = tool(
   "enviar_midia",
   "Envia uma imagem para a usuária. 'grade' = grade de horários; 'precos' = tabela de preços 2026.",
-  { tipo: z.enum(["grade", "precos"]).describe("Qual imagem enviar") },
-  async ({ tipo }) => {
-    const M = midiasAtuais();
+  { tipo: z.enum(["grade", "precos"]).describe("Qual imagem enviar"), ...PARAM_UNIDADE },
+  async ({ tipo, unidade }: any) => {
+    const un = unidadeDaConversa(unidade);
+    if (un.pedir) return un.pedir;
+    const M = midiasAtuais(un.u);
     const url = tipo === "grade" ? M.grade_imagem : M.precos_imagem;
     const link = tipo === "grade" ? M.grade_link : M.precos_link;
     if (url) _midiasDaVez.push({ imagem: url, link }); // o listener envia a foto logo após a bolha que cita o link
@@ -333,8 +377,11 @@ const verificarDisponibilidade = tool(
   {
     data_desejada: z.string().describe("Data no formato AAAA-MM-DD, ex: '2026-07-30'"),
     horario_desejado: z.string().describe("Horário no formato HH:MM, ex: '08:15'"),
+    ...PARAM_UNIDADE,
   },
-  async ({ data_desejada, horario_desejado }) => {
+  async ({ data_desejada, horario_desejado, unidade }: any) => {
+    const un = unidadeDaConversa(unidade);
+    if (un.pedir) return un.pedir;
     const agora = new Date();
     const alvo = new Date(`${data_desejada}T${horario_desejado}:00-03:00`);
     const diaSemana = alvo.getDay();
@@ -344,8 +391,8 @@ const verificarDisponibilidade = tool(
     // (vazio/fora do alcance), usa a RESERVA configurada (SOFIA_GRADE/sofia-grade.json)
     // se houver; senão, NÃO checa existência aqui — a marcação valida ao vivo no EVO
     // (assim nunca dizemos "não existe" por causa de um soluço do feed).
-    let slots: string[] | null = await horariosDoDiaEvo(data_desejada);
-    if (slots === null) {
+    let slots: string[] | null = await horariosDoDiaEvo(data_desejada, un.u);
+    if (slots === null && !(un.u && !un.u.principal)) { // a reserva configurada é da loja principal
       const reserva = lerGradeConfigurada();
       slots = reserva ? (reserva[diaSemana] ?? []) : null;
     }
@@ -360,7 +407,7 @@ const verificarDisponibilidade = tool(
     // faltar pelo menos N horas (N editável no painel, padrão 4h). Não há mais trava
     // especial de fim de semana — se a unidade tem aula no sábado com vaga, a SoFIA
     // oferece. Domingo (ou qualquer dia sem aula) já cai fora na checagem de existência.
-    const minH = antecedenciaHoras();
+    const minH = antecedenciaHoras(un.u);
     const horas = (alvo.getTime() - agora.getTime()) / 3_600_000;
     if (horas < minH)
       return json({ valido: false, motivo: `É preciso pelo menos ${minH}h de antecedência.`, opcoes_do_dia: slots ?? [] });
@@ -424,9 +471,12 @@ const solicitarAgendamento = tool(
     sem_telefone_proprio: z.boolean().optional().describe("true só se a lead disser que a outra pessoa não tem telefone próprio (aí usa o desta conversa)"),
     indicacao: z.string().optional(),
     nascimento: z.string().optional().describe("Data de nascimento AAAA-MM-DD — passe sempre que a lead tiver informado; obrigatória quando o retorno pedir (faltando=nascimento)"),
+    ...PARAM_UNIDADE,
   },
-  async ({ nome_completo, email, data, horario, telefone, sem_telefone_proprio, nascimento }) => {
+  async ({ nome_completo, email, data, horario, telefone, sem_telefone_proprio, nascimento, unidade }: any) => {
     const conversa = _conversaDaVez;
+    const un = unidadeDaConversa(unidade);
+    if (un.pedir) return un.pedir;
     // Validação leve — não inventa dados; pede o que faltar.
     if (!nome_completo || nome_completo.trim().split(/\s+/).length < 2) return json({ faltando: "nome_completo" });
     if (!email || !/\S+@\S+\.\S+/.test(email)) return json({ faltando: "email" });
@@ -441,19 +491,19 @@ const solicitarAgendamento = tool(
       // 4ª pessoa em diante: a recepção confere e marca (SOF-18)
       const quem = conversa?.agendados?.[0]?.nome || "a lead";
       const avisada = avisarRecepcao(_telefoneDaVez || "", "", false,
-        `👥 *Pedido de aula para mais pessoas*\n\nContato: ${String(_telefoneDaVez || "").replace(/\D/g, "")} (${quem})\nPediu também: ${nome_completo}${telefone ? " — " + String(telefone).replace(/\D/g, "") : ""}\n\nA SoFIA já marcou ${MAX_PESSOAS_POR_CONVERSA} pessoas nesta conversa (o limite). Confira e marque à mão se for o caso.`);
-      return json({ limite_pessoas: true, recepcao_avisada: avisada, link_recepcao: linkRecepcao() || undefined });
+        `👥 *Pedido de aula para mais pessoas*\n\nContato: ${String(_telefoneDaVez || "").replace(/\D/g, "")} (${quem})\nPediu também: ${nome_completo}${telefone ? " — " + String(telefone).replace(/\D/g, "") : ""}\n\nA SoFIA já marcou ${MAX_PESSOAS_POR_CONVERSA} pessoas nesta conversa (o limite). Confira e marque à mão se for o caso.`, un.u);
+      return json({ limite_pessoas: true, recepcao_avisada: avisada, link_recepcao: linkRecepcao(un.u) || undefined });
     }
     const tel = q.telefone || "";
     console.log("📋 [SOFIA VAI AGENDAR]", { nome_completo, email, data, horario, tel, outraPessoa: !!conversa?.agendados?.length });
     const nasc = /^\d{4}-\d{2}-\d{2}$/.test(String(nascimento || "").trim()) ? String(nascimento).trim() : "";
-    const r = await bookNoEvo(tel, nome_completo, email, `${data} ${horario}`, "", { nascimento: nasc });
+    const r = await bookNoEvo(tel, nome_completo, email, `${data} ${horario}`, "", { nascimento: nasc, unidade: un.u?.id });
     if (conversa) { conversa.solicitou = true; marcarConversas(); } // a ferramenta cuidou → desliga o fallback automático
     if ("ok" in r) {
       const outra = !!conversa?.agendados?.length; // marcou para outra pessoa (não quem está falando)
       if (conversa) { conversa.resumoEnviado = true; (conversa.agendados = conversa.agendados || []).push({ nome: nome_completo, email, telefone: tel }); marcarConversas(); }
       if (outra) avisarRecepcao(_telefoneDaVez || "", "", false,
-        `👥 *A SoFIA marcou aula para outra pessoa*\n\nQuem pediu: ${String(_telefoneDaVez || "").replace(/\D/g, "")} (${conversa?.agendados?.[0]?.nome || "lead"})\nMarcou para: ${nome_completo} — ${String(tel).replace(/\D/g, "")}${sem_telefone_proprio ? " (sem telefone próprio: o da conversa)" : ""}\nQuando: ${r.when}\n\nConfira se é mesmo família/amiga. Se não for, desmarque no sistema.`);
+        `👥 *A SoFIA marcou aula para outra pessoa*\n\nQuem pediu: ${String(_telefoneDaVez || "").replace(/\D/g, "")} (${conversa?.agendados?.[0]?.nome || "lead"})\nMarcou para: ${nome_completo} — ${String(tel).replace(/\D/g, "")}${sem_telefone_proprio ? " (sem telefone próprio: o da conversa)" : ""}\nQuando: ${r.when}\n\nConfira se é mesmo família/amiga. Se não for, desmarque no sistema.`, un.u);
       return json({ ok: true, when: r.when });
     }
     if ("lotada" in r) return json({ lotada: true, alternativas: r.alternativas });
@@ -479,10 +529,12 @@ const consultarVaga = tool(
     "horários de 'disponiveis_do_dia' (os que têm vaga NAQUELE dia); se esse estiver vazio, use 'alternativas' " +
     "(outros dias). NUNCA ofereça horário que não esteja em disponiveis_do_dia/alternativas — não use a grade "
     + "para dizer o que está disponível. Complementa a verificar_disponibilidade (que só checa grade/antecedência).",
-  { data: z.string().describe("AAAA-MM-DD"), horario: z.string().describe("HH:MM") },
-  async ({ data, horario }) => {
+  { data: z.string().describe("AAAA-MM-DD"), horario: z.string().describe("HH:MM"), ...PARAM_UNIDADE },
+  async ({ data, horario, unidade }: any) => {
+    const un = unidadeDaConversa(unidade);
+    if (un.pedir) return un.pedir;
     const hh = String(horario).slice(0, 5);
-    const dias = await buscarSlots();
+    const dias = await buscarSlots(un.u);
     // Se a grade não responder, NÃO trava o atendimento: segue (a
     // solicitar_agendamento ainda valida a vaga de verdade na hora de agendar).
     if (dias === null) return json({ vaga: null, indisponivel_checar: true });
@@ -517,16 +569,21 @@ const chamarRecepcao = tool(
     "ou trocar de horário, ou perguntar das aulas dela, do contrato, de reposição ou de trancamento. " +
     "Você NÃO consulta nem altera nada da aluna: esta ferramenta avisa a recepção e devolve o link do WhatsApp " +
     "da recepção. Aja pelo retorno: diga com carinho que a recepção vai chamá-la e mande o link de 'link' " +
-    "(se vier vazio, use o link do WhatsApp da recepção que está no prompt). Não prometa horário nem reposição.",
+    "(se vier vazio, use o link do WhatsApp da recepção que está no prompt). Não prometa horário nem reposição. " +
+    "Se vier 'unidades' (ela é aluna de mais de uma loja), diga que as recepções foram avisadas e mande o link de cada uma.",
   { assunto: z.string().describe("Em poucas palavras, o que ela quer (ex.: remarcar a aula de quinta 7h)") },
   async ({ assunto }) => {
     const conv = _conversaDaVez;
+    // SOF-21: SoFIA de duas lojas — a recepção da loja DELA (etiqueta da unidade; sem
+    // etiqueta, o Fitily de cada loja). Aluna nas duas lojas, ou sem saber: as duas.
+    const lojas = await lojasDaAluna(_telefoneDaVez || "");
     let avisada = !!conv?.avisouRecepcao; // um aviso por conversa: a recepção não recebe repetido
     if (!avisada) {
-      avisada = avisarRecepcao(_telefoneDaVez || "", assunto);
+      avisada = lojas.length ? lojas.map((u) => avisarRecepcao(_telefoneDaVez || "", assunto, false, "", u)).some(Boolean) : avisarRecepcao(_telefoneDaVez || "", assunto);
       if (avisada && conv) { conv.avisouRecepcao = true; marcarConversas(); }
     }
-    return json({ ok: true, recepcao_avisada: avisada, link: linkRecepcao() });
+    if (lojas.length > 1) return json({ ok: true, recepcao_avisada: avisada, link: linkRecepcao(lojas[0]), unidades: lojas.map((u) => ({ unidade: u.nome, link: linkRecepcao(u) })) });
+    return json({ ok: true, recepcao_avisada: avisada, link: linkRecepcao(lojas[0] || null) });
   },
 );
 
@@ -544,18 +601,21 @@ const desmarcarExperimental = tool(
   {
     data: z.string().describe("Data da aula que ela tinha, no formato AAAA-MM-DD"),
     horario: z.string().optional().describe("Horário da aula (HH:MM), se você souber"),
+    ...PARAM_UNIDADE,
   },
-  async ({ data, horario }) => {
-    console.log("📋 [SOFIA VAI DESMARCAR EXPERIMENTAL]", { tel: _telefoneDaVez, data, horario });
+  async ({ data, horario, unidade }: any) => {
+    const un = unidadeDaConversa(unidade);
+    if (un.pedir) return un.pedir;
+    console.log("📋 [SOFIA VAI DESMARCAR EXPERIMENTAL]", { tel: _telefoneDaVez, data, horario, unidade: un.u?.id });
     const r = await apiFormulario("/api/desmarcar-experimental", {
       telefone: _telefoneDaVez || "", data, horario: horario || "", simular: false,
-    });
+    }, un.u);
     // Unidade no Fitily (FIT-06): a integração não desmarca — avisa a recepção (uma vez por conversa).
     if (r?.motivo === "desmarcar_pela_recepcao") {
       const conv = _conversaDaVez;
       let avisada = !!conv?.avisouRecepcao;
       if (!avisada) {
-        avisada = avisarRecepcao(_telefoneDaVez || "", `desmarcar a aula experimental de ${data}${horario ? " " + horario : ""}`, true);
+        avisada = avisarRecepcao(_telefoneDaVez || "", `desmarcar a aula experimental de ${data}${horario ? " " + horario : ""}`, true, "", un.u);
         if (avisada && conv) { conv.avisouRecepcao = true; marcarConversas(); }
       }
       return json({ ...r, recepcao_avisada: avisada });
@@ -582,8 +642,11 @@ const remarcarExperimental = tool(
     horario_antigo: z.string().optional().describe("Horário da aula atual (HH:MM), se souber"),
     data_nova: z.string().describe("Data da NOVA aula, AAAA-MM-DD"),
     horario_novo: z.string().describe("Horário da NOVA aula (HH:MM), com vaga confirmada no consultar_vaga"),
+    ...PARAM_UNIDADE,
   },
-  async ({ data_antiga, horario_antigo, data_nova, horario_novo }) => {
+  async ({ data_antiga, horario_antigo, data_nova, horario_novo, unidade }: any) => {
+    const un = unidadeDaConversa(unidade);
+    if (un.pedir) return un.pedir;
     console.log("📋 [SOFIA VAI REMARCAR EXPERIMENTAL]", {
       tel: _telefoneDaVez, data_antiga, horario_antigo, data_nova, horario_novo,
     });
@@ -591,7 +654,7 @@ const remarcarExperimental = tool(
       telefone: _telefoneDaVez || "",
       data_antiga, horario_antigo: horario_antigo || "",
       data_nova, horario_novo, simular: false,
-    });
+    }, un.u);
     return json(r);
   },
 );
@@ -802,9 +865,9 @@ const servidorSim = createSdkMcpServer({
   name: "slimfit",
   version: "1.0.0",
   tools: [
-    { ...enviarMidia, handler: async ({ tipo }: any) => {
+    { ...enviarMidia, handler: async ({ tipo, unidade }: any) => {
       _simFerramentas.push(`enviar_midia:${tipo}`);
-      const M = midiasAtuais(); const link = tipo === "grade" ? M.grade_link : M.precos_link;
+      const M = midiasAtuais(unidadeDaConversa(unidade).u); const link = tipo === "grade" ? M.grade_link : M.precos_link;
       return { content: [{ type: "text" as const, text: `Imagem "${tipo}" enviada. Link: ${link}` }] };
     } },
     simReal(verificarDisponibilidade), simReal(consultarVaga),
@@ -857,6 +920,7 @@ interface Conversa {
   agendados?: { nome: string; email: string; telefone: string }[]; // quem a SoFIA já marcou nesta conversa (SOF-18)
   avisouHumano?: boolean; // já avisamos o Studio que esta conversa pode precisar de humano
   avisouRecepcao?: boolean; // aluna: a recepção já foi avisada nesta conversa (SOF-17)
+  unidade?: string; // SOF-21: id da loja escolhida nesta conversa (SoFIA de duas lojas)
 }
 const conversas = new Map<string, Conversa>();
 
@@ -1156,7 +1220,7 @@ export async function responderComMemoria(telefone: string, mensagem: string, te
   // nem metodologia de novo. Só vale quando ela NÃO é aluna contratada.
   const promptBase = carregarPrompt();
   const ctxHist = ctxAluna ? "" : contextoHistorico(telefone);
-  const promptDaVez = promptBase + ctxAluna + ctxHist + contextoData(promptBase);
+  const promptDaVez = promptBase + ctxAluna + ctxHist + contextoUnidades(conversa) + contextoData(promptBase);
   const opcoesDaVez: ClaudeAgentOptions = conversa.sessionId
     ? { ...options, resume: conversa.sessionId, systemPrompt: promptDaVez }
     : { ...options, systemPrompt: promptDaVez };
@@ -1647,8 +1711,10 @@ async function verificarEDispararAgendamento(telefone: string, conversa: Convers
 
   const completo = resumo.nome_completo && resumo.email && resumo.dia && resumo.hora;
   if (!completo) return;
+  // SOF-21: com duas lojas, só marca sozinho se a conversa já escolheu a loja.
+  if (lerUnidades().length >= 2 && !conversa.unidade) { console.log(`(agendamento automático) ${telefone}: sem a unidade escolhida — não marca sozinho.`); return; }
 
-  await enviarParaSeuSistema(telefone, resumo);
+  await enviarParaSeuSistema(telefone, resumo, conversa.unidade || "");
   conversa.resumoEnviado = true; marcarConversas();
 }
 
@@ -1658,10 +1724,11 @@ const SOFIA_BOOK_URL = process.env.SOFIA_BOOK_URL || "";
 const SOFIA_TOKEN = process.env.SOFIA_TOKEN || "";
 // Base do formulário (mesmo serviço do book-sofia) — usada para desmarcar/remarcar a experimental.
 const SOFIA_API_BASE = SOFIA_BOOK_URL.replace(/\/api\/book-sofia\/?$/, "");
-async function apiFormulario(rota: string, corpo: any): Promise<any> {
-  const r = await fetch(`${SOFIA_API_BASE}${rota}`, {
+async function apiFormulario(rota: string, corpo: any, u?: Unidade | null): Promise<any> {
+  const base = u ? u.bookUrl.replace(/\/api\/book-sofia\/?$/, "") : SOFIA_API_BASE; // SOF-21: o formulário da loja escolhida
+  const r = await fetch(`${base}${rota}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Sofia-Token": SOFIA_TOKEN },
+    headers: { "Content-Type": "application/json", "X-Sofia-Token": u ? u.token : SOFIA_TOKEN },
     body: JSON.stringify(corpo),
   });
   return await r.json().catch(() => ({ ok: false, erro: "resposta inválida" }));
@@ -1678,7 +1745,8 @@ type ResultadoAgendamento =
 // (mãe x filha: "sobrescrever" | "novo") e tipo da aula ("circuito" = experimental
 // do Circuito Slim, com serviço próprio). Vão iguais para a rota /api/book-sofia.
 // nascimento (AAAA-MM-DD): o Fitily exige para marcar a experimental de lead nova (FIT-06).
-type ExtraAgendamento = { acao_duplicado?: string; tipo?: string; nascimento?: string };
+// unidade (SOF-21): id da loja onde marcar, quando a SoFIA atende duas ou mais lojas.
+type ExtraAgendamento = { acao_duplicado?: string; tipo?: string; nascimento?: string; unidade?: string };
 
 // Registra um agendamento bem-sucedido num arquivo que o PAINEL consome para
 // (a) auto-etiquetar o contato e (b) avisar no WhatsApp — configurável por tag.
@@ -1938,6 +2006,20 @@ function contextoData(prompt = ""): string {
   } catch { return ""; }
 }
 
+// SOF-21: SoFIA de duas ou mais lojas — quais são, quando perguntar e a já escolhida.
+function contextoUnidades(conversa: Conversa | null): string {
+  const lista = lerUnidades();
+  if (lista.length < 2) return "";
+  const nomes = lista.map((u) => `*${u.nome}*`).join(" e ");
+  const esc = conversa?.unidade ? lista.find((u) => u.id === conversa.unidade) : null;
+  return `
+
+# UNIDADES (esta SoFIA atende mais de uma loja)
+- Você atende as unidades ${nomes}. Cada uma tem a sua grade, as suas vagas e a sua recepção.
+- NÃO pergunte a unidade no começo. Pergunte só na HORA DE AGENDAR (antes de consultar vaga) e passe 'unidade' em consultar_vaga, verificar_disponibilidade, solicitar_agendamento, enviar_midia, remarcar_experimental e desmarcar_experimental.
+- Se ela perguntar o endereço, informe o das unidades, conforme o prompt.${esc ? `\n- Nesta conversa ela já escolheu a unidade *${esc.nome}* — use essa, a não ser que ela diga que mudou.` : ""}`;
+}
+
 function recepcaoAtendendo(telefone: string): boolean {
   try {
     const cfg = lerAlunasCfg();
@@ -1959,17 +2041,20 @@ function recepcaoAtendendo(telefone: string): boolean {
 // SOF-17: aluna pediu algo da conta dela → aviso para o WhatsApp da recepção (painel →
 // SoFIA → Alunas contratadas). Devolve true se o aviso foi para a fila.
 // desmarcarLead: lead pediu para desmarcar a experimental numa unidade no Fitily (FIT-06).
-function avisarRecepcao(telefoneAluna: string, assunto: string, desmarcarLead = false, avisoPronto = ""): boolean {
+function avisarRecepcao(telefoneAluna: string, assunto: string, desmarcarLead = false, avisoPronto = "", u?: Unidade | null): boolean {
   try {
     const cfg = lerAlunasCfg();
-    if (!cfg.recepcaoNumero) { console.log("🎓 aluna pediu a recepção, mas não há WhatsApp da recepção no painel — sem aviso."); return false; }
+    // SOF-21: com duas lojas, o aviso vai para a recepção da loja escolhida (e diz qual é).
+    const numero = (u && u.recepcao) || cfg.recepcaoNumero;
+    if (!numero) { console.log("🎓 aluna pediu a recepção, mas não há WhatsApp da recepção no painel — sem aviso."); return false; }
     const tel = String(telefoneAluna || "").replace(/\D/g, "");
     const sobre = String(assunto || "").replace(/\s+/g, " ").trim().slice(0, 180) || "falar com a recepção";
     const aviso = avisoPronto ? avisoPronto : desmarcarLead
       ? `📅 *Lead pediu para desmarcar a aula experimental*\n\nContato: ${tel}\nAssunto: ${sobre}\n\nA SoFIA não desmarca no Fitily: desmarque lá. Ela disse à lead que a recepção cuida disso.`
       : `🎓 *Aluna precisa de atendimento*\n\nContato: ${tel}\nAssunto: ${sobre}\n\nA SoFIA disse que a recepção vai chamá-la e mandou o link do WhatsApp da recepção.`;
-    fs.appendFileSync(AVISOS_OUT_FILE, JSON.stringify({ numero: cfg.recepcaoNumero, texto: aviso, em: Date.now(), sobre: tel, motivo: "aluna" }) + "\n"); // sobre = de qual aluna (marca na conversa dela)
-    console.log(`🎓 aviso de aluna enfileirado para ${cfg.recepcaoNumero} (contato ${tel}).`);
+    const texto = u ? `${aviso}\n\n🏠 Unidade: *${u.nome}*` : aviso;
+    fs.appendFileSync(AVISOS_OUT_FILE, JSON.stringify({ numero, texto, em: Date.now(), sobre: tel, motivo: "aluna" }) + "\n"); // sobre = de qual aluna (marca na conversa dela)
+    console.log(`🎓 aviso de aluna enfileirado para ${numero} (contato ${tel}${u ? ", unidade " + u.id : ""}).`);
     return true;
   } catch (e: any) { console.log("⚠️  avisarRecepcao falhou:", e?.message ?? e); return false; }
 }
@@ -1984,7 +2069,8 @@ export function linkRecepcaoDe(prompt: string, recepcaoNumero: string): string {
   if (n.length >= 10 && n.length <= 13) return `https://api.whatsapp.com/send?phone=${n.length <= 11 ? "55" + n : n}`;
   return "";
 }
-function linkRecepcao(): string {
+function linkRecepcao(u?: Unidade | null): string {
+  if (u && u.recepcao) return linkRecepcaoDe("", u.recepcao); // SOF-21: a recepção da loja escolhida
   try { return linkRecepcaoDe(carregarPrompt(), lerAlunasCfg().recepcaoNumero); } catch { return ""; }
 }
 
@@ -1994,11 +2080,13 @@ function linkRecepcao(): string {
 export function canalDoAgendamento(origem: string): string {
   return String(origem || "").trim().toLowerCase() === "express" ? "express" : "sofia";
 }
-function registrarAgendamento(telefone: string, nome: string, when: string, canal: string = "sofia") {
+function registrarAgendamento(telefone: string, nome: string, when: string, canal: string = "sofia", unidade = "") {
   try {
     const tel = String(telefone || "").replace(/\D/g, "");
     if (!tel) return;
-    fs.appendFileSync(AGENDOU_FILE, JSON.stringify({ telefone: tel, nome: nome || "", when: when || "", canal, em: Date.now() }) + "\n", "utf8");
+    const reg: Record<string, any> = { telefone: tel, nome: nome || "", when: when || "", canal, em: Date.now() };
+    if (unidade) reg.unidade = unidade; // SOF-21: o painel de cada loja só trata os da loja dele
+    fs.appendFileSync(AGENDOU_FILE, JSON.stringify(reg) + "\n", "utf8");
   } catch (e: any) { console.log("⚠️  registrarAgendamento falhou:", e?.message ?? e); }
 }
 
@@ -2017,12 +2105,17 @@ async function bookNoEvo(telefone: string, nome: string, email: string, when: st
   // EVO — pede para reaproveitá-lo (o formulário só reaproveita se o nome bater;
   // nome diferente no mesmo telefone = outra pessoa → cadastro novo).
   if (!origem && historicoDoContato(telefone)) corpo.reusar_cadastro = "1";
+  // SOF-21: SoFIA de duas lojas → o formulário (e o token) da loja escolhida. Sem unidade
+  // (painel antigo, agendamento automático sem loja) fica a principal, como sempre.
+  const lista = lerUnidades();
+  const u = lista.length >= 2 ? (acharUnidade(extra.unidade, lista) || lista.find((x) => x.principal) || null) : null;
+  const urlBook = u ? u.bookUrl : SOFIA_BOOK_URL, tokenBook = u ? u.token : SOFIA_TOKEN;
   let resp: any;
   try {
     resp = await comRetry(async () => {
-      const r = await fetch(SOFIA_BOOK_URL, {
+      const r = await fetch(urlBook, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Sofia-Token": SOFIA_TOKEN },
+        headers: { "Content-Type": "application/json", "X-Sofia-Token": tokenBook },
         body: JSON.stringify(corpo),
       });
       // 5xx é temporário → deixa o comRetry tentar de novo. 4xx é definitivo.
@@ -2038,7 +2131,7 @@ async function bookNoEvo(telefone: string, nome: string, email: string, when: st
 
   if (resp.ok && data.ok) {
     console.log(`✅ AGENDADO NO EVO: ${nome} em ${data.when} (idProspect=${data.idProspect})`);
-    registrarAgendamento(telefone, nome, data.when, canalDoAgendamento(origem)); // avisa o painel (auto-tag + notificação; Express sem aviso)
+    registrarAgendamento(telefone, nome, data.when, canalDoAgendamento(origem), u ? u.id : ""); // avisa o painel (auto-tag + notificação; Express sem aviso)
     return data.aviso ? { ok: true, when: data.when, aviso: String(data.aviso) } : { ok: true, when: data.when };
   }
   // Cadastro de OUTRA pessoa com o mesmo telefone (mãe x filha): a tela do painel
@@ -2066,8 +2159,8 @@ async function bookNoEvo(telefone: string, nome: string, email: string, when: st
   return { erro: true, detalhe: data?.erro };
 }
 
-async function enviarParaSeuSistema(telefone: string, resumo: ResumoAgendamento): Promise<ResultadoAgendamento> {
-  return bookNoEvo(telefone, resumo.nome_completo, resumo.email, `${resumo.dia} às ${resumo.hora}`);
+async function enviarParaSeuSistema(telefone: string, resumo: ResumoAgendamento, unidade = ""): Promise<ResultadoAgendamento> {
+  return bookNoEvo(telefone, resumo.nome_completo, resumo.email, `${resumo.dia} às ${resumo.hora}`, "", { unidade });
 }
 
 // Agendamento MANUAL (atendente pelo painel): mesma rota do EVO que a SoFIA usa

@@ -107,6 +107,14 @@ function sincronizarTags(ativas, { dry = false } = {}) {
   if (!Array.isArray(ativas)) { r.erro = 'lista de ativas inválida'; return r; }
 
   const alunaLc = norm(cfg.tagAluna), exLc = norm(cfg.tagExAluna);
+  // SOF-21: SoFIA de duas lojas (contatos divididos) — esta loja põe também a etiqueta
+  // dela nas alunas ativas e só rebaixa quem tem a etiqueta DELA (a aluna da outra loja
+  // não vira ex-aluna aqui; quem é aluna nas duas perde só a etiqueta desta loja).
+  let modo = { compartilhada: false }; try { modo = require('./sofia-unidades').modoPainel(); } catch (_) {}
+  const tagLoja = modo.compartilhada && modo.unidade ? modo.unidade.tag : '';
+  const tagLojaLc = norm(tagLoja);
+  const outrasLojasLc = modo.compartilhada ? modo.lista.filter(u => !modo.unidade || u.id !== modo.unidade.id).map(u => norm(u.tag)) : [];
+  const ehDaLoja = (c) => !tagLoja || (c.tags || []).some(x => norm(x) === tagLojaLc);
 
   let mapa = {};
   try { mapa = contatos.carregar() || {}; } catch (e) { r.erro = 'não consegui ler os contatos: ' + (e && e.message); return r; }
@@ -116,7 +124,7 @@ function sincronizarTags(ativas, { dry = false } = {}) {
   let alunasAntes = 0;
   for (const tel in mapa) {
     const k = last8(tel); if (k && !idx.has(k)) idx.set(k, { key: tel, c: mapa[tel] });
-    if ((mapa[tel].tags || []).some(t => norm(t) === alunaLc)) alunasAntes++;
+    if ((mapa[tel].tags || []).some(t => norm(t) === alunaLc) && ehDaLoja(mapa[tel])) alunasAntes++;
   }
 
   // Telefones das ativas de hoje.
@@ -138,6 +146,7 @@ function sincronizarTags(ativas, { dry = false } = {}) {
       // forcarNome: o nome OFICIAL do EVO sobrepõe o pushname do WhatsApp na conversa.
       try { contatos.adicionarTag(alvo, a.nome || (achou && achou.c.nome) || '', cfg.tagAluna, { forcarNome: !!(a.nome && a.nome.trim()), idEvo: a.id }); } catch (_) {}
       if (achou && (achou.c.tags || []).some(t => norm(t) === exLc)) { try { contatos.removerTag(alvo, cfg.tagExAluna); } catch (_) {} }
+      if (tagLoja) { try { contatos.adicionarTag(alvo, a.nome || (achou && achou.c.nome) || '', tagLoja); } catch (_) {} } // SOF-21: a etiqueta da unidade
     }
   }
 
@@ -155,6 +164,13 @@ function sincronizarTags(ativas, { dry = false } = {}) {
   for (const [k, v] of idx) {
     if (!(v.c.tags || []).some(t => norm(t) === alunaLc)) continue; // não era aluna
     if (ativasTel.has(k)) continue;                                  // segue ativa
+    if (tagLoja) {
+      if (!ehDaLoja(v.c)) continue;                                  // aluna de outra loja (ou sem etiqueta de loja): não é daqui
+      if ((v.c.tags || []).some(x => outrasLojasLc.includes(norm(x)))) { // segue aluna na outra loja
+        if (!dry) { try { contatos.removerTag(v.key, tagLoja); } catch (_) {} }
+        continue;
+      }
+    }
     r.exAlunas++;
     r.exList.push({ nome: v.c.nome || '', telefone: v.key });
     if (!dry) {

@@ -70,6 +70,35 @@ function lerEnvVar(nome, arq) {
   arq = arq || CHATBOT_ENV_FILE;
   try { const m = new RegExp('^' + nome + '=(.*)$', 'm').exec(fs.readFileSync(arq, 'utf8')); return m ? m[1].trim().replace(/^["']|["']$/g, '') : ''; } catch (_) { return ''; }
 }
+// SOF-21: SoFIA de duas ou mais lojas — nome, etiqueta, recepção e imagens de cada loja
+// (só admin; só aparece quando esta SoFIA atende mais de uma loja).
+function cardUnidadesSofia() {
+  const su = require('./sofia-unidades');
+  if (!su.modoPainel().compartilhada || !(E._navSess && E._navSess.admin)) return '';
+  const lista = su.paraEdicao();
+  const inp = (u, k, rot, valor, ph, dica) => `<div><label for="un_${esc(u.id)}_${k}">${rot}${dica ? ' ' + infoI(dica) : ''}</label><div class="cfg-in"><input type="text" id="un_${esc(u.id)}_${k}" name="un_${esc(u.id)}_${k}" value="${esc(valor || '')}"${ph ? ` placeholder="${esc(ph)}"` : ''} style="width:100%"></div></div>`;
+  const blocos = lista.map((u) => `<div class="card" style="margin:0 0 10px">
+      <div style="font-weight:800;margin:0 0 8px">${esc(u.nome)} ${u.principal ? '<span class="sd-pill sd-ok" style="margin-left:4px">principal — a SoFIA roda aqui</span>' : ''}</div>
+      <div class="cfg-grid">
+        ${inp(u, 'nome', 'Nome', u.nome, '', 'Como a SoFIA chama a unidade ao perguntar onde a lead quer a aula.')}
+        ${inp(u, 'tag', 'Etiqueta', u.tag, '', 'Entra no contato quando ele agenda nesta loja e quando vira aluna dela.')}
+        ${inp(u, 'recepcao', 'WhatsApp da recepção', u.recepcao, '5561999990000', 'Recebe os avisos da SoFIA sobre esta loja (aluna pedindo algo, desmarcação, mais pessoas). Com DDD.')}
+        ${u.principal ? '' : inp(u, 'grade_link', 'Link da grade', (u.midias || {}).grade_link, 'https://…', 'O link que a SoFIA manda junto com a grade DESTA loja.')
+          + inp(u, 'grade_imagem', 'Imagem da grade', (u.midias || {}).grade_imagem, 'https://… ou caminho da imagem', 'A imagem da grade desta loja. A da loja principal fica em Mídias, acima.')
+          + inp(u, 'precos_link', 'Link dos preços', (u.midias || {}).precos_link, 'https://…', '')
+          + inp(u, 'precos_imagem', 'Imagem dos preços', (u.midias || {}).precos_imagem, 'https://… ou caminho da imagem', '')}
+      </div></div>`).join('');
+  return `<details class="acc-sec">
+      <summary class="sec-t" style="cursor:pointer;padding:4px 0">🏬 Unidades desta SoFIA <small style="font-weight:400;color:var(--cinza)">— uma SoFIA para ${lista.length} lojas</small></summary>
+      <div class="card">
+        <p class="quando" style="margin:0 0 12px">A SoFIA pergunta a unidade <b>na hora de agendar</b> e marca no formulário da loja escolhida — a confirmação, o aviso à recepção e o robô seguem por aquela loja. Os painéis das lojas veem as mesmas conversas.</p>
+        <form id="unSofForm" method="POST" action="/sofia/unidades" onsubmit="return unSofSalvar(event)">${blocos}
+          <div class="acts"><button type="submit" class="save">Salvar unidades</button></div>
+        </form>
+        <script>function unSofSalvar(ev){ev.preventDefault();var f=document.getElementById('unSofForm');fetch('/sofia/unidades',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f)).toString()}).then(function(r){return r.json()}).then(function(j){if(!sfSalvou(j,f))return;location.href='/sofia?view=config&okun=1';}).catch(function(){sfErroSalvar('Não consegui salvar agora. Tente de novo.',{form:f});});return false;}</script>
+      </div>
+    </details>`;
+}
 function lerApiKey() { return lerEnvVar('ANTHROPIC_API_KEY'); }
 function lerTranscricaoKey() { return lerEnvVar('TRANSCRICAO_API_KEY'); }
 // Descobre o provedor atual pela TRANSCRICAO_URL (Groq se a URL for da Groq;
@@ -2563,6 +2592,7 @@ function paginaSofia(aviso, erro) {
       </div>
     </details>
 
+    ${cardUnidadesSofia()}
     <details class="acc-sec">
       <summary class="sec-t" style="cursor:pointer;padding:4px 0">🎓 Alunas contratadas <small style="font-weight:400;color:var(--cinza)">— horário da recepção e aviso de atendimento</small></summary>
       <div class="card">
