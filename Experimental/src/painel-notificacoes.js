@@ -14,6 +14,8 @@ const config = require('./config');
 const { uiTopo, esc, chrome, HEAD_APP } = require('./painel-base');
 
 const COR = '#0e6e6b';
+// ?v= muda quando o ícone muda: o celular baixa o novo em vez de usar o guardado.
+const V_ICONE = '2';
 const ICONES = { 'icone-192.png': 1, 'icone-512.png': 1, 'icone-mask-512.png': 1, 'icone-180.png': 1, 'icone-selo-96.png': 1 };
 // Ícone do app. Uma unidade pode trocar pelos seus colocando o arquivo de mesmo
 // nome em data/app-icones/ (não vai para o git); senão vale o padrão do repositório.
@@ -32,11 +34,11 @@ function manifesto() {
     short_name: (studio.replace(/^(studio\s+)?slimfit\s*/i, '').trim() || 'SlimFit').slice(0, 12),
     description: 'Painel do Studio SlimFit',
     lang: 'pt-BR', start_url: '/', scope: '/', display: 'standalone',
-    background_color: '#ffffff', theme_color: COR, // fundo branco: é o do logo (tela de abertura do app)
+    background_color: '#FCE9EF', theme_color: COR, // rosa claro: o fundo do ícone "sf" (tela de abertura do app)
     icons: [
-      { src: '/app-icone-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/app-icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/app-icone-mask-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: '/app-icone-192.png?v=' + V_ICONE, sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/app-icone-512.png?v=' + V_ICONE, sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/app-icone-mask-512.png?v=' + V_ICONE, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   });
 }

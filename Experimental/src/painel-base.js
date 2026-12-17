@@ -1128,7 +1128,7 @@ window.addEventListener('scroll',function(){var a=document.activeElement;if(a&&a
 })();</script>`;
 // Painel como app instalável: manifesto, cor da barra do celular e ícone do iPhone
 // (em todas as telas, inclusive a de login — é o que deixa "Instalar app" aparecer).
-const HEAD_APP = '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0e6e6b"><link rel="apple-touch-icon" href="/app-icone-180.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SlimFit">';
+const HEAD_APP = '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0e6e6b"><link rel="apple-touch-icon" href="/app-icone-180.png?v=2"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SlimFit">';
 function chrome(titSubtitulo, ativo, corpo) {
   return `<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${HEAD_APP}
