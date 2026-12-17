@@ -584,7 +584,13 @@ if [ "$START" = "1" ]; then
   ( cd "$EXP_DIR" && pm2 start ./scheduler-vps.sh --name "$P_EXP" --interpreter bash --time --kill-timeout 15000 )
   # SoFIA (chatbot no WhatsApp) — roda o script "listener" do package.json (tsx)
   pm2 delete "$P_SOFIA" >/dev/null 2>&1 || true
-  ( cd "$CHATBOT_DIR" && pm2 start npm --name "$P_SOFIA" --time --kill-timeout 15000 -- run listener )
+  # SOF-21 / NOV-04: loja que usa a SoFIA de outra loja deste servidor — a SoFIA desta
+  # pasta não sobe (duas conexões na mesma sessão desfazem o WhatsApp da outra loja).
+  if [ "$(envget SOFIA_COMPARTILHADA "$CHATBOT_DIR/.env")" = "1" ]; then
+    echo "   🤝 SoFIA compartilhada com outra loja deste servidor — não subo a SoFIA desta pasta."
+  else
+    ( cd "$CHATBOT_DIR" && pm2 start npm --name "$P_SOFIA" --time --kill-timeout 15000 -- run listener )
+  fi
 
   # Formulário (gunicorn, sob /agendamentoexperimental). O .env dele é montado a
   # partir do Experimental/.env já preenchido (EVO + tokens) + ChatBot/.env

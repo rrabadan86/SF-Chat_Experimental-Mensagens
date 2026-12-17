@@ -35,7 +35,7 @@ o teste que a garante e a cobertura.
 
 Regras de código (sem as de processo): **113 de 135** com teste (71 inteiras, 42 em parte); **22** sem teste.
 
-Testes: 291 no total, 250 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 292 no total, 251 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -219,7 +219,7 @@ Testes: 291 no total, 250 ligados a uma regra. Os outros 41 conferem funções q
 | NOV-01 | Nova loja pelo painel: senha só na 1ª vez, chave depois, impressão digital, segredos em arquivo apagado; loja nova nasce no Fitily (chave do Fitily, sem EVO) | `nova-loja-remoto.js`, `nova-loja.js`, `painel-nova-loja.js`, `setup-novo-studio.sh`, `fonte-gestao.js` | `nova-loja-remoto.test.js` › NOV-01 nova loja: dados<br>`nova-loja-remoto.test.js` › NOV-01 nova loja: segredos<br>`nova-loja-remoto.test.js` › NOV-01 nova loja: diagnóstico<br>`nova-loja-remoto.test.js` › NOV-01 setup-novo-studio.sh: --segredos<br>`nova-loja-remoto.test.js` › NOV-01 nova loja: num servidor<br>`nova-loja-remoto.test.js` › NOV-01 setup-novo-studio.sh: nunca<br>`nova-loja-remoto.test.js` › NOV-01 nova loja: leitura<br>`nova-loja.test.js` › NOV-01 nova loja: o formulário<br>`nova-loja.test.js` › NOV-01 nova loja: endereço primeiro<br>`nova-loja.test.js` › NOV-01 nova loja: andamento<br>`nova-loja.test.js` › NOV-01 nova loja: só no painel<br>`nova-loja.test.js` › NOV-01 nova loja: na 1ª vez<br>`perfis.test.js` › PAI-01..04 cada perfil<br>`nova-loja.test.js` › NOV-01 nova loja: nasce no Fitily | parcial: o teste com servidor de verdade (SSH) só roda com `SF_TESTE_VPS` (Ubuntu em Docker) |
 | NOV-02 | Endereço no DuckDNS (2 contas, tokens só no .env), apontado e conferido antes de instalar | `nova-loja-duckdns.js`, `nova-loja.js` | `nova-loja.test.js` › NOV-02 duckdns | parcial: o DuckDNS de verdade não é chamado nos testes |
 | NOV-03 | Conferência no fim: https, --check, pm2, IA, Fitily (chave e origens pelo nome) ou 3 segmentos do EVO (só leitura), aquecimento ligado | `nova-loja-remoto.js`, `nova-loja.js`, `conferir-segmentos.js`, `painel-nova-loja.js`, `fitily-origens-padrao.js` | `nova-loja.test.js` › NOV-03 conferência: lê<br>`nova-loja.test.js` › NOV-03 conferência: o script<br>`nova-loja.test.js` › NOV-03 conferência: concluiu<br>`nova-loja.test.js` › NOV-03 conferência: --check que passa<br>`nova-loja.test.js` › NOV-03 conferência da loja no Fitily | parcial: o EVO e a Anthropic de verdade não são chamados nos testes |
-| NOV-04 | Segunda loja ligada à SoFIA da primeira na instalação | `sofia-juntar-loja.js`, `nova-loja-remoto.js`, `nova-loja.js`, `painel-nova-loja.js` | `sofia-duas-lojas.test.js` › NOV-04 instalação<br>`sofia-duas-lojas.test.js` › NOV-04 conferência | parcial: o pm2 do servidor não roda no teste |
+| NOV-04 | Segunda loja ligada à SoFIA da primeira na instalação | `sofia-juntar-loja.js`, `nova-loja-remoto.js`, `nova-loja.js`, `painel-nova-loja.js` | `sofia-duas-lojas.test.js` › NOV-04 instalação<br>`sofia-duas-lojas.test.js` › NOV-04 conferência<br>`sofia-duas-lojas.test.js` › NOV-04 a SoFIA da pasta | parcial: o pm2 do servidor não roda no teste |
 
 ## Testes (`testes.md`)
 
@@ -261,3 +261,5 @@ na cobrança (`inadimplentes.enfileirar`):
 - **R15** FREE (AGE-04) está no Python e no JS.
 - **R16** Campanhas da SoFIA (SOF-02) estão em TypeScript, sem bateria de testes.
 - **R17** Trancada não recebe ausência nem vencimento (ENV-08): a regra está espalhada (`suspensoes.js` + cada job) e nenhum teste a confere.
+- **R18** SoFIA de duas lojas (SOF-21): a cobrança pela SoFIA lê só a fila (`cobranca-outbox.jsonl`) da loja principal — a da 2ª loja não sairia. Hoje não acontece (cobrança desligada nas lojas do Fitily, FIT-07); resolver antes de ligar a cobrança numa rede com SoFIA compartilhada.
+- **R19** SoFIA de duas lojas (SOF-21): o horário da recepção das alunas (SoFIA calada) é um só para as duas lojas; e a lead que nunca agendou (sem etiqueta de loja) recebe a retomada só pelo número do Studio da loja principal.

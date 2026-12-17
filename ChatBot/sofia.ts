@@ -85,11 +85,14 @@ function avisarPrecisaHumano(telefone: string, conversa: Conversa, texto: string
     if (!cfg.on || !cfg.numero) return;
     if (!precisaHumano(texto, cfg.palavras)) return;
     const tel = String(telefone || "").replace(/\D/g, "");
-    const aviso = `🙋 *Possível pedido de atendimento humano*\n\nContato: ${tel}\nÚltima mensagem: "${String(texto || "").slice(0, 180)}"\n\nAbra o painel (SoFIA → Conversas) e clique em "assumir" para atender.`;
-    fs.appendFileSync(AVISOS_OUT_FILE, JSON.stringify({ numero: cfg.numero, texto: aviso, em: Date.now() }) + "\n");
+    // SOF-21: SoFIA de duas lojas — a recepção da loja da conversa (escolhida ou pela etiqueta).
+    const u = unidadeDoContato(telefone, conversa);
+    const numero = (u && u.recepcao) || cfg.numero;
+    const aviso = `🙋 *Possível pedido de atendimento humano*\n\nContato: ${tel}\nÚltima mensagem: "${String(texto || "").slice(0, 180)}"\n\nAbra o painel (SoFIA → Conversas) e clique em "assumir" para atender.${u ? `\n\n🏠 Unidade: *${u.nome}*` : ""}`;
+    fs.appendFileSync(AVISOS_OUT_FILE, JSON.stringify({ numero, texto: aviso, em: Date.now() }) + "\n");
     marcarAtencao(telefone); // pinta a conversa de vermelho no painel até a recepção assumir
     conversa.avisouHumano = true; marcarConversas();
-    console.log(`🙋 aviso "precisa de humano" enfileirado para ${cfg.numero} (contato ${tel}).`);
+    console.log(`🙋 aviso "precisa de humano" enfileirado para ${numero} (contato ${tel}).`);
   } catch { /* best-effort */ }
 }
 
@@ -341,6 +344,18 @@ try { // arquivo existe mas não deu 2 unidades válidas → a SoFIA atende uma 
 const PARAM_UNIDADE = UNIDADES_INICIO.length >= 2
   ? { unidade: z.string().optional().describe(`Unidade da aula: ${UNIDADES_INICIO.map((u) => u.nome).join(" ou ")}. Pergunte à lead em qual unidade ela quer, na hora de agendar, e passe aqui. Sem ela, a ferramenta devolve faltando=unidade.`) }
   : {};
+// SOF-21: a loja desta conversa, sem perguntar: a já escolhida ou a etiqueta de loja do contato.
+// Uma loja só, ou sem saber → null (os avisos vão para o número configurado, como sempre).
+function unidadeDoContato(telefone: string, conv?: Conversa | null): Unidade | null {
+  const lista = lerUnidades();
+  if (lista.length < 2) return null;
+  const c = conv !== undefined ? conv : (conversas.get(telefone) || null);
+  if (c?.unidade) { const u = acharUnidade(c.unidade, lista); if (u) return u; }
+  const tags = tagsDoContato(telefone);
+  const us = lista.filter((x) => tags.includes(chaveTag(x.tag)));
+  return us.length === 1 ? us[0] : null;
+}
+
 // sim=true: o simulador do painel (não lê nem grava a conversa/etiquetas de uma lead de verdade).
 function unidadeDaConversa(nome?: string, sim = false): { u: Unidade | null; pedir?: ReturnType<typeof json> } {
   const lista = lerUnidades();
@@ -369,6 +384,8 @@ const enviarMidia = tool(
     const url = tipo === "grade" ? M.grade_imagem : M.precos_imagem;
     const link = tipo === "grade" ? M.grade_link : M.precos_link;
     if (url) _midiasDaVez.push({ imagem: url, link }); // o listener envia a foto logo após a bolha que cita o link
+    // SOF-21: loja sem a imagem/link cadastrados — não deixa a SoFIA dizer que mandou.
+    if (!url && !link && un.u) return json({ enviada: false, nota: `A ${tipo === "grade" ? "grade" : "tabela de preços"} da unidade ${un.u.nome} ainda não está cadastrada: NÃO diga que enviou. ${tipo === "grade" ? "Use consultar_vaga para dizer os horários com vaga do dia que ela quiser." : "Dê o valor do prompt e diga que a recepção envia a tabela."}` });
     console.log(`🖼️  [ENVIAR IMAGEM] ${tipo}: ${url}`);
     return { content: [{ type: "text", text: `Imagem "${tipo}" enviada. Link: ${link}` }] };
   },
@@ -1185,7 +1202,7 @@ export async function responderComMemoria(telefone: string, mensagem: string, te
   if (teto.passou) {
     registrarNaMemoria(telefone, "aluna", mensagem);
     if (teto.avisar) avisarRecepcao(telefoneReal !== undefined ? telefoneReal : telefone, "", false,
-      `⚠️ *A SoFIA parou de responder um contato hoje*\n\nContato: ${String(telefoneReal || telefone).replace(/\D/g, "")}\nPassou de ${RESPOSTAS_POR_DIA} respostas da SoFIA hoje (muitas mensagens seguidas). Ela volta amanhã; se for uma lead de verdade, atenda pelo painel.`);
+      `⚠️ *A SoFIA parou de responder um contato hoje*\n\nContato: ${String(telefoneReal || telefone).replace(/\D/g, "")}\nPassou de ${RESPOSTAS_POR_DIA} respostas da SoFIA hoje (muitas mensagens seguidas). Ela volta amanhã; se for uma lead de verdade, atenda pelo painel.`, unidadeDoContato(telefone));
     console.log(`🧯 ${telefone}: passou de ${RESPOSTAS_POR_DIA} respostas hoje — SoFIA não responde mais hoje.`);
     return "";
   }

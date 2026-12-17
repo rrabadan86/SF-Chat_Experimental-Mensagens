@@ -68,7 +68,10 @@ function juntar({ principal, nova, recepcao = '', pm2Sofia = '' }) {
     g('SOFIA_UNIDADE', idN, expN);
     if (pm2Sofia) g('PM2_APP_SOFIA', pm2Sofia, expN);
     const cbN = path.join(nova, 'ChatBot', '.env');
-    if (fs.existsSync(cbN)) g('SOFIA_DIR', sofiaDir, cbN);
+    if (fs.existsSync(cbN)) {
+      g('SOFIA_DIR', sofiaDir, cbN);
+      g('SOFIA_COMPARTILHADA', '1', cbN); // a SoFIA desta pasta nunca sobe (o setup e a própria SoFIA respeitam)
+    }
     g('SOFIA_UNIDADE', idP, path.join(principal, 'Experimental', '.env'));
   } catch (e) { return { ok: false, erro: e.message }; }
   return { ok: true, sofiaDir, unidades: lista.map((u) => ({ id: u.id, nome: u.nome, principal: !!u.principal })), mudou };

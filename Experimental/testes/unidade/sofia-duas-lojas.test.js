@@ -145,7 +145,8 @@ test('NOV-04 instalação: a 2ª loja é ligada à SoFIA da 1ª (unidades, .env 
     assert.ok(!JSON.stringify(un).includes('token-de-exemplo'), 'o token do formulário não é copiado');
     const envB = require('dotenv').parse(fs.readFileSync(path.join(B, 'Experimental', '.env')));
     assert.deepStrictEqual([envB.SOFIA_DIR, envB.CONTATOS_DIR, envB.SOFIA_UNIDADE, envB.PM2_APP_SOFIA], [sofiaA, path.join(A, 'Experimental', 'data'), 'asanorte2', 'asanorte1-sofia']);
-    assert.strictEqual(require('dotenv').parse(fs.readFileSync(path.join(B, 'ChatBot', '.env'))).SOFIA_DIR, sofiaA);
+    const cbB = require('dotenv').parse(fs.readFileSync(path.join(B, 'ChatBot', '.env')));
+    assert.deepStrictEqual([cbB.SOFIA_DIR, cbB.SOFIA_COMPARTILHADA], [sofiaA, '1'], 'a SoFIA da pasta nova fica marcada para nunca subir');
     assert.strictEqual(require('dotenv').parse(fs.readFileSync(path.join(A, 'Experimental', '.env'))).SOFIA_UNIDADE, 'asanorte1');
     const d1 = JSON.parse(fs.readFileSync(path.join(sofiaA, 'sofia-unidades.json'), 'utf8')).desde;
     assert.ok(d1 > 0, 'guarda quando a SoFIA passou a ser das duas');
@@ -246,4 +247,20 @@ test('SOF-21 mídias de uma loja: só link https ou imagem dentro da pasta da So
     const r = su.salvarEdicao({ an2: { nome: 'Asa Norte 2', grade_imagem: '/root/SF-Chat_Experimental-Mensagens/Experimental/.env' } });
     assert.strictEqual(r.ok, false); assert.strictEqual(r.campo, 'un_an2_grade_imagem');
   });
+});
+
+test('NOV-04 a SoFIA da pasta da 2ª loja nunca sobe (duas conexões desfariam o WhatsApp da outra loja); avisos de atendimento vão para a loja certa', () => {
+  const raiz = path.resolve(__dirname, '..', '..', '..');
+  const li = fs.readFileSync(path.join(raiz, 'ChatBot', 'sofia-listener.ts'), 'utf8');
+  const guarda = li.indexOf('if (String(process.env.SOFIA_COMPARTILHADA || "").trim() === "1")');
+  assert.ok(guarda > 0, 'a SoFIA confere a marca');
+  assert.ok(guarda < li.indexOf('const client = new Client('), 'antes de criar o WhatsApp');
+  assert.ok(guarda < li.indexOf('setInterval('), 'antes de qualquer fila');
+  assert.match(li.slice(guarda, guarda + 900), /\["delete", String\(process\.env\.pm_id\)\]/, 'e se tira do pm2 (sem laço de reinício)');
+  const sh = fs.readFileSync(path.join(raiz, 'Experimental', 'setup-novo-studio.sh'), 'utf8');
+  assert.match(sh, /if \[ "\$\(envget SOFIA_COMPARTILHADA "\$CHATBOT_DIR\/\.env"\)" = "1" \]; then\n\s*echo "[^"]*não subo a SoFIA desta pasta\."\n\s*else\n\s*\( cd "\$CHATBOT_DIR" && pm2 start npm --name "\$P_SOFIA"/, 'o setup (inclusive no "Continuar") não sobe a SoFIA marcada');
+  const ts = fs.readFileSync(path.join(raiz, 'ChatBot', 'sofia.ts'), 'utf8');
+  assert.match(ts, /const u = unidadeDoContato\(telefone, conversa\);\n\s*const numero = \(u && u\.recepcao\) \|\| cfg\.numero;/, '"precisa de humano" para a recepção da loja da conversa');
+  assert.match(ts, /atenda pelo painel\.`, unidadeDoContato\(telefone\)\);/, 'limite diário: idem');
+  assert.match(ts, /if \(!url && !link && un\.u\) return json\(\{ enviada: false/, 'loja sem imagem cadastrada: não diz que mandou');
 });
