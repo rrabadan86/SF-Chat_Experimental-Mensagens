@@ -2035,7 +2035,7 @@ async function processarRespostas() {
   try { tamanho = fs.statSync(RESPOSTAS_FILE).size; } catch { return; } // sem fila
   if (!tamanho) return;
   processandoResp = true;
-  const tmp = RESPOSTAS_FILE + "." + Date.now() + ".proc";
+  const tmp = RESPOSTAS_FILE + "." + process.pid + "." + Date.now() + ".proc";
   let linhas: string[] = [];
   try {
     fs.renameSync(RESPOSTAS_FILE, tmp);           // atômico: novas gravações vão p/ um arquivo novo
@@ -2160,7 +2160,7 @@ async function processarCobranca() {
   if (trava === "acabou-de-conectar") return; // a fila espera
   if (trava === "aquecimento") { descartarCobrancasEmAquecimento(); return; }
   processandoCobranca = true;
-  const tmp = COBRANCA_OUTBOX + "." + Date.now() + ".proc";
+  const tmp = COBRANCA_OUTBOX + "." + process.pid + "." + Date.now() + ".proc";
   let linhas: string[] = [];
   try {
     fs.renameSync(COBRANCA_OUTBOX, tmp);           // atômico: novas gravações vão p/ arquivo novo
@@ -2227,18 +2227,22 @@ const AGENDAR_INBOX = path.join(DIR, "sofia-agendar-inbox.jsonl");
 const AGENDAR_RESULT = path.join(DIR, "sofia-agendar-result.json");
 let processandoAgendar = false;
 function lerAgendarResult(): Record<string, any> { try { const o = JSON.parse(fs.readFileSync(AGENDAR_RESULT, "utf8")); return (o && typeof o === "object") ? o : {}; } catch { return {}; } }
-function gravarAgendarResult(mapa: Record<string, any>) {
+function gravarAgendarResult(novos: Record<string, any>) {
+  // Junta com o que está no arquivo AGORA: o painel de cada loja grava aqui enquanto a SoFIA
+  // agenda (o lote leva segundos) — gravar a foto lida no começo apagava esses resultados.
+  const mapa = lerAgendarResult();
+  for (const k of Object.keys(novos || {})) if ((novos[k]?.em || 0) > (mapa[k]?.em || 0)) mapa[k] = novos[k]; // o mais novo vale (reenvio com o mesmo id)
   // Mantém só os ~200 mais recentes para o arquivo não crescer.
   const ids = Object.keys(mapa).sort((a, b) => (mapa[a]?.em || 0) - (mapa[b]?.em || 0));
   while (ids.length > 200) { delete mapa[ids.shift() as string]; }
-  try { fs.writeFileSync(AGENDAR_RESULT, JSON.stringify(mapa), "utf8"); } catch {}
+  try { const tmp = AGENDAR_RESULT + "." + process.pid + ".tmp"; fs.writeFileSync(tmp, JSON.stringify(mapa), "utf8"); fs.renameSync(tmp, AGENDAR_RESULT); } catch {} // atômica: os painéis das lojas também gravam aqui (SOF-21)
 }
 async function processarAgendarInbox() {
   if (processandoAgendar) return;
   let tam = 0; try { tam = fs.statSync(AGENDAR_INBOX).size; } catch { return; }
   if (!tam) return;
   processandoAgendar = true;
-  const tmp = AGENDAR_INBOX + "." + Date.now() + ".proc";
+  const tmp = AGENDAR_INBOX + "." + process.pid + "." + Date.now() + ".proc";
   let linhas: string[] = [];
   try { fs.renameSync(AGENDAR_INBOX, tmp); linhas = fs.readFileSync(tmp, "utf8").split("\n").map((l) => l.trim()).filter(Boolean); fs.rmSync(tmp, { force: true }); }
   catch (e: any) { log("erro lendo agendar-inbox: " + (e?.message || e)); processandoAgendar = false; return; }
@@ -2359,7 +2363,7 @@ async function processarPedidosFicha() {
   let tam = 0; try { tam = fs.statSync(FICHAS_PEDIDOS).size; } catch { return; }
   if (!tam) return;
   processandoFichas = true;
-  const tmp = FICHAS_PEDIDOS + "." + Date.now() + ".proc";
+  const tmp = FICHAS_PEDIDOS + "." + process.pid + "." + Date.now() + ".proc";
   let linhas: string[] = [];
   try { fs.renameSync(FICHAS_PEDIDOS, tmp); linhas = fs.readFileSync(tmp, "utf8").split("\n").map((l) => l.trim()).filter(Boolean); fs.rmSync(tmp, { force: true }); }
   catch { processandoFichas = false; return; }
@@ -2378,7 +2382,7 @@ async function processarAvisos() {
   let tam = 0; try { tam = fs.statSync(AVISOS_FILE).size; } catch { return; }
   if (!tam) return;
   processandoAvisos = true;
-  const tmp = AVISOS_FILE + "." + Date.now() + ".proc";
+  const tmp = AVISOS_FILE + "." + process.pid + "." + Date.now() + ".proc";
   let linhas: string[] = [];
   try { fs.renameSync(AVISOS_FILE, tmp); linhas = fs.readFileSync(tmp, "utf8").split("\n").map((l) => l.trim()).filter(Boolean); fs.rmSync(tmp, { force: true }); }
   catch { processandoAvisos = false; return; }
@@ -2424,7 +2428,7 @@ async function processarSimulador() {
   let tam = 0; try { tam = fs.statSync(SIM_IN).size; } catch { return; }
   if (!tam) return;
   processandoSim = true;
-  const tmp = SIM_IN + "." + Date.now() + ".proc";
+  const tmp = SIM_IN + "." + process.pid + "." + Date.now() + ".proc";
   let linhas: string[] = [];
   try { fs.renameSync(SIM_IN, tmp); linhas = fs.readFileSync(tmp, "utf8").split("\n").map((l) => l.trim()).filter(Boolean); fs.rmSync(tmp, { force: true }); }
   catch { processandoSim = false; return; }
@@ -2469,7 +2473,7 @@ async function processarFollowups() {
     return;
   }
   processandoFollowup = true;
-  const tmp = FOLLOWUP_FILE + "." + Date.now() + ".proc";
+  const tmp = FOLLOWUP_FILE + "." + process.pid + "." + Date.now() + ".proc";
   let linhas: string[] = [];
   try { fs.renameSync(FOLLOWUP_FILE, tmp); linhas = fs.readFileSync(tmp, "utf8").split("\n").map((l) => l.trim()).filter(Boolean); fs.rmSync(tmp, { force: true }); }
   catch { processandoFollowup = false; return; }
@@ -2684,7 +2688,7 @@ async function processarCampInbox() {
   let tam = 0; try { tam = fs.statSync(CAMP_INBOX).size; } catch { return; }
   if (!tam) return;
   processandoCampInbox = true;
-  const tmp = CAMP_INBOX + "." + Date.now() + ".proc";
+  const tmp = CAMP_INBOX + "." + process.pid + "." + Date.now() + ".proc";
   let linhas: string[] = [];
   try { fs.renameSync(CAMP_INBOX, tmp); linhas = fs.readFileSync(tmp, "utf8").split("\n").map((l) => l.trim()).filter(Boolean); fs.rmSync(tmp, { force: true }); }
   catch (e: any) { log("erro lendo campanhas-inbox: " + (e?.message || e)); processandoCampInbox = false; return; }

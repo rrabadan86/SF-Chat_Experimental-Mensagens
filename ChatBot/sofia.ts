@@ -1002,7 +1002,10 @@ export function salvarConversasAgora() {
   } catch { /* primeira vez / arquivo ausente */ }
 })();
 { const t = setInterval(salvarConversasAgora, 5000); (t as any).unref?.(); }
-process.on("exit", () => { try { _convSujo = true; salvarConversasAgora(); } catch {} });
+// SOF-21: a SoFIA da pasta da 2ª loja (SOFIA_COMPARTILHADA=1) carrega este arquivo e sai na
+// hora — NÃO grava as conversas ao sair: o SOFIA_DIR é o da SoFIA da outra loja, que está
+// rodando (gravaria por cima uma cópia velha, e no mesmo .tmp que ela usa).
+process.on("exit", () => { if (String(process.env.SOFIA_COMPARTILHADA || "").trim() === "1") return; try { _convSujo = true; salvarConversasAgora(); } catch {} });
 
 // Encerramento MANUAL de conversa (painel → sofia-encerradas.json). Guarda
 // { "<chave>": <em> }. Quando o painel encerra uma conversa à mão, a próxima

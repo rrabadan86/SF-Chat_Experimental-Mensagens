@@ -260,6 +260,10 @@ test('NOV-04 a SoFIA da pasta da 2ª loja nunca sobe (duas conexões desfariam o
   assert.ok(guarda < li.indexOf('const client = new Client('), 'antes de criar o WhatsApp');
   assert.ok(guarda < li.indexOf('setInterval('), 'antes de qualquer fila');
   assert.match(li.slice(guarda, guarda + 900), /\["delete", String\(process\.env\.pm_id\)\]/, 'e se tira do pm2 (sem laço de reinício)');
+  // os módulos importados rodam ANTES da guarda (import sobe): ao sair, nada grava no SOFIA_DIR da outra loja
+  const so = fs.readFileSync(path.join(raiz, 'ChatBot', 'sofia.ts'), 'utf8');
+  assert.match(so, /process\.on\("exit", \(\) => \{ if \(String\(process\.env\.SOFIA_COMPARTILHADA \|\| ""\)\.trim\(\) === "1"\) return;/, 'não grava as conversas da outra loja ao sair');
+  assert.ok(li.indexOf('process.on("exit"') > guarda, 'o gravador de saída do listener fica depois da guarda');
   const sh = fs.readFileSync(path.join(raiz, 'Experimental', 'setup-novo-studio.sh'), 'utf8');
   assert.match(sh, /if \[ "\$\(envget SOFIA_COMPARTILHADA "\$CHATBOT_DIR\/\.env"\)" = "1" \]; then\n\s*echo "[^"]*não subo a SoFIA desta pasta\."\n\s*else\n\s*\( cd "\$CHATBOT_DIR" && pm2 start npm --name "\$P_SOFIA"/, 'o setup (inclusive no "Continuar") não sobe a SoFIA marcada');
   const ts = fs.readFileSync(path.join(raiz, 'ChatBot', 'sofia.ts'), 'utf8');
@@ -362,4 +366,26 @@ test('SOF-21 etiqueta da unidade renomeada no painel: os contatos passam para a 
   const src = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'painel-mensagens.js'), 'utf8');
   const ini = src.indexOf("url === '/sofia/unidades') {"), trecho = src.slice(ini, ini + 1500);
   assert.match(trecho, /a\.tag !== d\.tag\) contatos\.renomearTag\(a\.tag, d\.tag\)/);
+});
+
+test('SOF-21 filas divididas (dois painéis e a SoFIA pegam da mesma fila): o arquivo temporário de cada um tem o número do processo', () => {
+  const ed = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'sofia-editor.js'), 'utf8');
+  const li = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'ChatBot', 'sofia-listener.ts'), 'utf8');
+  assert.ok(!/\+ Date\.now\(\) \+ '\.proc'/.test(ed.replace(/process\.pid \+ '\.' \+ Date\.now\(\) \+ '\.proc'/g, '')), 'painel: nenhum temporário só com a hora');
+  assert.ok(!/\+ Date\.now\(\) \+ "\.proc"/.test(li.replace(/process\.pid \+ "\." \+ Date\.now\(\) \+ "\.proc"/g, '')), 'SoFIA: nenhum temporário só com a hora');
+});
+
+test('SOF-21 resultados dos agendamentos (os painéis das lojas e a SoFIA gravam no mesmo arquivo): gravação atômica e a SoFIA não apaga o que um painel gravou enquanto ela agendava', () => {
+  comAmb((amb) => {
+    const ed = amb.req('sofia-editor');
+    ed.gravarAgendarResultId('a1', { ok: true });
+    ed.gravarAgendarResultId('b2', { lotada: true });
+    const r = JSON.parse(fs.readFileSync(path.join(amb.sofia, 'sofia-agendar-result.json'), 'utf8'));
+    assert.deepStrictEqual(Object.keys(r).sort(), ['a1', 'b2']);
+    assert.deepStrictEqual(fs.readdirSync(amb.sofia).filter(f => /agendar-result.*\.tmp$/.test(f)), [], 'sem temporário sobrando');
+  });
+  const li = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'ChatBot', 'sofia-listener.ts'), 'utf8');
+  const g = li.slice(li.indexOf('function gravarAgendarResult('), li.indexOf('async function processarAgendarInbox'));
+  assert.match(g, /const mapa = lerAgendarResult\(\);/, 'relê o arquivo na hora de gravar');
+  assert.match(g, /fs\.renameSync\(tmp, AGENDAR_RESULT\)/, 'gravação atômica');
 });

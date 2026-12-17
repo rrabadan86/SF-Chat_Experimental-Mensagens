@@ -445,7 +445,7 @@ function consumirAgendamentos() {
   let tam = 0;
   try { tam = fs.statSync(F.agendou).size; } catch (_) { return []; }
   if (!tam) return [];
-  const tmp = F.agendou + '.' + Date.now() + '.proc';
+  const tmp = F.agendou + '.' + process.pid + '.' + Date.now() + '.proc';
   let linhas = [];
   try { fs.renameSync(F.agendou, tmp); linhas = fs.readFileSync(tmp, 'utf8').split('\n').map(l => l.trim()).filter(Boolean); fs.rmSync(tmp, { force: true }); }
   catch (_) { return []; }
@@ -468,7 +468,7 @@ function gravarRegras(obj) {
   try {
     const json = JSON.stringify(obj || {});
     if (json === _regrasCache) return false;
-    fs.writeFileSync(F.regras, json, 'utf8');
+    gravarArquivo(F.regras, json);
     _regrasCache = json;
     return true;
   } catch (_) { return false; }
@@ -479,7 +479,7 @@ function consumirEventos() {
   let tam = 0;
   try { tam = fs.statSync(F.eventos).size; } catch (_) { return []; }
   if (!tam) return [];
-  const tmp = F.eventos + '.' + Date.now() + '.proc';
+  const tmp = F.eventos + '.' + process.pid + '.' + Date.now() + '.proc';
   let linhas = [];
   try { fs.renameSync(F.eventos, tmp); linhas = fs.readFileSync(tmp, 'utf8').split('\n').map(l => l.trim()).filter(Boolean); fs.rmSync(tmp, { force: true }); }
   catch (_) { return []; }
@@ -542,7 +542,7 @@ function consumirAgendarInbox() {
   let tam = 0;
   try { tam = fs.statSync(F.agendarInbox).size; } catch (_) { return []; }
   if (!tam) return [];
-  const tmp = F.agendarInbox + '.' + Date.now() + '.proc';
+  const tmp = F.agendarInbox + '.' + process.pid + '.' + Date.now() + '.proc';
   let linhas = [];
   try { fs.renameSync(F.agendarInbox, tmp); linhas = fs.readFileSync(tmp, 'utf8').split('\n').map(l => l.trim()).filter(Boolean); fs.rmSync(tmp, { force: true }); }
   catch (_) { return []; }
@@ -565,7 +565,9 @@ function gravarAgendarResultId(id, res) {
   mapa[String(id)] = Object.assign({}, res, { em: Date.now() });
   const ids = Object.keys(mapa).sort((a, b) => ((mapa[a] && mapa[a].em) || 0) - ((mapa[b] && mapa[b].em) || 0));
   while (ids.length > 200) { delete mapa[ids.shift()]; }
-  try { fs.writeFileSync(F.agendarResult, JSON.stringify(mapa), 'utf8'); } catch (_) {}
+  // gravação atômica: o painel de cada loja e a SoFIA gravam aqui (SOF-21) — ler o arquivo pela
+  // metade virava {} e apagava o resultado de outro agendamento
+  try { const tmp = F.agendarResult + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(mapa), 'utf8'); fs.renameSync(tmp, F.agendarResult); } catch (_) {}
 }
 // Registra um agendamento concluído no feed que o painel consome p/ aplicar a tag
 // "agendou" (mesmo arquivo que a SoFIA usa). Best-effort.
@@ -979,7 +981,7 @@ function setControleHumano(chave, ativo, por) {
   }
   const estavaAtivo = !!(o[chave] && _humEm(o[chave]) + corteMs > agora);
   if (ativo) o[chave] = { por: String(por || '').trim(), em: agora }; else delete o[chave];
-  fs.writeFileSync(F.humano, JSON.stringify(o), 'utf8');
+  gravarArquivo(F.humano, JSON.stringify(o)); // atômico: a SoFIA lendo o arquivo pela metade voltaria a responder (SOF-01)
   // Marca a AÇÃO do atendente no histórico (assumir / devolver) — só nas transições.
   if (ativo && !estavaAtivo) registrarHumanoLog(chave, 'assumir', por, agora, false);
   else if (!ativo && estavaAtivo) registrarHumanoLog(chave, 'devolver', por, agora, false);
