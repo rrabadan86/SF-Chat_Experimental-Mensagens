@@ -22,12 +22,24 @@ import { Client, LocalAuth, MessageMedia } from "whatsapp-web.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as crypto from "node:crypto";
+import { spawn } from "node:child_process";
 import QRCode from "qrcode";
 import qrcodeTerminal from "qrcode-terminal";
 import qrTela from "../Experimental/src/wa-qr-tela.js";
 import cacheNavegador from "../Experimental/src/wa-cache-navegador.js";
 import aquecimento from "../Experimental/src/sofia-aquecimento.js"; // SOF-12: número em aquecimento + calma depois de conectar // SOF-08: QR pela tela nova de entrada do WhatsApp Web
 import { responderComMemoria, assumirConversa, registrarNaMemoria, drenarMidias, gerarVariacoes, gerarTextoCampanha, deveResponder, janelaSessaoMs, resumirEClassificar, fichaDaLead, simularResposta, pareceMensagemAutomatica, pareceMensagemDoSistema, gerarFollowup, classificarIntencaoTags, agendarManual, temTagSemInteresse, definirAvisoContaIA } from "./sofia";
+
+// SOF-21 / NOV-04: pasta de uma loja que usa a SoFIA de OUTRA loja deste servidor
+// (SOFIA_COMPARTILHADA=1 no ChatBot/.env, gravado na instalação). Esta SoFIA NÃO pode
+// subir: seriam duas conexões na mesma sessão do WhatsApp da outra loja (o WhatsApp
+// desfaz o vínculo) e duas SoFIAs consumindo as mesmas filas. Sai antes de tudo e se
+// tira do pm2 (senão o pm2 a subiria de novo em laço).
+if (String(process.env.SOFIA_COMPARTILHADA || "").trim() === "1") {
+  console.log("🤝 SOFIA_COMPARTILHADA=1: esta loja usa a SoFIA de outra loja deste servidor — esta SoFIA não sobe.");
+  try { if (process.env.pm_id !== undefined) spawn(process.env.PM2_BIN || "pm2", ["delete", String(process.env.pm_id)], { detached: true, stdio: "ignore" }).unref(); } catch { /* sem pm2 */ }
+  process.exit(0);
+}
 
 // Pasta dos arquivos da Sofia. Por padrão, a pasta de trabalho (comportamento
 // atual). Se SOFIA_DIR estiver definida, usa ela — permite guardar prompt/estado
