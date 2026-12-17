@@ -22,6 +22,17 @@ const dotenv = require('dotenv');
 const NOME_ARQ = 'sofia-unidades.json';
 const arquivo = (dir) => path.join(dir || process.env.SOFIA_DIR || process.cwd(), NOME_ARQ);
 
+// Mídia de uma loja (a SoFIA ENVIA o arquivo para a lead): link só http(s); imagem só
+// http(s) ou um arquivo de imagem DENTRO da pasta da SoFIA — nunca outro arquivo do servidor.
+function midiaSegura(k, v, dirSofia) {
+  const s = String(v || '').trim();
+  if (!s || /[\r\n]/.test(s)) return '';
+  if (/^https?:\/\/\S+$/i.test(s)) return s;
+  if (/_link$/.test(k)) return '';
+  const base = path.resolve(dirSofia || process.env.SOFIA_DIR || process.cwd());
+  const abs = path.resolve(s);
+  return path.isAbsolute(s) && abs.startsWith(base + path.sep) && /\.(png|jpe?g|webp|gif)$/i.test(abs) ? abs : '';
+}
 function envDe(arq) { try { return dotenv.parse(fs.readFileSync(arq)); } catch (_) { return {}; } }
 function normNome(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
 const soDig = (s) => String(s || '').replace(/\D/g, '');
@@ -56,7 +67,7 @@ function lerUnidades(opc = {}) {
     if (!slotsUrl) slotsUrl = bookUrl.replace(/\/api\/book-sofia\/?$/, '/api/slots');
     const m = (u && typeof u.midias === 'object' && u.midias) || {};
     const midias = {};
-    for (const k of ['grade_imagem', 'grade_link', 'precos_imagem', 'precos_link']) if (m[k]) midias[k] = String(m[k]);
+    for (const k of ['grade_imagem', 'grade_link', 'precos_imagem', 'precos_link']) { const v = midiaSegura(k, m[k], path.dirname(arq)); if (v) midias[k] = v; }
     ids.add(id);
     out.push({ id, nome, principal, bookUrl, slotsUrl, token, recepcao: soDig(u && u.recepcao), tag: String((u && u.tag) || nome).trim(), pasta, expDir: path.join(pasta, 'Experimental'), midias });
   }
@@ -115,6 +126,27 @@ function eventoDaLoja(unidade, modo = modoPainel()) {
 }
 
 /**
+ * SOF-21: para quem vai um aviso automático de etiqueta (a configuração das etiquetas é
+ * dividida, com UM número por etiqueta). Com duas lojas, vai para a recepção da loja do
+ * evento (agendamento) ou, sem ela, da etiqueta de loja do contato; sem loja nenhuma, o
+ * número configurado (o da principal). Loja que não é a principal e está sem recepção
+ * cadastrada → '' (não avisa a outra loja).
+ */
+function destinoAviso({ numero, tags, unidadeId } = {}, modo = modoPainel()) {
+  const n = soDig(numero);
+  if (!modo.compartilhada || !n) return n;
+  const id = normNome(unidadeId).replace(/ /g, '');
+  let u = id ? modo.lista.find((x) => x.id === id) || null : null;
+  if (!u) {
+    const t = new Set((tags || []).map(normNome));
+    const c = modo.lista.filter((x) => t.has(normNome(x.tag)));
+    if (c.length === 1) u = c[0];
+  }
+  if (!u) return n;
+  return u.recepcao || (u.principal ? n : '');
+}
+
+/**
  * SOF-21: de que loja é esta ALUNA (contrato ativo), procurando o telefone no Fitily de
  * cada loja (a chave do Experimental/.env de cada uma; só leitura, /contacts).
  * Devolve as lojas onde ela é aluna — [] se em nenhuma ou se não deu para ler.
@@ -125,8 +157,11 @@ async function lojasDaAlunaNoFitily(telefone, lista, contatoFn) {
   const ler = contatoFn || ((t, opc) => require('./fitily-api').contato(t, opc));
   const out = [];
   for (const u of lista) {
+    const arqEnv = path.join(u.expDir, '.env');
+    // sem a chave DESTA loja no .env dela, não consulta (nunca com a chave de outra loja)
+    if (!contatoFn) { let k = ''; try { k = require('./env-arquivo').ler('FITILY_API_KEY', arqEnv); } catch (_) {} if (!k) continue; }
     try {
-      const c = await ler(tel, { arq: path.join(u.expDir, '.env'), tentativas: 1, timeoutMs: 8000 });
+      const c = await ler(tel, { arq: arqEnv, tentativas: 1, timeoutMs: 8000 });
       if (c && c.kind === 'aluna') out.push(u);
     } catch (_) { /* sem chave / fora do ar: essa loja não conta */ }
   }
@@ -156,7 +191,13 @@ function salvarEdicao(edicao, opc = {}) {
     u.recepcao = rec;
     if (!u.principal) {
       const m = {};
-      for (const k of ['grade_imagem', 'grade_link', 'precos_imagem', 'precos_link']) { const v = String(e[k] || '').trim(); if (/[\r\n]/.test(v)) return { ok: false, erro: 'Link inválido.', campo: `un_${id}_${k}` }; if (v) m[k] = v.slice(0, 500); }
+      for (const k of ['grade_imagem', 'grade_link', 'precos_imagem', 'precos_link']) {
+        const bruto = String(e[k] || '').trim();
+        if (!bruto) continue;
+        const v = midiaSegura(k, bruto.slice(0, 500), path.dirname(arq));
+        if (!v) return { ok: false, erro: /_link$/.test(k) ? `${nome}: o link precisa começar com https://` : `${nome}: a imagem precisa ser um endereço https:// ou uma imagem (.png, .jpg, .webp) dentro da pasta da SoFIA.`, campo: `un_${id}_${k}` };
+        m[k] = v;
+      }
       u.midias = m;
     }
   }
@@ -171,4 +212,4 @@ function paraEdicao(opc = {}) {
     .map((u) => ({ id: normNome(u.id).replace(/ /g, ''), nome: String(u.nome), tag: String(u.tag || u.nome), recepcao: soDig(u.recepcao), principal: !!u.principal, pasta: String(u.pasta || ''), midias: (u.midias && typeof u.midias === 'object') ? u.midias : {} }));
 }
 
-module.exports = { NOME_ARQ, arquivo, lerUnidades, acharUnidade, normNome, semSegredo, modoPainel, daLoja, eventoDaLoja, lojasDaAlunaNoFitily, salvarEdicao, paraEdicao };
+module.exports = { midiaSegura, NOME_ARQ, arquivo, lerUnidades, acharUnidade, normNome, semSegredo, modoPainel, daLoja, eventoDaLoja, destinoAviso, lojasDaAlunaNoFitily, salvarEdicao, paraEdicao };

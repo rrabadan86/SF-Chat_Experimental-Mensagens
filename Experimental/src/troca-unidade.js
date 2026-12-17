@@ -59,7 +59,8 @@ function conferirBilhete(t, { aqui, conhecidas, k, agora = Date.now(), usados = 
   if (sig.length !== esp.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(esp))) return nao('assinatura');
   let o; try { o = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')); } catch (_) { return nao('formato'); }
   if (!o || typeof o !== 'object') return nao('formato');
-  if (!(o.exp > agora) || o.exp > agora + VALIDADE_MS + 5000) return nao('vencido');
+  // folga de 30 s para relógios de servidores diferentes um pouco fora de hora
+  if (!(o.exp > agora - 30000) || o.exp > agora + VALIDADE_MS + 30000) return nao('vencido');
   if (o.para !== aqui) return nao('destino');
   if (!(conhecidas || []).includes(o.de) || o.de === aqui) return nao('origem');
   for (const [n, ate] of usados) if (ate < agora) usados.delete(n);

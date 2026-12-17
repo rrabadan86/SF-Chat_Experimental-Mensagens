@@ -212,3 +212,38 @@ test('SOF-21 simulador do painel: as ferramentas não leem nem gravam a unidade 
   assert.match(ts, /unidadeDaConversa\(unidade, !!__sim\)/);
   assert.match(ts, /sofia-unidades\.json existe, mas sem 2 unidades válidas/, 'arquivo incompleto avisa no log');
 });
+
+test('SOF-21 aviso automático de etiqueta: vai para a recepção da loja do agendamento (ou da etiqueta do contato) — nunca para a outra loja', () => {
+  comAmb((amb) => {
+    const su = amb.req('sofia-unidades');
+    const m = su.modoPainel();
+    const num = '5561988887777'; // o número configurado na etiqueta (um só, dividido)
+    assert.strictEqual(su.destinoAviso({ numero: num, unidadeId: 'an2' }, m), '5561999990002', 'agendou na loja 2 → recepção da loja 2');
+    assert.strictEqual(su.destinoAviso({ numero: num, unidadeId: 'an1' }, m), '5561999990001');
+    assert.strictEqual(su.destinoAviso({ numero: num, tags: ['AN2'] }, m), '5561999990002', 'sem evento: pela etiqueta do contato');
+    assert.strictEqual(su.destinoAviso({ numero: num, tags: [] }, m), num, 'sem loja: o número configurado (principal)');
+    assert.strictEqual(su.destinoAviso({ numero: num, tags: ['AN1', 'AN2'] }, m), num, 'nas duas: o configurado');
+    const semRec = { ...m, lista: m.lista.map(u => ({ ...u, recepcao: '' })) };
+    assert.strictEqual(su.destinoAviso({ numero: num, unidadeId: 'an2' }, semRec), '', 'loja 2 sem recepção: não avisa a loja 1');
+    assert.strictEqual(su.destinoAviso({ numero: num, unidadeId: 'an1' }, semRec), num, 'principal sem recepção: o configurado');
+    assert.strictEqual(su.destinoAviso({ numero: num, unidadeId: 'an2' }, { compartilhada: false }), num, 'loja de hoje: nada muda');
+  });
+  const auto = fs.readFileSync(path.resolve(__dirname, '..', '..', 'src', 'painel-automacao.js'), 'utf8');
+  assert.match(auto, /avisarWpp = require\('\.\/sofia-unidades'\)\.destinoAviso\(\{ numero: avisarWpp, tags: tagsCt, unidadeId: unidade \}\);/);
+  assert.match(auto, /unidade: ev\.unidade \|\| minhaUnidade \}\);/);
+});
+
+test('SOF-21 mídias de uma loja: só link https ou imagem dentro da pasta da SoFIA (a SoFIA envia o arquivo para a lead)', () => {
+  comAmb((amb) => {
+    const su = amb.req('sofia-unidades');
+    const img = path.join(amb.sofia, 'midias', 'grade-an2.png');
+    assert.strictEqual(su.midiaSegura('grade_imagem', 'https://exemplo.com.br/g.png', amb.sofia), 'https://exemplo.com.br/g.png');
+    assert.strictEqual(su.midiaSegura('grade_imagem', img, amb.sofia), img);
+    assert.strictEqual(su.midiaSegura('grade_imagem', path.join(amb.exp, '.env'), amb.sofia), '', 'arquivo do servidor: não');
+    assert.strictEqual(su.midiaSegura('grade_imagem', path.join(amb.sofia, '..', 'x.png'), amb.sofia), '', 'fora da pasta: não');
+    assert.strictEqual(su.midiaSegura('grade_imagem', path.join(amb.sofia, 'prompt.txt'), amb.sofia), '', 'não é imagem: não');
+    assert.strictEqual(su.midiaSegura('grade_link', '/root/qualquer', amb.sofia), '', 'link só https');
+    const r = su.salvarEdicao({ an2: { nome: 'Asa Norte 2', grade_imagem: '/root/SF-Chat_Experimental-Mensagens/Experimental/.env' } });
+    assert.strictEqual(r.ok, false); assert.strictEqual(r.campo, 'un_an2_grade_imagem');
+  });
+});

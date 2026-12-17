@@ -21,7 +21,9 @@ test('PAI-17 bilhete da troca de unidade: vale uma vez, só para o destino, de o
     const usados = new Map();
     assert.deepStrictEqual(conf(b1, { usados }), { ok: true, usuario: 'gestor', admin: false, de: A });
     assert.strictEqual(conf(b1, { usados }).motivo, 'repetido', 'o mesmo bilhete não entra duas vezes');
-    assert.strictEqual(conf(b1, { agora: agora + 61000 }).motivo, 'vencido');
+    assert.strictEqual(conf(b1, { agora: agora + 91000 }).motivo, 'vencido', '60 s + 30 s de folga de relógio');
+    assert.strictEqual(conf(t.criarBilhete({ usuario: 'gestor', de: A, para: B, k: K, agora: agora + 20000 })).ok, true, 'relógio da origem 20 s adiantado ainda entra');
+    assert.strictEqual(conf(t.criarBilhete({ usuario: 'gestor', de: A, para: B, k: K, agora: agora + 40000 })).motivo, 'vencido', 'mais de 30 s adiantado: não');
     assert.strictEqual(conf(b1, { aqui: C }).motivo, 'destino', 'bilhete para B não abre C');
     assert.strictEqual(conf(b1, { conhecidas: [B] }).motivo, 'origem', 'origem fora da lista desta unidade');
     assert.strictEqual(conf(b1, { k: K + 'x' }).motivo, 'assinatura', 'chave diferente não vale');
