@@ -491,7 +491,7 @@ function lerToken(tok) {
   const [payload, sig] = String(tok || '').split('.');
   if (!payload || !sig) return null;
   const esperado = assinar(payload);
-  if (sig.length !== esperado.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(esperado))) return null;
+  { const bs = Buffer.from(sig), be = Buffer.from(esperado); if (bs.length !== be.length || !crypto.timingSafeEqual(bs, be)) return null; } // bytes (acento = 2 bytes: comparar o texto lançava erro)
   let o; try { o = JSON.parse(Buffer.from(payload.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')); } catch (_) { return null; }
   if (!o || !o.t || !o.exp || Date.now() > o.exp) return null;
   return o.t;
@@ -593,7 +593,7 @@ function empresaDoAparelho(tok) {
   const [payload, sig] = String(tok || '').split('.');
   if (!payload || !sig) return null;
   const esperado = assinar('empresa:' + payload);
-  if (sig.length !== esperado.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(esperado))) return null;
+  { const bs = Buffer.from(sig), be = Buffer.from(esperado); if (bs.length !== be.length || !crypto.timingSafeEqual(bs, be)) return null; } // bytes (acento = 2 bytes: comparar o texto lançava erro)
   let o; try { o = JSON.parse(Buffer.from(payload.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')); } catch (_) { return null; }
   if (!o || !o.e || !o.exp || Date.now() > o.exp) return null;
   const r = obter(o.e);

@@ -163,6 +163,9 @@ test('NOV-04 instalação: a 2ª loja é ligada à SoFIA da 1ª (unidades, .env 
     assert.match(cmd, /--principal '\/root\/SF-Chat_Experimental-Mensagens' --pm2-sofia "\$PSOFIA" --recepcao '5561999990002'/);
     assert.match(cmd, /pm2 delete 'asanorte2-sofia'/, 'a SoFIA da pasta nova não roda');
     assert.match(cmd, /pm2 restart "\$PSOFIA" --update-env/);
+    assert.match(cmd, /\| tail -n 1\)"/, 'só a última linha vira o nome da SoFIA');
+    assert.match(cmd, /case "\$PSOFIA" in ''\|/, 'sem o nome da SoFIA principal, para antes de ligar');
+    assert.strictEqual(require('child_process').spawnSync('bash', ['-n'], { input: cmd }).status, 0, 'o comando é bash válido');
     assert.ok(!rem.comandoInstalacao({ ...d, sofiaCompartilhada: false }).includes('sofia-juntar-loja'), 'sem a opção, nada muda');
     assert.ok(rem.validar({ ...d, segundaLoja: false }).some(e => e.campo === 'sofiaCompartilhada'), 'só na 2ª loja do servidor');
     assert.ok(rem.validar({ ...d, recepcaoSofia: '12a' }).some(e => e.campo === 'recepcaoSofia'));

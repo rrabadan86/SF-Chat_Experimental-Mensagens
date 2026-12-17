@@ -81,7 +81,7 @@ function lerToken(tok) {
   if (i < 0) return null;
   const payload = tok.slice(0, i), sig = tok.slice(i + 1);
   const esperado = assinar(payload);
-  if (sig.length !== esperado.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(esperado))) return null;
+  { const bs = Buffer.from(sig), be = Buffer.from(esperado); if (bs.length !== be.length || !crypto.timingSafeEqual(bs, be)) return null; } // bytes (acento = 2 bytes: comparar o texto lançava erro)
   let o; try { o = JSON.parse(Buffer.from(payload.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')); } catch (_) { return null; }
   if (!o || !o.u || !o.exp || Date.now() > o.exp) return null;
   return o;
