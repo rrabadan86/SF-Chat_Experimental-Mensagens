@@ -9,8 +9,9 @@ const acessos = require('./acessos');
 const auditoria = require('./auditoria');
 const E = require('./painel-estado');
 const unidadesRede = require('./unidades-rede');
+const troca = require('./troca-unidade');
 const {
-  esc, USER, ADMIN_EMAIL, uiTopo, chrome, fmtTel,
+  esc, USER, ADMIN_EMAIL, uiTopo, chrome, fmtTel, infoI,
 } = require('./painel-base');
 const { uiTabela } = require('./painel-componentes');
 
@@ -63,7 +64,7 @@ const ROT_ACAO = Object.assign({}, ROT_ACAO_EXTRA, {
     'sofia.ligar': '▶️ Ligou a SoFIA', 'sofia.pausar': '⏸️ Pausou a SoFIA', 'sofia.reiniciar': '🔄 Reiniciou a SoFIA',
     'sofia.desconectar': '📴 Desconectou WhatsApp da SoFIA', 'sofia.config': '⚙️ Salvou configuração/prompt', 'sofia.nao-responder': '🔕 Atualizou "não responder"', 'sofia.alunas': '🎓 Atualizou regras das alunas', 'sofia.prompt-download': '⬇️ Baixou o prompt',
     'robo.reiniciar': '🔄 Reiniciou o robô', 'robo.desconectar': '📴 Desconectou WhatsApp do robô',
-    'perfil.criar': '👤 Criou usuário', 'perfil.excluir': '🗑️ Excluiu usuário', 'perfil.telas': '🔑 Mudou telas de acesso',
+    'perfil.criar': '👤 Criou usuário', 'perfil.excluir': '🗑️ Excluiu usuário', 'perfil.telas': '🔑 Mudou telas de acesso', 'perfil.unidades-usuario': '🔀 Mudou unidades do usuário', 'unidade.trocar': '🔀 Trocou de unidade', 'login.rede': '🔀 Entrou vindo de outra unidade', 'rede.chave': '🔑 Chave da rede',
     'perfil.senha': '🔑 Redefiniu senha', 'perfil.email': '📧 Alterou e-mail', 'perfil.admin': '👑 Mudou administrador',
     'perfil.sessao': '⏲️ Mudou duração da sessão', 'perfil.sessao-encerrar': '🚪 Encerrou uma sessão',
     'slimclub.aprovar': '🤝 Aprovou cadastro do Slim Club', 'slimclub.recusar': '🚫 Recusou cadastro do Slim Club', 'slimclub.pendente': '↩️ Voltou cadastro do Slim Club para pendente',
@@ -143,6 +144,7 @@ function paginaPerfis(aviso, erro, view, filtroAud = {}) {
     return linha + gs;
   };
 
+  const unRede = unidadesRede.ler(); // PAI-17: unidades que cada usuário pode abrir no "Trocar de unidade"
   const cardsUsuarios = lista.length ? lista.map(u => `
     <details class="card" style="margin-bottom:8px">
       <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 0;user-select:none">
@@ -172,6 +174,12 @@ function paginaPerfis(aviso, erro, view, filtroAud = {}) {
         </div>
       </form>
       <form method="POST" action="/perfis/senha" id="sn-${esc(u.usuario)}" style="display:none"><input type="hidden" name="usuario" value="${esc(u.usuario)}"></form>
+      ${!u.admin && unRede.length >= 2 ? `<form method="POST" action="/perfis/unidades-usuario" style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--linha)">
+        <input type="hidden" name="usuario" value="${esc(u.usuario)}">
+        <label style="margin:0 0 6px">🔀 Pode trocar para estas unidades ${infoI('Só as unidades marcadas aparecem no <b>Trocar de unidade</b> desta pessoa. Nada marcado: o botão não aparece. A pessoa precisa ter um usuário com o <b>mesmo nome</b> na outra unidade; lá valem as permissões de lá.')}</label>
+        <div style="display:flex;flex-wrap:wrap;gap:6px 18px">${unRede.map(x => `<label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:var(--fs-sm);cursor:pointer"><input type="checkbox" name="unidades" value="${esc(x.url)}"${(u.unidades || []).includes(x.url) ? ' checked' : ''} style="width:15px;height:15px;margin:0"> ${esc(x.nome)}</label>`).join('')}</div>
+        <button type="submit" class="reset" style="padding:6px 13px;margin-top:8px">Salvar unidades</button>
+      </form>` : ''}
     </details>`).join('') : '<p class="vazio">Nenhum usuário criado ainda. Crie o primeiro abaixo.</p>';
 
   // Rótulos amigáveis das ações auditadas (código estável → texto com ícone).
@@ -278,8 +286,27 @@ function paginaPerfis(aviso, erro, view, filtroAud = {}) {
         <div class="ui-linha" style="margin-top:12px"><button class="ui-btn" type="submit">Salvar lista</button>
           <a class="ui-btn sec" href="/unidades" target="_blank" rel="noopener">Abrir a tela de acesso ↗</a></div>
       </form>
-      <p class="quando" style="margin:14px 0 0">A tela <b>/unidades</b> deste painel mostra essas unidades: você escolhe uma, digita usuário e senha, e entra no painel dela. <b>Quem confere a senha é a própria unidade</b> — esta lista só diz para onde enviar o login, por isso o endereço precisa ser <b>https</b>. Para a troca funcionar a partir das outras unidades, cole a mesma lista em <b>Perfis → Unidades</b> de cada uma. A tela de acesso é pública (como a de login): mostra os nomes e os endereços, nada mais.</p>
-    </div>`;
+      <p class="quando" style="margin:14px 0 0">Quem vê o <b>🔀 Trocar de unidade</b>: o admin vai para qualquer unidade da lista; os outros usuários só para as unidades marcadas no cadastro deles (Perfis → Usuários).</p>
+      <p class="quando" style="margin:8px 0 0">A tela <b>/unidades</b> deste painel mostra essas unidades: você escolhe uma, digita usuário e senha, e entra no painel dela. <b>Quem confere a senha é a própria unidade</b> — esta lista só diz para onde enviar o login, por isso o endereço precisa ser <b>https</b>. Para a troca funcionar a partir das outras unidades, cole a mesma lista em <b>Perfis → Unidades</b> de cada uma. A tela de acesso é pública (como a de login): mostra os nomes e os endereços, nada mais.</p>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>🔑 Chave da rede</b> ${infoI('Com a <b>mesma chave</b> nas unidades, quem troca de unidade entra direto, <b>sem digitar a senha</b>. Gere a chave numa unidade, copie e cole nas outras (Perfis → Unidades de cada uma). Sem chave, a outra unidade pede usuário e senha. A chave fica no <b>.env</b> e esta tela nunca a mostra de novo.')}
+        <span class="sd-pill ${troca.temChave() ? 'sd-ok">configurada' : 'sd-warn">não configurada'}</span></div>
+      <form id="redeForm" class="ui-linha" style="margin-top:10px;gap:8px;flex-wrap:wrap" onsubmit="return redeSalvar(event,false)">
+        <input type="password" id="redeChave" name="chave" autocomplete="off" spellcheck="false" placeholder="colar a chave gerada na outra unidade" style="flex:1;min-width:220px">
+        <button class="ui-btn" type="submit">Salvar chave</button>
+        <button class="ui-btn sec" type="button" onclick="redeSalvar(event,true)">Gerar chave nova</button>
+      </form>
+      <div id="redeNova" style="display:none;margin-top:10px"><p class="quando" style="margin:0 0 6px">Copie agora e cole em Perfis → Unidades das outras unidades — ela não aparece de novo:</p>
+        <code id="redeNovaTx" style="display:block;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--linha);border-radius:8px;padding:8px 10px"></code></div>
+    </div>
+    <script>function redeSalvar(ev,gerar){ev.preventDefault();var f=document.getElementById('redeForm');
+      if(gerar&&!confirm('Gerar uma chave nova? As outras unidades precisam receber a nova chave para a troca sem senha continuar funcionando.'))return false;
+      var b=new URLSearchParams();if(gerar)b.set('gerar','1');else b.set('chave',document.getElementById('redeChave').value);
+      fetch('/perfis/rede-chave',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b.toString()}).then(function(r){return r.json()}).then(function(j){
+        if(!sfSalvou(j,f))return; document.getElementById('redeChave').value='';
+        if(j.chave){document.getElementById('redeNovaTx').textContent=j.chave;document.getElementById('redeNova').style.display='block';}else{location.href='/perfis?view=unidades&ok=rede-chave';}
+      }).catch(function(){sfErroSalvar('Não consegui salvar agora. Tente de novo.',{form:f});});return false;}</script>`;
   const corpo = `<div class="wrap">
     ${aviso ? `<div class="aviso${erro ? ' err' : ''}">${esc(aviso)}</div>` : ''}
     ${subnavPerfis(view)}

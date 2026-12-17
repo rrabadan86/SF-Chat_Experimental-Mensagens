@@ -998,7 +998,7 @@ function pesLateral(ativo) {
     ${podeSaude ? a('/saude', '🩺 Saúde do sistema' + selo) : ''}
     ${sess.admin ? a('/perfis', '👤 Perfis e acessos') : ''}
     ${temNotif ? a('/notificacoes', '🔔 Notificações') : ''}
-    ${sess.admin && (() => { try { return require('./unidades-rede').ler().length >= 2; } catch (_) { return false; } })() ? a('/unidades', '🔀 Trocar de unidade') : ''}
+    ${podeTrocarUnidade(sess) ? a('/trocar-unidade', '🔀 Trocar de unidade') : ''}
     <div class="sl-user">${avatar(sess.usuario)}<div style="min-width:0;flex:1"><b>${esc(sess.usuario)}</b><small>${esc(config.STUDIO_NOME || '')}</small></div><a href="/logout" class="sl-sair" title="Sair da conta">↪ Sair</a></div>
   </div>`;
 }
@@ -1040,7 +1040,7 @@ function menuConta(ativo) {
       <div class="conta-cab">${avatar(sess.usuario)}<div><b>${esc(sess.usuario)}</b><span>${papel}${studio ? ' · ' + studio : ''}</span></div></div>
       ${podeSaude ? `<a href="/saude"${ativo === 'saude' ? ' class="on"' : ''}>🩺 Saúde do sistema ${sc ? PILL[sc] : ''}</a>` : ''}
       ${sess.admin ? `<a href="/perfis"${ativo === 'perfis' ? ' class="on"' : ''}>👤 Perfis e acessos</a>` : ''}
-      ${sess.admin && (() => { try { return require('./unidades-rede').ler().length >= 2; } catch (_) { return false; } })() ? '<a href="/unidades">🔀 Trocar de unidade</a>' : ''}
+      ${podeTrocarUnidade(sess) ? `<a href="/trocar-unidade"${ativo === 'trocar' ? ' class="on"' : ''}>🔀 Trocar de unidade</a>` : ''}
       ${temNotif ? `<a href="/notificacoes"${ativo === 'notificacoes' ? ' class="on"' : ''}>🔔 Notificações</a>` : ''}
       <a href="/politicadeprivacidade" target="_blank" rel="noopener">📄 Política de privacidade <span style="margin-left:auto;color:var(--faint);font-weight:500">↗</span></a>
       <div class="conta-sep"></div>
@@ -1129,6 +1129,18 @@ window.addEventListener('scroll',function(){var a=document.activeElement;if(a&&a
 // Painel como app instalável: manifesto, cor da barra do celular e ícone do iPhone
 // (em todas as telas, inclusive a de login — é o que deixa "Instalar app" aparecer).
 const HEAD_APP = '<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0e6e6b"><link rel="apple-touch-icon" href="/app-icone-180.png?v=2"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SlimFit">';
+// PAI-17: o botão "🔀 Trocar de unidade" aparece para o admin (com 2+ unidades na lista)
+// e para quem tem alguma unidade liberada no cadastro (Perfis → Usuários).
+function podeTrocarUnidade(sess) {
+  if (!sess) return false;
+  try {
+    const lista = require('./unidades-rede').ler();
+    if (sess.admin) return lista.length >= 2;
+    const urls = new Set(lista.map(u => u.url));
+    const u = require('./usuarios').obter(sess.usuario);
+    return !!(u && (u.unidades || []).some(x => urls.has(x)));
+  } catch (_) { return false; }
+}
 function chrome(titSubtitulo, ativo, corpo) {
   return `<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${HEAD_APP}

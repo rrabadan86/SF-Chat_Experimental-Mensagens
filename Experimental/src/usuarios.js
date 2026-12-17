@@ -96,7 +96,7 @@ function conferirSenha(senha, armazenado) {
 }
 
 // ── API pública (só o essencial; sem devolver o hash) ───────────────────────
-function semSenha(c) { return { usuario: c.usuario, email: c.email || '', admin: !!c.admin, telas: c.telas || [], criadoEm: c.criadoEm, atualizadoEm: c.atualizadoEm, trocarSenha: !!c.trocarSenha }; }
+function semSenha(c) { return { usuario: c.usuario, email: c.email || '', admin: !!c.admin, telas: c.telas || [], unidades: Array.isArray(c.unidades) ? c.unidades : [], criadoEm: c.criadoEm, atualizadoEm: c.atualizadoEm, trocarSenha: !!c.trocarSenha }; }
 
 function listar() {
   return Object.values(carregar()).map(semSenha).sort((a, b) => a.usuario.localeCompare(b.usuario, 'pt-BR'));
@@ -159,6 +159,16 @@ function definirTelas(usuario, telas) {
   map[u].telas = limparTelas(telas); map[u].atualizadoEm = Date.now();
   salvar(map); return true;
 }
+// PAI-17: para quais unidades da rede (endereços de Perfis → Unidades) a pessoa pode ir
+// pelo "🔀 Trocar de unidade". Endereço que não está na lista é descartado.
+function definirUnidades(usuario, urls, conhecidas) {
+  const map = carregar(); const u = normU(usuario);
+  if (!map[u]) return false;
+  const ok = new Set((conhecidas || []).map(String));
+  map[u].unidades = [...new Set((urls || []).map(String))].filter(x => ok.has(x));
+  map[u].atualizadoEm = Date.now();
+  salvar(map); return true;
+}
 // O admin redefine a senha de alguém: a pessoa troca de novo no próximo acesso (PAI-12).
 function definirSenha(usuario, senha) {
   if (!senha || String(senha).length < 4) throw new Error('A senha precisa de pelo menos 4 caracteres.');
@@ -194,5 +204,5 @@ function verificar(usuario, senha) {
 
 module.exports = {
   TELAS, TELAS_KEYS, normU, normEmail, emailValido, listar, existe, obter, criar,
-  definirTelas, definirSenha, trocarPropriaSenha, SENHA_MIN_PROPRIA, definirEmail, definirAdmin, porEmail, remover, verificar, ARQUIVO,
+  definirTelas, definirUnidades, definirSenha, trocarPropriaSenha, SENHA_MIN_PROPRIA, definirEmail, definirAdmin, porEmail, remover, verificar, ARQUIVO,
 };
