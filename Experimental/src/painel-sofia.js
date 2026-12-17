@@ -72,6 +72,13 @@ function lerEnvVar(nome, arq) {
 }
 // SOF-21: SoFIA de duas ou mais lojas — nome, etiqueta, recepção e imagens de cada loja
 // (só admin; só aparece quando esta SoFIA atende mais de uma loja).
+// SOF-21: painel da loja que NÃO é a principal — a SoFIA roda na outra loja.
+function avisoSofiaCompartilhada() {
+  const m = require('./sofia-unidades').modoPainel();
+  if (!m.compartilhada || m.principal) return '';
+  const p = m.lista.find((u) => u.principal);
+  return `<div class="aviso" style="margin:0 0 12px">🤝 Esta SoFIA é <b>a mesma da ${esc((p && p.nome) || 'loja principal')}</b> e atende as duas lojas. O que você mudar aqui (prompt, regras, campanhas) <b>vale para as duas</b>. A <b>chave da IA</b>, a <b>conexão (QR)</b> e o <b>reinício</b> da SoFIA ficam no painel da ${esc((p && p.nome) || 'loja principal')}.</div>`;
+}
 function cardUnidadesSofia() {
   const su = require('./sofia-unidades');
   if (!su.modoPainel().compartilhada || !(E._navSess && E._navSess.admin)) return '';
@@ -2394,6 +2401,7 @@ function paginaSofia(aviso, erro) {
     ${aviso ? `<div class="aviso${erro ? ' err' : ''}">${esc(aviso)}</div>` : ''}
     ${subnavSofia('config')}
     ${uiTopo({ titulo: 'Configuração da SoFIA', sub: 'O WhatsApp dela, como ela conversa, o que ela sabe sobre o Studio e quando passa a conversa para a recepção.' })}
+    ${avisoSofiaCompartilhada()}
 
     <div class="sec-t">Conexão do WhatsApp da SoFIA <small style="font-weight:600;color:var(--cinza)">(número próprio, diferente do robô)</small></div>
     <div id="sofiaWa">${blocoSofiaWa()}</div>

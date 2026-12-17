@@ -56,7 +56,7 @@ function _conversaEmAndamento(tel) {
   return false;
 }
 // Aplica UMA tag a um contato e (se configurado) enfileira o aviso por WhatsApp.
-function aplicarAutomacao({ telefone, nome, tag, avisarWpp, motivo, extra, canal, em }) {
+function aplicarAutomacao({ telefone, nome, tag, avisarWpp, motivo, extra, canal, em, unidade }) {
   const tel = String(telefone || '').replace(/\D/g, '');
   if (!tel || !tag) return;
   // Gatilho 'novo' (lead novo → "Contato inicial"): se a pessoa JÁ está no CRM
@@ -90,6 +90,13 @@ function aplicarAutomacao({ telefone, nome, tag, avisarWpp, motivo, extra, canal
   // notificar quem acabou de cadastrar. Aplica a tag "agendou" (acima), mas PULA o
   // aviso no WhatsApp. Os avisos ficam só para SoFIA e Formulário.
   const pularAviso = String(canal || '').toLowerCase() === 'express';
+  // SOF-21: SoFIA de duas lojas — o aviso vai para a recepção da loja certa (nunca a outra).
+  if (avisarWpp && !pularAviso) {
+    try {
+      let tagsCt = []; try { tagsCt = ((contatos.acharPorTel(tel) || {}).contato || {}).tags || []; } catch (_) {}
+      avisarWpp = require('./sofia-unidades').destinoAviso({ numero: avisarWpp, tags: tagsCt, unidadeId: unidade });
+    } catch (_) {}
+  }
   if (avisarWpp && !pularAviso) {
     const cab = AUTO_ROTULO[motivo] || '🔔 Automação da SoFIA';
     // Diferencia por QUAL canal veio o agendamento (só faz sentido no 'agendou').
@@ -199,8 +206,10 @@ function processarAgendamentos() {
     try { sofia.enfileirarPedidoFicha({ telefone: ev.telefone, nome: ev.nome || '', quando: ev.when || '' }); } catch (_) {}
   }
   // SOF-21: SoFIA de duas lojas — a etiqueta da unidade (a desta loja) em quem agendou aqui.
+  let minhaUnidade = '';
   try {
     const modo = require('./sofia-unidades').modoPainel();
+    minhaUnidade = modo.compartilhada ? modo.minha : '';
     if (modo.compartilhada && modo.unidade && modo.unidade.tag) {
       for (const ev of evs) aplicarAutomacao({ telefone: ev.telefone, nome: ev.nome || '', tag: modo.unidade.tag, avisarWpp: '', motivo: 'agendou', extra: ev.when ? `📅 ${ev.when}` : '', canal: ev.canal, em: ev.em });
     }
@@ -212,7 +221,7 @@ function processarAgendamentos() {
   if (!autos.length) return;
   for (const ev of evs) {
     const nome = ev.nome || '';
-    for (const a of autos) aplicarAutomacao({ telefone: ev.telefone, nome, tag: a.tag, avisarWpp: a.avisarWpp, motivo: 'agendou', extra: ev.when ? `📅 ${ev.when}` : '', canal: ev.canal, em: ev.em });
+    for (const a of autos) aplicarAutomacao({ telefone: ev.telefone, nome, tag: a.tag, avisarWpp: a.avisarWpp, motivo: 'agendou', extra: ev.when ? `📅 ${ev.when}` : '', canal: ev.canal, em: ev.em, unidade: ev.unidade || minhaUnidade });
   }
 }
 
