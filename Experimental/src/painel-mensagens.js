@@ -297,6 +297,8 @@ function setCookieSessao(req, res, valor, maxAgeSec) {
   res.setHeader('Set-Cookie', partes.join('; '));
 }
 function baseUrl(req) { return (ehHttps(req) ? 'https' : 'http') + '://' + (req.headers.host || ''); }
+// O endereço desta unidade na forma da lista de Unidades (minúsculo, sem porta padrão) — PAI-17.
+function origemAqui(req) { const b = baseUrl(req); try { return new URL(b).origin; } catch (_) { return b; } }
 function redirectUri(req) { return baseUrl(req) + '/auth/google/callback'; }
 // Resolve o e-mail do Google → {usuario, admin} apenas se estiver AUTORIZADO.
 function loginPorEmail(email) {
@@ -599,7 +601,7 @@ const server = http.createServer(protegido((req, res) => {
   // formulário vai para o /login DELA. Aqui não se confere senha nem se cria sessão.
   if (url === '/unidades') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
-    return res.end(paginaUnidades(unidadesRede.ler(), baseUrl(req)));
+    return res.end(paginaUnidades(unidadesRede.ler(), origemAqui(req)));
   }
   // PAI-17: chegada de outra unidade da rede com o bilhete assinado (sem digitar senha).
   // Pública porque é o login; quem confere é esta unidade (chave, destino, origem na
@@ -610,7 +612,7 @@ const server = http.createServer(protegido((req, res) => {
       const recusar = (motivo) => { falhaLogin('ip:' + ipL); console.warn(`[painel] troca de unidade recusada (${motivo}) ip ${ipL}`); res.writeHead(303, { Location: '/login?e=rede' }); res.end(); };
       if (bloqueadoLogin('ip:' + ipL)) { res.writeHead(303, { Location: '/login?e=limite' }); return res.end(); }
       const troca = require('./troca-unidade');
-      const r = troca.conferirBilhete(new URLSearchParams(corpo).get('t'), { aqui: baseUrl(req), conhecidas: unidadesRede.ler().map(u => u.url), k: troca.chave() });
+      const r = troca.conferirBilhete(new URLSearchParams(corpo).get('t'), { aqui: origemAqui(req), conhecidas: unidadesRede.ler().map(u => u.url), k: troca.chave() });
       if (!r.ok) return recusar(r.motivo);
       let usuario = '', admin = false;
       if (usuarios.normU(r.usuario) === usuarios.normU(USER)) { if (!r.admin) return recusar('admin'); usuario = USER; admin = true; }
@@ -723,13 +725,13 @@ const server = http.createServer(protegido((req, res) => {
     res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ ok: false, erro: 'Crie sua senha antes de continuar.' }));
   }
   E._navSess = sess;
-  E._navAqui = baseUrl(req); // PAI-17: a unidade atual não conta no "Trocar de unidade"
+  E._navAqui = origemAqui(req); // PAI-17: a unidade atual não conta no "Trocar de unidade"
   try { acessos.registrarAcesso(sess.usuario); } catch (_) {} // marca "último acesso" (com trava de tempo)
 
   // ── 🔀 Trocar de unidade (PAI-17): só as unidades liberadas para esta pessoa ──
   if (url === '/trocar-unidade' || url === '/trocar-unidade/ir') {
     const troca = require('./troca-unidade');
-    const aqui = baseUrl(req);
+    const aqui = origemAqui(req);
     const destinos = troca.destinos(sess, unidadesRede.ler(), aqui, usuarios.obter);
     if (!destinos.length) return negarAcesso(res, sess);
     if (req.method === 'GET' && url === '/trocar-unidade') {

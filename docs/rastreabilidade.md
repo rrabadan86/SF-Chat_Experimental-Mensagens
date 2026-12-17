@@ -24,18 +24,18 @@ o teste que a garante e a cobertura.
 | Envios a clientes | 32 | 16 | 10 | 6 | 0 |
 | Painel | 17 | 10 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
-| SoFIA | 21 | 1 | 17 | 3 | 0 |
+| SoFIA | 21 | 1 | 18 | 2 | 0 |
 | EVO e aula experimental | 24 | 14 | 3 | 7 | 0 |
 | Indicadores e tags | 12 | 11 | 0 | 1 | 0 |
 | Dados e segredos | 8 | 5 | 1 | 0 | 2 |
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 13 | 3 | 6 | 1 | 3 |
 | Testes | 10 | 6 | 0 | 0 | 4 |
-| **Total** | 148 | 71 | 42 | 22 | 13 |
+| **Total** | 148 | 71 | 43 | 21 | 13 |
 
-Regras de código (sem as de processo): **113 de 135** com teste (71 inteiras, 42 em parte); **22** sem teste.
+Regras de código (sem as de processo): **114 de 135** com teste (71 inteiras, 43 em parte); **21** sem teste.
 
-Testes: 297 no total, 256 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 300 no total, 259 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -113,7 +113,7 @@ Testes: 297 no total, 256 ligados a uma regra. Os outros 41 conferem funções q
 
 | Código | Regra | Onde | Teste | Cobertura |
 |---|---|---|---|---|
-| SOF-01 | Recepção assume → SoFIA pausa naquela conversa | `ChatBot/sofia-engine.ts`, `ChatBot/sofia-listener.ts` | — | ❌ |
+| SOF-01 | Recepção assume → SoFIA pausa naquela conversa | `ChatBot/sofia-engine.ts`, `ChatBot/sofia-listener.ts`, `sofia-editor.js` | `sofia-humano.test.js` › SOF-01 recepção assume | parcial: a pausa dentro da SoFIA só pelo código |
 | SOF-02 | Campanha: teto por dia, janela, pausa; uma vez por pessoa; cancelada não volta | `ChatBot/sofia-listener.ts`, `painel-mensagens.js` | — | ❌ |
 | SOF-03 | Conexão: esperas crescentes; reconectar pelo painel ou `slimfit-sofia` | `ChatBot/sofia-listener.ts`, `painel-sofia.js`, `scripts/sofia.js` | `sofia-reconectar.test.js` › SOF-03 reconectar: volta<br>`sofia-reconectar.test.js` › SOF-03 reconectar: se não volta<br>`sofia-reconectar.test.js` › SOF-03 reconectar: se nem o QR<br>`sofia-reconectar.test.js` › SOF-03 SoFIA: a pausa<br>`sofia-reconectar.test.js` › SOF-03 PAI-02 no painel | parcial: "não apaga o login sozinho" (TypeScript) sem teste |
 | SOF-04 | WhatsApp Web: ao vivo; sem estado → versão reserva por 7 dias | `wa-versao-reserva.js`, `wa-client.js`, `ChatBot/sofia-listener.ts` | `whatsapp-versao-reserva.test.js` › SOF-04 robô: a versão ao vivo<br>`whatsapp-versao-reserva.test.js` › SOF-04 robô: conexão presa<br>`whatsapp-versao-reserva.test.js` › SOF-04 robô: nem a reserva<br>`whatsapp-versao-reserva.test.js` › SOF-04 reserva: o marcador | parcial: a cópia em TypeScript da SoFIA sem teste |
@@ -132,7 +132,7 @@ Testes: 297 no total, 256 ligados a uma regra. Os outros 41 conferem funções q
 | SOF-18 | Duas pessoas na mesma conversa: trava por pessoa; telefone próprio da outra pessoa; no máximo 3 por conversa | `ChatBot/sofia.ts`, `ChatBot/sofia-prompt.default.txt`, `ChatBot/sofia-prompt.setorbueno.txt` | `sofia-historico.test.js` › SOF-18 mãe e filha | parcial: a regra é conferida pelo código; o que a IA pergunta só se vê na conversa |
 | SOF-19 | Proteção: marcadores do sistema neutralizados na mensagem da lead; teto de respostas por contato por dia | `ChatBot/sofia.ts` | `sofia-historico.test.js` › SOF-19 proteção | parcial: conferido pelo código (o que a IA faz com a mensagem só se vê na conversa) |
 | SOF-20 | Fotos de perfil do WhatsApp nos avatares das Conversas (devagar, fora do Git, só quem vê Conversas/Contatos) | `ChatBot/sofia-listener.ts`, `sofia-editor.js`, `painel-mensagens.js`, `painel-sofia.js` | `sofia-historico.test.js` › SOF-20 fotos de perfil | parcial: a busca no WhatsApp de verdade só se vê na loja |
-| SOF-21 | Uma SoFIA para duas lojas: unidade na hora de agendar, formulário/grade/mídias/recepção da loja escolhida; cada painel trata só a loja dele; etiqueta da unidade; aluna → recepção da loja dela | `sofia-unidades.js`, `ChatBot/sofia.ts`, `sofia-editor.js`, `painel-automacao.js`, `agendou-registro.js`, `auto-tag-alunas.js`, `retomada-sofia.js`, `contatos.js`, `painel-sofia.js` | `sofia-unidades.test.js` › SOF-21 unidades da SoFIA<br>`sofia-unidades.test.js` › SOF-21 SoFIA: as ferramentas<br>`sofia-duas-lojas.test.js` › SOF-21 modo do painel<br>`sofia-duas-lojas.test.js` › SOF-21 agendamentos e pedidos<br>`sofia-duas-lojas.test.js` › SOF-21 indicadores:<br>`sofia-duas-lojas.test.js` › SOF-21 indicadores da loja principal<br>`sofia-duas-lojas.test.js` › SOF-21 simulador<br>`sofia-duas-lojas.test.js` › SOF-21 aviso automático<br>`sofia-duas-lojas.test.js` › SOF-21 mídias<br>`sofia-duas-lojas.test.js` › SOF-21 auto-tag<br>`sofia-duas-lojas.test.js` › SOF-21 aluna<br>`sofia-duas-lojas.test.js` › SOF-21 unidades no painel<br>`sofia-duas-lojas.test.js` › SOF-21 uma loja principal só<br>`sofia-duas-lojas.test.js` › SOF-21 código da aluna por loja<br>`sofia-duas-lojas.test.js` › SOF-21 conferência da etiqueta<br>`sofia-duas-lojas.test.js` › SOF-21 etiqueta da unidade renomeada | parcial: a conversa de verdade com a IA (perguntar a unidade) e a retomada só pelo código |
+| SOF-21 | Uma SoFIA para duas lojas: unidade na hora de agendar, formulário/grade/mídias/recepção da loja escolhida; cada painel trata só a loja dele; etiqueta da unidade; aluna → recepção da loja dela | `sofia-unidades.js`, `ChatBot/sofia.ts`, `sofia-editor.js`, `painel-automacao.js`, `agendou-registro.js`, `auto-tag-alunas.js`, `retomada-sofia.js`, `contatos.js`, `painel-sofia.js` | `sofia-unidades.test.js` › SOF-21 unidades da SoFIA<br>`sofia-unidades.test.js` › SOF-21 SoFIA: as ferramentas<br>`sofia-duas-lojas.test.js` › SOF-21 modo do painel<br>`sofia-duas-lojas.test.js` › SOF-21 agendamentos e pedidos<br>`sofia-duas-lojas.test.js` › SOF-21 indicadores:<br>`sofia-duas-lojas.test.js` › SOF-21 indicadores da loja principal<br>`sofia-duas-lojas.test.js` › SOF-21 simulador<br>`sofia-duas-lojas.test.js` › SOF-21 aviso automático<br>`sofia-duas-lojas.test.js` › SOF-21 mídias<br>`sofia-duas-lojas.test.js` › SOF-21 auto-tag<br>`sofia-duas-lojas.test.js` › SOF-21 aluna<br>`sofia-duas-lojas.test.js` › SOF-21 unidades no painel<br>`sofia-duas-lojas.test.js` › SOF-21 uma loja principal só<br>`sofia-duas-lojas.test.js` › SOF-21 código da aluna por loja<br>`sofia-duas-lojas.test.js` › SOF-21 conferência da etiqueta<br>`sofia-duas-lojas.test.js` › SOF-21 etiqueta da unidade renomeada<br>`sofia-duas-lojas.test.js` › SOF-21 filas divididas<br>`sofia-duas-lojas.test.js` › SOF-21 resultados dos agendamentos | parcial: a conversa de verdade com a IA (perguntar a unidade) e a retomada só pelo código |
 | SOF-12 | Envios que a SoFIA inicia: 30 min após conectar e nada em aquecimento | `sofia-aquecimento.js`, `ChatBot/sofia-listener.ts`, `painel-sofia.js` | `sofia-aquecimento.test.js` › SOF-12 aquecimento<br>`sofia-aquecimento.test.js` › SOF-12 envios<br>`sofia-aquecimento.test.js` › SOF-12 SoFIA<br>`sofia-aquecimento.test.js` › SOF-12 fila de cobrança<br>`sofia-aquecimento.test.js` › SOF-12 bloqueio do app<br>`sofia-aquecimento.test.js` › SOF-12 follow-up segurado<br>`sofia-aquecimento.test.js` › SOF-12 painel | parcial: a ligação no TypeScript é conferida pelo texto do código |
 
 ## EVO e aula experimental (`evo.md`)
