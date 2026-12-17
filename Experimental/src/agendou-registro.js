@@ -84,9 +84,10 @@ function tudo() {
   let inicio = Infinity;
   const por = (l8) => bruto[l8] || (bruto[l8] = []);
   // SOF-21: SoFIA de duas lojas — os indicadores de cada loja contam só os agendamentos
-  // dela (o registro diz a unidade); o histórico de etiquetas e a lista da SoFIA, que
-  // não dizem de qual loja é, ficam de fora.
+  // dela (o registro diz a unidade). O histórico de etiquetas e a lista da SoFIA não dizem
+  // de qual loja é: valem só para a loja principal e só de ANTES de a SoFIA virar das duas.
   const su = require('./sofia-unidades'), modo = su.modoPainel();
+  const antigoVale = (em) => !modo.compartilhada || (modo.principal && modo.desde > 0 && Number(em) < modo.desde);
   for (const o of lerRegistro()) {
     if (!su.eventoDaLoja(o.unidade, modo)) continue;
     const l8 = l8De(o.tel); if (!l8) continue;
@@ -95,10 +96,10 @@ function tudo() {
     por(l8).push({ em, canal: String(o.canal || '').trim().toLowerCase(), when: String(o.when || ''), sistema: true });
   }
   let tl = {};
-  if (!modo.compartilhada) try { tl = sofia.lerTagLog({ tudo: true }) || {}; } catch (_) {}
+  if (!modo.compartilhada || (modo.principal && modo.desde > 0)) try { tl = sofia.lerTagLog({ tudo: true }) || {}; } catch (_) {}
   for (const l8 in tl) {
     for (const e of tl[l8]) {
-      if (!e || !e.em) continue;
+      if (!e || !e.em || !antigoVale(e.em)) continue;
       if (e.em < inicio) inicio = e.em;
       if (e.acao !== 'add') continue;
       const doSistema = e.motivo === 'agendou';
@@ -107,11 +108,11 @@ function tudo() {
       por(l8).push({ em: e.em, canal, when: '', sistema: doSistema, manual: !canal && e.motivo === 'manual', por: String(e.por || '').trim() });
     }
   }
-  const aula = modo.compartilhada ? {} : lerJson(ARQ_AULA, {});
+  const aula = (!modo.compartilhada || (modo.principal && modo.desde > 0)) ? lerJson(ARQ_AULA, {}) : {};
   if (aula && typeof aula === 'object' && !Array.isArray(aula)) {
     for (const k in aula) {
       const a = aula[k], l8 = l8De(k), em = Number(a && a.em) || 0;
-      if (!l8 || !em) continue;
+      if (!l8 || !em || !antigoVale(em)) continue;
       if (em < inicio) inicio = em;
       por(l8).push({ em, canal: String(a.canal || '').trim().toLowerCase(), when: String(a.when || ''), sistema: true });
     }

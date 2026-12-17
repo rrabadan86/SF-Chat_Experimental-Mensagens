@@ -71,6 +71,8 @@ test('PAI-17 painel: menu e tela só com as unidades liberadas; a outra unidade 
     usuarios.criar({ usuario: 'recepcao', senha: 'exemplo-1234', telas: ['sofia_conversas'], trocarSenha: false });
     usuarios.criar({ usuario: 'nova', senha: 'exemplo-1234', telas: ['sofia_conversas'] }); // ainda vai criar a senha (PAI-12)
     usuarios.definirUnidades('gestor', [B], [AQUI, B, C]);
+    usuarios.criar({ usuario: 'soaqui', senha: 'exemplo-1234', telas: ['sofia_conversas'], trocarSenha: false });
+    usuarios.definirUnidades('soaqui', [AQUI], [AQUI, B, C]);
     const env = { ...process.env }; for (const k of ['PAINEL_DEMO', 'PAINEL_PORT', 'PAINEL_USER', 'PAINEL_SENHA', 'SOFIA_DIR', 'REDE_CHAVE']) delete env[k];
     painel = spawn(process.execPath, ['-r', path.resolve(__dirname, '..', 'bloqueios.js'), 'src/painel-mensagens.js'], { cwd: amb.exp, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let log = ''; painel.stdout.on('data', d => { log += d; }); painel.stderr.on('data', d => { log += d; });
@@ -83,6 +85,8 @@ test('PAI-17 painel: menu e tela só com as unidades liberadas; a outra unidade 
     const conv = await pedir(porta, 'GET', '/sofia?view=conversas', gestor);
     assert.ok(conv.corpo.includes('/trocar-unidade'), 'o gestor com unidade liberada vê o botão');
     assert.ok(!(await pedir(porta, 'GET', '/sofia?view=conversas', recepcao)).corpo.includes('/trocar-unidade'), 'sem unidade liberada, sem botão');
+    const soaqui = ck(await pedir(porta, 'POST', '/login', '', 'usuario=soaqui&senha=exemplo-1234'));
+    assert.ok(!(await pedir(porta, 'GET', '/sofia?view=conversas', soaqui)).corpo.includes('/trocar-unidade'), 'só a própria unidade marcada: sem botão');
     const tela = await pedir(porta, 'GET', '/trocar-unidade', gestor);
     assert.strictEqual(tela.st, 200);
     assert.ok(tela.corpo.includes('Asa Norte 2') && !tela.corpo.includes('Outra rede'), 'só a unidade liberada aparece');

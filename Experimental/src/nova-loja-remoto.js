@@ -117,7 +117,8 @@ function comandoSofiaCompartilhada(d) {
     `PSOFIA="$(cd ${q(principal + '/Experimental')} && node -e "require('dotenv').config();console.log(require('./src/pm2-nomes').nome('sofia'))")"`,
     `node src/sofia-juntar-loja.js --principal ${q(principal)} --pm2-sofia "$PSOFIA"${d.recepcaoSofia ? ' --recepcao ' + q(d.recepcaoSofia) : ''}`,
     `pm2 delete ${q(s + '-sofia')} >/dev/null 2>&1 || true`,
-    `pm2 restart ${q(s + '-painel')} ${q(s + '-exp')} --update-env >/dev/null`,
+    `pm2 restart ${q(s + '-painel')} --update-env >/dev/null`,
+    `pm2 restart ${q(s + '-exp')} --update-env >/dev/null`,
     'pm2 restart "$PSOFIA" --update-env >/dev/null',
     'pm2 save >/dev/null 2>&1 || true',
     'echo "✅ SoFIA compartilhada ligada ($PSOFIA atende as duas lojas)."',
@@ -357,6 +358,9 @@ function scriptConferencia(est, { ligarAquecimento = false } = {}) {
   const exp = pastaDaLoja(est) + '/Experimental';
   return [
     `cd ${q(exp)} 2>/dev/null || { echo "@@SEM_PASTA"; exit 0; }`,
+    // SOF-21 / NOV-04: loja ligada à SoFIA de outra loja (SOFIA_UNIDADE no .env) — sem SoFIA própria.
+    'echo "@@COMP"',
+    `node -e "require('dotenv').config({path:'.env'});console.log('COMP='+(process.env.SOFIA_UNIDADE&&require('./src/sofia-unidades').modoPainel().compartilhada&&!require('./src/sofia-unidades').modoPainel().principal?'1':'0'))" 2>/dev/null || echo "COMP=0"`,
     'echo "@@CHECK"',
     `bash setup-novo-studio.sh --slug ${q(est.slug)} --check --no-git-pull 2>&1 | grep -E "✅|❌|🟡|⚠" | tail -40`,
     'echo "@@PM2"',
@@ -371,7 +375,8 @@ function scriptConferencia(est, { ligarAquecimento = false } = {}) {
     `if node -e "process.exit(require('./src/fonte-robo').ehFitily()?0:1)" 2>/dev/null; then echo "SEG=fitily"; else timeout 200 node src/conferir-segmentos.js 2>/dev/null | grep "^SEGMENTOS_JSON=" | tail -1; fi`,
     'echo "@@AQ"',
     ligarAquecimento
-      ? `node -e "require('dotenv').config({path:'.env'});const a=require('./src/sofia-aquecimento');const d=process.env.SOFIA_DIR;if(!d){console.log('AQ=sem-dir')}else if(a.ativo(d)){console.log('AQ=ja')}else{a.gravar(d,7);console.log('AQ=ligado')}" 2>/dev/null || echo "AQ=erro"`
+      // SoFIA da outra loja (já em uso): o aquecimento NÃO é ligado — travaria a SoFIA dela.
+      ? `node -e "require('dotenv').config({path:'.env'});const a=require('./src/sofia-aquecimento');const d=process.env.SOFIA_DIR;if(process.env.SOFIA_UNIDADE&&require('./src/sofia-unidades').modoPainel().compartilhada){console.log('AQ=compartilhada')}else if(!d){console.log('AQ=sem-dir')}else if(a.ativo(d)){console.log('AQ=ja')}else{a.gravar(d,7);console.log('AQ=ligado')}" 2>/dev/null || echo "AQ=erro"`
       : 'echo "AQ=nao-pedido"',
     'echo "@@FIM@@"',
   ].join('\n');
@@ -388,11 +393,13 @@ function lerConferencia(linhas) {
   // "🟡 passou com AVISOS" (⚠️) também é resposta do script: passa, e a tela mostra os avisos.
   const avisos = chk.filter((l) => l.startsWith('⚠')).map((l) => l.replace(/^⚠\uFE0F?\s*/, ''));
   itens.push({ id: 'check', ok: chk.length > 0 && !ruins.length, titulo: 'Configuração (.env)', detalhe: !chk.length ? 'Não consegui rodar a conferência do script.' : ruins.length ? ruins.slice(0, 6).join(' · ') : avisos.length ? 'Preenchido, com avisos: ' + avisos.slice(0, 6).join(' · ') : 'Tudo preenchido e coerente.' });
+  const comp = (blocos.COMP || []).includes('COMP=1'); // SoFIA de outra loja (NOV-04): sem SoFIA própria
   const pm2 = (blocos.PM2 || []).map((l) => /^PM2 (\S+) (\S+)$/.exec(l)).filter(Boolean);
   const fora = pm2.filter((m) => m[2] !== 'online').map((m) => `${m[1]} (${m[2]})`);
-  itens.push({ id: 'pm2', ok: pm2.length >= 4 && !fora.length, titulo: 'Processos (painel, robô, SoFIA, formulário)', detalhe: !pm2.length ? 'Nenhum processo da loja no pm2.' : fora.length ? 'Fora do ar: ' + fora.join(', ') : `${pm2.length} no ar.` });
+  itens.push({ id: 'pm2', ok: pm2.length >= (comp ? 3 : 4) && !fora.length, titulo: comp ? 'Processos (painel, robô, formulário)' : 'Processos (painel, robô, SoFIA, formulário)', detalhe: !pm2.length ? 'Nenhum processo da loja no pm2.' : fora.length ? 'Fora do ar: ' + fora.join(', ') : `${pm2.length} no ar.` + (comp ? ' A SoFIA é a da outra loja deste servidor.' : '') });
   const ia = ((blocos.IA || []).find((l) => /^IA=/.test(l)) || 'IA=erro').slice(3);
-  itens.push({ id: 'ia', ok: ia === '200', titulo: 'Chave da IA (SoFIA)', detalhe: ia === '200' ? 'Chave aceita pela Anthropic.' : ia === 'vazia' ? 'Ainda sem chave — preencha no painel da loja (SoFIA → Configuração → Credenciais).' : ia === '401' || ia === '403' ? 'A Anthropic recusou a chave.' : 'Não consegui testar a chave agora.' });
+  if (comp) itens.push({ id: 'ia', ok: true, titulo: 'SoFIA compartilhada', detalhe: 'Esta loja usa a SoFIA da outra loja do servidor: a chave da IA e a conexão (QR) ficam no painel de lá.' });
+  else itens.push({ id: 'ia', ok: ia === '200', titulo: 'Chave da IA (SoFIA)', detalhe: ia === '200' ? 'Chave aceita pela Anthropic.' : ia === 'vazia' ? 'Ainda sem chave — preencha no painel da loja (SoFIA → Configuração → Credenciais).' : ia === '401' || ia === '403' ? 'A Anthropic recusou a chave.' : 'Não consegui testar a chave agora.' });
   const fiL = (blocos.FI || []).find((l) => l.startsWith('FITILY_JSON='));
   let fi = null; try { fi = fiL ? JSON.parse(fiL.slice('FITILY_JSON='.length)) : null; } catch (_) {}
   const NOMES = { sofia: 'SoFIA', formulario: 'Formulário', express: 'Cadastro Express' };
@@ -411,7 +418,8 @@ function lerConferencia(linhas) {
   else if (!seg.ok) itens.push({ id: 'evo', ok: false, titulo: 'EVO: segmentos', detalhe: 'Não entrei no EVO: ' + String(seg.erro || '') });
   else for (const x of seg.segmentos || []) itens.push({ id: 'seg-' + x.id, ok: !!x.achado, titulo: `EVO: segmento "${x.nome}"`, detalhe: x.achado ? `Encontrado (${x.uso}).` : `Falta — crie em Clientes → Segmentação com: ${x.filtros}. Sem ele: ${x.uso}.` });
   const aq = ((blocos.AQ || []).find((l) => /^AQ=/.test(l)) || '').slice(3);
-  if (aq && aq !== 'nao-pedido') itens.push({ id: 'aquecimento', ok: aq === 'ligado' || aq === 'ja', titulo: '🌱 Número em aquecimento (7 dias)', detalhe: aq === 'ligado' ? 'Ligado: a SoFIA só responde quem escreve até o número esquentar.' : aq === 'ja' ? 'Já estava ligado.' : 'Não consegui ligar — ligue em SoFIA → Configuração antes de escanear o QR.' });
+  if (aq === 'compartilhada') itens.push({ id: 'aquecimento', ok: true, titulo: '🌱 Aquecimento', detalhe: 'Não mexi: a SoFIA é a da outra loja, que já está em uso.' });
+  else if (aq && aq !== 'nao-pedido') itens.push({ id: 'aquecimento', ok: aq === 'ligado' || aq === 'ja', titulo: '🌱 Número em aquecimento (7 dias)', detalhe: aq === 'ligado' ? 'Ligado: a SoFIA só responde quem escreve até o número esquentar.' : aq === 'ja' ? 'Já estava ligado.' : 'Não consegui ligar — ligue em SoFIA → Configuração antes de escanear o QR.' });
   return itens;
 }
 

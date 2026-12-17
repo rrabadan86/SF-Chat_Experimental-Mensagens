@@ -147,7 +147,10 @@ test('NOV-04 instalação: a 2ª loja é ligada à SoFIA da 1ª (unidades, .env 
     assert.deepStrictEqual([envB.SOFIA_DIR, envB.CONTATOS_DIR, envB.SOFIA_UNIDADE, envB.PM2_APP_SOFIA], [sofiaA, path.join(A, 'Experimental', 'data'), 'asanorte2', 'asanorte1-sofia']);
     assert.strictEqual(require('dotenv').parse(fs.readFileSync(path.join(B, 'ChatBot', '.env'))).SOFIA_DIR, sofiaA);
     assert.strictEqual(require('dotenv').parse(fs.readFileSync(path.join(A, 'Experimental', '.env'))).SOFIA_UNIDADE, 'asanorte1');
+    const d1 = JSON.parse(fs.readFileSync(path.join(sofiaA, 'sofia-unidades.json'), 'utf8')).desde;
+    assert.ok(d1 > 0, 'guarda quando a SoFIA passou a ser das duas');
     assert.strictEqual(juntar({ principal: A, nova: B }).unidades.length, 2, 'rodar de novo não duplica');
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(sofiaA, 'sofia-unidades.json'), 'utf8')).desde, d1, 'e não muda a data');
     // a SoFIA lê as duas lojas: a 2ª com o formulário e o token do ChatBot/.env DELA
     const l = amb.req('sofia-unidades').lerUnidades({ arq: path.join(sofiaA, 'sofia-unidades.json'), env: { SOFIA_BOOK_URL: 'http://127.0.0.1:8090/api/book-sofia', SOFIA_TOKEN: 't' }, raizPrincipal: A });
     assert.deepStrictEqual(l.map(u => [u.id, u.bookUrl, u.token]), [['asanorte1', 'http://127.0.0.1:8090/api/book-sofia', 't'], ['asanorte2', 'http://127.0.0.1:8091/api/book-sofia', 'token-de-exemplo-b']]);
@@ -163,4 +166,49 @@ test('NOV-04 instalação: a 2ª loja é ligada à SoFIA da 1ª (unidades, .env 
     assert.ok(rem.validar({ ...d, segundaLoja: false }).some(e => e.campo === 'sofiaCompartilhada'), 'só na 2ª loja do servidor');
     assert.ok(rem.validar({ ...d, recepcaoSofia: '12a' }).some(e => e.campo === 'recepcaoSofia'));
   } finally { amb.limpar(); }
+});
+
+test('SOF-21 indicadores da loja principal: o histórico de antes da SoFIA virar das duas continua contando; o de depois, só pelo registro', () => {
+  const desde = Date.now() - 86400e3;
+  comAmb((amb) => {
+    const reg = amb.req('agendou-registro');
+    const sofia = amb.req('sofia-editor');
+    sofia.registrarTagLog('5561966660001', 'Agendou', 'agendou', '', 'add', desde - 3600e3, 'sofia'); // antes: da principal
+    sofia.registrarTagLog('5561966660002', 'Agendou', 'agendou', '', 'add', desde + 3600e3, 'sofia'); // depois: pode ser da outra loja
+    const p = Object.keys(reg.porPessoa()).sort();
+    assert.ok(p.includes('66660001'), 'o passado da principal continua');
+    assert.ok(!p.includes('66660002'), 'depois de virar das duas, a etiqueta não diz a loja: não conta');
+  }, { unidades: { ...UNIDADES, desde } });
+  comAmb((amb) => {
+    const reg = amb.req('agendou-registro');
+    amb.req('sofia-editor').registrarTagLog('5561966660001', 'Agendou', 'agendou', '', 'add', desde - 3600e3, 'sofia');
+    assert.deepStrictEqual(Object.keys(reg.porPessoa()), [], 'a loja nova não herda o passado da principal');
+  }, { unidade: 'an2', unidades: { ...UNIDADES, desde } });
+});
+
+test('NOV-04 conferência da loja com a SoFIA da outra: não liga o aquecimento da SoFIA em uso nem cobra SoFIA própria', () => {
+  const amb = ambienteIsolado();
+  try {
+    const rem = amb.req('nova-loja-remoto');
+    const sc = rem.scriptConferencia({ slug: 'asanorte2', segundaLoja: true }, { ligarAquecimento: true });
+    assert.match(sc, /if\(process\.env\.SOFIA_UNIDADE&&require\('\.\/src\/sofia-unidades'\)\.modoPainel\(\)\.compartilhada\)\{console\.log\('AQ=compartilhada'\)\}/, 'o aquecimento não é ligado');
+    assert.ok(sc.indexOf("AQ=compartilhada") < sc.indexOf('a.gravar(d,7)'));
+    const itens = rem.lerConferencia(['@@COMP', 'COMP=1', '@@CHECK', '✅ Tudo certo!', '@@PM2', 'PM2 asanorte2-painel online', 'PM2 asanorte2-exp online', 'PM2 asanorte2-form online', '@@IA', 'IA=vazia', '@@SEG', 'SEG=fitily', '@@AQ', 'AQ=compartilhada', '@@FIM@@']);
+    const por = Object.fromEntries(itens.map(i => [i.id, i]));
+    assert.strictEqual(por.pm2.ok, true, 'três processos bastam (sem SoFIA própria)');
+    assert.strictEqual(por.ia.ok, true); assert.match(por.ia.detalhe, /SoFIA da outra loja/);
+    assert.strictEqual(por.aquecimento.ok, true); assert.match(por.aquecimento.detalhe, /Não mexi/);
+    const normal = Object.fromEntries(rem.lerConferencia(['@@COMP', 'COMP=0', '@@PM2', 'PM2 x-painel online', 'PM2 x-exp online', 'PM2 x-form online', '@@IA', 'IA=vazia']).map(i => [i.id, i]));
+    assert.strictEqual(normal.pm2.ok, false, 'loja comum continua pedindo a SoFIA');
+    assert.strictEqual(normal.ia.ok, false);
+  } finally { amb.limpar(); }
+});
+
+test('SOF-21 simulador do painel: as ferramentas não leem nem gravam a unidade na conversa de uma lead de verdade', () => {
+  const ts = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', 'ChatBot', 'sofia.ts'), 'utf8');
+  assert.match(ts, /function unidadeDaConversa\(nome\?: string, sim = false\)/);
+  assert.match(ts, /const conv = sim \? null : _conversaDaVez;/);
+  assert.match(ts, /return t\.handler\(\{ \.\.\.\(a \|\| \{\}\), __sim: true \}, x\)/, 'simReal marca a simulação');
+  assert.match(ts, /unidadeDaConversa\(unidade, !!__sim\)/);
+  assert.match(ts, /sofia-unidades\.json existe, mas sem 2 unidades válidas/, 'arquivo incompleto avisa no log');
 });

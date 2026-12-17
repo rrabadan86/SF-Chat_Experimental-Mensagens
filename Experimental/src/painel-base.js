@@ -1136,7 +1136,8 @@ function podeTrocarUnidade(sess) {
   try {
     const lista = require('./unidades-rede').ler();
     if (sess.admin) return lista.length >= 2;
-    const urls = new Set(lista.map(u => u.url));
+    const aqui = String(E._navAqui || '');
+    const urls = new Set(lista.map(u => u.url).filter(x => x !== aqui));
     const u = require('./usuarios').obter(sess.usuario);
     return !!(u && (u.unidades || []).some(x => urls.has(x)));
   } catch (_) { return false; }
