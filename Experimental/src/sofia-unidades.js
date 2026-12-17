@@ -33,6 +33,18 @@ function midiaSegura(k, v, dirSofia) {
   const abs = path.resolve(s);
   return path.isAbsolute(s) && abs.startsWith(base + path.sep) && /\.(png|jpe?g|webp|gif)$/i.test(abs) ? abs : '';
 }
+// A principal é a PRIMEIRA marcada no arquivo — duas marcadas (edição à mão) não viram duas
+// principais (as duas rodariam o follow-up e as regras da SoFIA inteira).
+function idDaPrincipal(lista) {
+  const p = (lista || []).find((u) => u && u.principal && normNome(u.id));
+  return p ? normNome(p.id).replace(/ /g, '') : '';
+}
+// Normalização das etiquetas igual à da SoFIA (chaveTag em sofia.ts): sem acento, sem a
+// numeração de ordenação ("0. ", "FX-2. "), só letras/números, singular = plural.
+function chaveTag(v) {
+  return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/^\s*[a-z]{0,3}[-\s]?\d+[.)\-]\s*/, '').replace(/[^a-z0-9]+/g, '').replace(/s$/, '');
+}
 function envDe(arq) { try { return dotenv.parse(fs.readFileSync(arq)); } catch (_) { return {}; } }
 function normNome(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
 const soDig = (s) => String(s || '').replace(/\D/g, '');
@@ -47,12 +59,13 @@ function lerUnidades(opc = {}) {
   let bruto;
   try { bruto = JSON.parse(fs.readFileSync(arq, 'utf8')); } catch (_) { return []; }
   const lista = Array.isArray(bruto && bruto.unidades) ? bruto.unidades : [];
+  const idPrincipal = idDaPrincipal(lista);
   const out = [], ids = new Set();
   for (const u of lista) {
     const id = normNome(u && u.id).replace(/ /g, '');
     const nome = String((u && u.nome) || '').trim().slice(0, 40);
     if (!id || !nome || ids.has(id)) continue;
-    const principal = !!(u && u.principal);
+    const principal = id === idPrincipal; // só UMA principal (a primeira marcada no arquivo)
     let pasta = '', bookUrl = '', token = '', slotsUrl = '';
     if (principal) {
       pasta = opc.raizPrincipal || path.resolve(process.cwd(), '..');
@@ -99,8 +112,10 @@ function modoPainel(opc = {}) {
   let bruto;
   try { bruto = JSON.parse(fs.readFileSync(arquivo(opc.dir), 'utf8')); } catch (_) { return sem; }
   const lista = (Array.isArray(bruto && bruto.unidades) ? bruto.unidades : [])
-    .map((u) => ({ id: normNome(u && u.id).replace(/ /g, ''), nome: String((u && u.nome) || '').trim().slice(0, 40), principal: !!(u && u.principal), tag: String((u && (u.tag || u.nome)) || '').trim(), recepcao: soDig(u && u.recepcao) }))
+    .map((u) => ({ id: normNome(u && u.id).replace(/ /g, ''), nome: String((u && u.nome) || '').trim().slice(0, 40), principal: false, tag: String((u && (u.tag || u.nome)) || '').trim(), recepcao: soDig(u && u.recepcao) }))
     .filter((u) => u.id && u.nome);
+  const idP = idDaPrincipal(bruto && bruto.unidades);
+  for (const u of lista) u.principal = u.id === idP;
   if (lista.length < 2 || !lista.some((u) => u.principal)) return sem;
   const pedida = normNome(opc.minha !== undefined ? opc.minha : process.env.SOFIA_UNIDADE).replace(/ /g, '');
   // Sem SOFIA_UNIDADE = a loja principal (a que já existia; a outra é instalada com ela).
@@ -118,10 +133,13 @@ function daLoja(tags, modo = modoPainel()) {
 }
 
 /** O evento (agendamento, pedido) é desta loja? Pela unidade gravada; sem ela, da principal. */
-function eventoDaLoja(unidade, modo = modoPainel()) {
+// estrito (pedido de AGENDAMENTO): loja desconhecida não vai para ninguém — marcar no
+// formulário da principal seria marcar na loja errada (a SoFIA devolve o erro ao painel).
+function eventoDaLoja(unidade, modo = modoPainel(), { estrito = false } = {}) {
   if (!modo.compartilhada) return true;
   const u = normNome(unidade).replace(/ /g, '');
-  if (!u || !modo.lista.some((x) => x.id === u)) return modo.principal;
+  if (!u) return modo.principal;
+  if (!modo.lista.some((x) => x.id === u)) return estrito ? false : modo.principal;
   return u === modo.minha;
 }
 
@@ -178,6 +196,7 @@ function salvarEdicao(edicao, opc = {}) {
   let atual;
   try { atual = JSON.parse(fs.readFileSync(arq, 'utf8')) || {}; } catch (_) { return { ok: false, erro: 'Esta SoFIA não atende mais de uma loja.' }; }
   const lista = Array.isArray(atual.unidades) ? atual.unidades : [];
+  const idP = idDaPrincipal(lista);
   for (const u of lista) {
     const id = normNome(u && u.id).replace(/ /g, '');
     const e = (edicao || {})[id];
@@ -189,7 +208,7 @@ function salvarEdicao(edicao, opc = {}) {
     u.nome = nome;
     u.tag = String(e.tag || '').trim().slice(0, 60) || nome;
     u.recepcao = rec;
-    if (!u.principal) {
+    if (id !== idP) {
       const m = {};
       for (const k of ['grade_imagem', 'grade_link', 'precos_imagem', 'precos_link']) {
         const bruto = String(e[k] || '').trim();
@@ -201,6 +220,16 @@ function salvarEdicao(edicao, opc = {}) {
       u.midias = m;
     }
   }
+  // nomes e etiquetas não podem repetir entre as lojas (etiqueta igual = todo contato seria das duas)
+  const vistos = { nome: new Map(), tag: new Map() };
+  for (const u of lista) {
+    const id = normNome(u && u.id).replace(/ /g, '');
+    const kn = normNome(u.nome), kt = chaveTag(u.tag || u.nome);
+    if (!kt) return { ok: false, erro: `Etiqueta de ${u.nome}: use letras (ex.: o nome da loja).`, campo: `un_${id}_tag` };
+    if (vistos.nome.has(kn)) return { ok: false, erro: `Duas unidades com o nome "${u.nome}". Use nomes diferentes.`, campo: `un_${id}_nome` };
+    if (vistos.tag.has(kt)) return { ok: false, erro: `As unidades ${vistos.tag.get(kt)} e ${u.nome} estão com a mesma etiqueta. Cada loja precisa da sua.`, campo: `un_${id}_tag` };
+    vistos.nome.set(kn, u.nome); vistos.tag.set(kt, u.nome);
+  }
   fs.writeFileSync(arq + '.tmp', JSON.stringify({ ...atual, unidades: lista }, null, 2));
   fs.renameSync(arq + '.tmp', arq);
   return { ok: true };
@@ -208,8 +237,9 @@ function salvarEdicao(edicao, opc = {}) {
 /** O que vai para a tela de edição (sem token, sem segredo). */
 function paraEdicao(opc = {}) {
   let bruto; try { bruto = JSON.parse(fs.readFileSync(arquivo(opc.dir), 'utf8')) || {}; } catch (_) { return []; }
+  const idP = idDaPrincipal(bruto.unidades);
   return (Array.isArray(bruto.unidades) ? bruto.unidades : []).filter((u) => u && u.id && u.nome)
-    .map((u) => ({ id: normNome(u.id).replace(/ /g, ''), nome: String(u.nome), tag: String(u.tag || u.nome), recepcao: soDig(u.recepcao), principal: !!u.principal, pasta: String(u.pasta || ''), midias: (u.midias && typeof u.midias === 'object') ? u.midias : {} }));
+    .map((u) => ({ id: normNome(u.id).replace(/ /g, ''), nome: String(u.nome), tag: String(u.tag || u.nome), recepcao: soDig(u.recepcao), principal: normNome(u.id).replace(/ /g, '') === idP, pasta: String(u.pasta || ''), midias: (u.midias && typeof u.midias === 'object') ? u.midias : {} }));
 }
 
-module.exports = { midiaSegura, NOME_ARQ, arquivo, lerUnidades, acharUnidade, normNome, semSegredo, modoPainel, daLoja, eventoDaLoja, destinoAviso, lojasDaAlunaNoFitily, salvarEdicao, paraEdicao };
+module.exports = { chaveTag, idDaPrincipal, midiaSegura, NOME_ARQ, arquivo, lerUnidades, acharUnidade, normNome, semSegredo, modoPainel, daLoja, eventoDaLoja, destinoAviso, lojasDaAlunaNoFitily, salvarEdicao, paraEdicao };

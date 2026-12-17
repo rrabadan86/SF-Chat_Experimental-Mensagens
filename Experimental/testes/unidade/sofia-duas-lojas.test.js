@@ -264,3 +264,45 @@ test('NOV-04 a SoFIA da pasta da 2ª loja nunca sobe (duas conexões desfariam o
   assert.match(ts, /atenda pelo painel\.`, unidadeDoContato\(telefone\)\);/, 'limite diário: idem');
   assert.match(ts, /if \(!url && !link && un\.u\) return json\(\{ enviada: false/, 'loja sem imagem cadastrada: não diz que mandou');
 });
+
+test('SOF-21 uma loja principal só, nomes e etiquetas diferentes, e loja desconhecida não vira a principal', () => {
+  // arquivo editado à mão com duas "principal": vale a primeira
+  comAmb((amb) => {
+    const su = amb.req('sofia-unidades');
+    const m = su.modoPainel();
+    assert.deepStrictEqual(m.lista.map(u => u.principal), [true, false], 'só a primeira principal');
+    assert.deepStrictEqual(su.paraEdicao().map(u => u.principal), [true, false]);
+  }, { unidades: { unidades: UNIDADES.unidades.map(u => ({ ...u, principal: true })) } });
+  comAmb((amb) => {
+    const su = amb.req('sofia-unidades');
+    assert.strictEqual(su.salvarEdicao({ an2: { nome: 'asa norte 1', tag: 'X' } }).campo, 'un_an2_nome', 'nome repetido');
+    assert.strictEqual(su.salvarEdicao({ an2: { nome: 'Asa Norte 2', tag: 'an1' } }).campo, 'un_an2_tag', 'etiqueta repetida (sem ligar para maiúscula)');
+    assert.strictEqual(su.salvarEdicao({ an2: { nome: 'Asa Norte 2', tag: '!!!' } }).campo, 'un_an2_tag', 'etiqueta sem letras');
+    // pedido de agendamento com loja que não existe: nenhum painel pega como se fosse dele
+    const m = su.modoPainel();
+    assert.strictEqual(su.eventoDaLoja('xyz', m, { estrito: true }), false);
+    assert.strictEqual(su.eventoDaLoja('', m, { estrito: true }), true, 'sem loja segue com a principal');
+  });
+  comAmb((amb) => {
+    const m = amb.req('sofia-unidades').modoPainel();
+    assert.deepStrictEqual([m.compartilhada, m.principal, m.unidade], [true, false, null], 'SOFIA_UNIDADE errado: não trata nada de nenhuma loja');
+    const pm = fs.readFileSync(path.join(amb.raiz, 'Experimental', 'src', 'painel-mensagens.js'), 'utf8');
+    assert.match(pm, /não está nas unidades da SoFIA/, 'o painel avisa no log');
+  }, { unidade: 'xyz' });
+});
+
+test('NOV-04 instalação: lojas com o mesmo nome ganham nomes diferentes e o arquivo de unidades é gravado por último', () => {
+  const amb = ambienteIsolado();
+  try {
+    const A = path.join(amb.raiz, 'lojaA'), B = path.join(amb.raiz, 'lojaB'), sofiaA = path.join(amb.raiz, 'sofia-a');
+    for (const d of [A, B]) fs.mkdirSync(path.join(d, 'Experimental'), { recursive: true });
+    fs.writeFileSync(path.join(A, 'Experimental', '.env'), `PM2_SLUG=lojaa\nSTUDIO_NOME=Studio SlimFit Centro\nSOFIA_DIR=${sofiaA}\n`);
+    fs.writeFileSync(path.join(B, 'Experimental', '.env'), 'PM2_SLUG=lojab\nSTUDIO_NOME=Studio SlimFit Centro\n');
+    const { juntar } = amb.req('sofia-juntar-loja');
+    const r = juntar({ principal: A, nova: B });
+    assert.strictEqual(r.ok, true, r.erro);
+    assert.deepStrictEqual(r.unidades.map(u => u.nome), ['Centro', 'Centro (lojab)']);
+    const src = fs.readFileSync(path.join(amb.raiz, 'Experimental', 'src', 'sofia-juntar-loja.js'), 'utf8');
+    assert.ok(src.indexOf("g('SOFIA_UNIDADE', idP") < src.indexOf('fs.renameSync(arq + \'.tmp\', arq)'), '.env antes; o arquivo que liga a SoFIA das duas por último');
+  } finally { amb.limpar(); }
+});
