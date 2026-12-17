@@ -723,6 +723,7 @@ const server = http.createServer(protegido((req, res) => {
     res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ ok: false, erro: 'Crie sua senha antes de continuar.' }));
   }
   E._navSess = sess;
+  E._navAqui = baseUrl(req); // PAI-17: a unidade atual não conta no "Trocar de unidade"
   try { acessos.registrarAcesso(sess.usuario); } catch (_) {} // marca "último acesso" (com trava de tempo)
 
   // ── 🔀 Trocar de unidade (PAI-17): só as unidades liberadas para esta pessoa ──

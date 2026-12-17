@@ -54,7 +54,8 @@ function juntar({ principal, nova, recepcao = '', pm2Sofia = '' }) {
   const rec = String(recepcao || '').replace(/\D/g, '');
   if (rec) n.recepcao = rec;
   fs.mkdirSync(sofiaDir, { recursive: true });
-  fs.writeFileSync(arq + '.tmp', JSON.stringify({ ...atual, unidades: lista }, null, 2));
+  // desde: quando a SoFIA passou a atender as duas — antes disso, o histórico é só da principal.
+  fs.writeFileSync(arq + '.tmp', JSON.stringify({ ...atual, desde: Number(atual.desde) || Date.now(), unidades: lista }, null, 2));
   fs.renameSync(arq + '.tmp', arq);
 
   // 2 e 3. .env

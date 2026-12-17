@@ -53,7 +53,7 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
     const ini = ts.indexOf(`"${f}"`), fim = ts.indexOf('\nconst ', ini + 10) > 0 ? ts.indexOf('\n);', ini) : -1;
     const corpo = ts.slice(ini, fim);
     assert.match(corpo, /\.\.\.PARAM_UNIDADE/, `${f} recebe a unidade`);
-    assert.match(corpo, /unidadeDaConversa\(unidade\)/, `${f} resolve a unidade`);
+    assert.match(corpo, /unidadeDaConversa\(unidade(?:, !!__sim)?\)/, `${f} resolve a unidade`);
     assert.match(corpo, /if \(un\.pedir\) return un\.pedir;/, `${f} pede a unidade quando falta`);
   }
   assert.match(ts, /buscarSlots\(un\.u\)/); assert.match(ts, /antecedenciaHoras\(un\.u\)/); assert.match(ts, /midiasAtuais\(un\.u\)/);

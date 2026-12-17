@@ -333,16 +333,22 @@ async function lojasDaAluna(telefone: string): Promise<Unidade[]> {
 // usa a grade, o formulário, as mídias e a recepção da loja escolhida. Sem o arquivo
 // (todas as lojas de hoje), as ferramentas são exatamente as de antes.
 const UNIDADES_INICIO = lerUnidades();
+try { // arquivo existe mas não deu 2 unidades válidas → a SoFIA atende uma loja só: avisa no log
+  if (fs.existsSync(sofiaUnidades.arquivo()) && UNIDADES_INICIO.length < 2)
+    console.log("⚠️  sofia-unidades.json existe, mas sem 2 unidades válidas (principal com SOFIA_BOOK_URL; a outra com a pasta e o SOFIA_BOOK_URL no ChatBot/.env dela) — a SoFIA está atendendo UMA loja só.");
+  else if (UNIDADES_INICIO.length >= 2) console.log(`🏬 SoFIA de ${UNIDADES_INICIO.length} lojas: ${UNIDADES_INICIO.map((u) => u.nome + (u.principal ? " (principal)" : "") + (u.recepcao ? "" : " — SEM WhatsApp da recepção")).join(" · ")}`);
+} catch { /* só log */ }
 const PARAM_UNIDADE = UNIDADES_INICIO.length >= 2
   ? { unidade: z.string().optional().describe(`Unidade da aula: ${UNIDADES_INICIO.map((u) => u.nome).join(" ou ")}. Pergunte à lead em qual unidade ela quer, na hora de agendar, e passe aqui. Sem ela, a ferramenta devolve faltando=unidade.`) }
   : {};
-function unidadeDaConversa(nome?: string): { u: Unidade | null; pedir?: ReturnType<typeof json> } {
+// sim=true: o simulador do painel (não lê nem grava a conversa/etiquetas de uma lead de verdade).
+function unidadeDaConversa(nome?: string, sim = false): { u: Unidade | null; pedir?: ReturnType<typeof json> } {
   const lista = lerUnidades();
   if (lista.length < 2) return { u: null };
-  const conv = _conversaDaVez;
+  const conv = sim ? null : _conversaDaVez;
   let u = acharUnidade(nome, lista);
   if (!u && conv?.unidade) u = acharUnidade(conv.unidade, lista);
-  if (!u) { // a etiqueta da unidade entra no contato quando ele agenda (painel)
+  if (!u && !sim) { // a etiqueta da unidade entra no contato quando ele agenda (painel)
     const tags = tagsDoContato(_telefoneDaVez || "");
     const c = lista.filter((x) => tags.includes(chaveTag(x.tag)));
     if (c.length === 1) u = c[0];
@@ -379,8 +385,8 @@ const verificarDisponibilidade = tool(
     horario_desejado: z.string().describe("Horário no formato HH:MM, ex: '08:15'"),
     ...PARAM_UNIDADE,
   },
-  async ({ data_desejada, horario_desejado, unidade }: any) => {
-    const un = unidadeDaConversa(unidade);
+  async ({ data_desejada, horario_desejado, unidade, __sim }: any) => {
+    const un = unidadeDaConversa(unidade, !!__sim);
     if (un.pedir) return un.pedir;
     const agora = new Date();
     const alvo = new Date(`${data_desejada}T${horario_desejado}:00-03:00`);
@@ -530,8 +536,8 @@ const consultarVaga = tool(
     "(outros dias). NUNCA ofereça horário que não esteja em disponiveis_do_dia/alternativas — não use a grade "
     + "para dizer o que está disponível. Complementa a verificar_disponibilidade (que só checa grade/antecedência).",
   { data: z.string().describe("AAAA-MM-DD"), horario: z.string().describe("HH:MM"), ...PARAM_UNIDADE },
-  async ({ data, horario, unidade }: any) => {
-    const un = unidadeDaConversa(unidade);
+  async ({ data, horario, unidade, __sim }: any) => {
+    const un = unidadeDaConversa(unidade, !!__sim);
     if (un.pedir) return un.pedir;
     const hh = String(horario).slice(0, 5);
     const dias = await buscarSlots(un.u);
@@ -859,7 +865,8 @@ function simStub<T extends { name: string; handler: any }>(t: T, resposta: (a: a
   return { ...t, handler: async (a: any) => { _simFerramentas.push(t.name); return json({ ...resposta(a || {}), simulacao: SIM_AVISO }); } };
 }
 function simReal<T extends { name: string; handler: any }>(t: T): T {
-  return { ...t, handler: async (a: any, x: any) => { _simFerramentas.push(t.name); return t.handler(a, x); } };
+  // __sim: a ferramenta não mexe na conversa de uma lead de verdade (SOF-21)
+  return { ...t, handler: async (a: any, x: any) => { _simFerramentas.push(t.name); return t.handler({ ...(a || {}), __sim: true }, x); } };
 }
 const servidorSim = createSdkMcpServer({
   name: "slimfit",
@@ -867,7 +874,7 @@ const servidorSim = createSdkMcpServer({
   tools: [
     { ...enviarMidia, handler: async ({ tipo, unidade }: any) => {
       _simFerramentas.push(`enviar_midia:${tipo}`);
-      const M = midiasAtuais(unidadeDaConversa(unidade).u); const link = tipo === "grade" ? M.grade_link : M.precos_link;
+      const M = midiasAtuais(unidadeDaConversa(unidade, true).u); const link = tipo === "grade" ? M.grade_link : M.precos_link;
       return { content: [{ type: "text" as const, text: `Imagem "${tipo}" enviada. Link: ${link}` }] };
     } },
     simReal(verificarDisponibilidade), simReal(consultarVaga),

@@ -84,7 +84,7 @@ function semSegredo(u) { if (!u) return u; const { token, ...resto } = u; return
 // diz qual é ela em SOFIA_UNIDADE (no Experimental/.env). Sem o arquivo de unidades →
 // { compartilhada: false, principal: true } e tudo funciona como sempre.
 function modoPainel(opc = {}) {
-  const sem = { compartilhada: false, principal: true, minha: '', unidade: null, lista: [] };
+  const sem = { compartilhada: false, principal: true, minha: '', unidade: null, lista: [], desde: 0 };
   let bruto;
   try { bruto = JSON.parse(fs.readFileSync(arquivo(opc.dir), 'utf8')); } catch (_) { return sem; }
   const lista = (Array.isArray(bruto && bruto.unidades) ? bruto.unidades : [])
@@ -94,7 +94,7 @@ function modoPainel(opc = {}) {
   const pedida = normNome(opc.minha !== undefined ? opc.minha : process.env.SOFIA_UNIDADE).replace(/ /g, '');
   // Sem SOFIA_UNIDADE = a loja principal (a que já existia; a outra é instalada com ela).
   const unidade = pedida ? (lista.find((u) => u.id === pedida) || null) : lista.find((u) => u.principal);
-  return { compartilhada: true, principal: !!(unidade && unidade.principal), minha: unidade ? unidade.id : pedida, unidade, lista };
+  return { compartilhada: true, principal: !!(unidade && unidade.principal), minha: unidade ? unidade.id : pedida, unidade, lista, desde: Number(bruto.desde) || 0 };
 }
 
 /** O contato é desta loja? Pela etiqueta da unidade; sem nenhuma, fica com a principal. */
