@@ -35,6 +35,10 @@ function juntar({ principal, nova, recepcao = '', pm2Sofia = '' }) {
   const eN = lerEnv(path.join(nova, 'Experimental', '.env'));
   const sofiaDir = String(eP.SOFIA_DIR || '').trim();
   if (!sofiaDir || !path.isAbsolute(sofiaDir)) return { ok: false, erro: 'a loja principal não tem SOFIA_DIR no Experimental/.env' };
+  // A SoFIA só atende as duas se achar o formulário de CADA loja (SOFIA_BOOK_URL no ChatBot/.env
+  // de cada uma). Sem isso os painéis ficariam "de duas lojas" e a SoFIA marcaria tudo na principal.
+  if (!String(lerEnv(path.join(principal, 'ChatBot', '.env')).SOFIA_BOOK_URL || '').trim()) return { ok: false, erro: 'a loja principal não tem SOFIA_BOOK_URL no ChatBot/.env (o formulário dela)' };
+  if (!String(lerEnv(path.join(nova, 'ChatBot', '.env')).SOFIA_BOOK_URL || '').trim()) return { ok: false, erro: 'a loja nova não tem SOFIA_BOOK_URL no ChatBot/.env (o formulário dela) — confira se a instalação terminou' };
   const idP = idDe(eP.PM2_SLUG) || 'principal', idN = idDe(eN.PM2_SLUG);
   if (!idN) return { ok: false, erro: 'a loja nova não tem PM2_SLUG no Experimental/.env' };
   if (idN === idP) return { ok: false, erro: 'as duas lojas têm o mesmo apelido' };

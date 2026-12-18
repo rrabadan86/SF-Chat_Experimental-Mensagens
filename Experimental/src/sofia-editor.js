@@ -638,7 +638,7 @@ function humanoDono(chave) {
 function enviarComando(cmd, extra) {
   const arq = path.join(DIR, 'sofia-comando.json');
   const obj = Object.assign({ cmd: String(cmd || '') }, extra && typeof extra === 'object' ? extra : {}, { em: Date.now() });
-  fs.writeFileSync(arq, JSON.stringify(obj), 'utf8');
+  gravarArquivo(arq, JSON.stringify(obj)); // atômico: a SoFIA nunca lê o comando pela metade
 }
 // Status da importação de histórico (o listener escreve; o painel só lê).
 function lerImportStatus() {

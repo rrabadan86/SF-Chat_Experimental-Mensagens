@@ -114,7 +114,10 @@ function sincronizarTags(ativas, { dry = false } = {}) {
   const tagLoja = modo.compartilhada && modo.unidade ? modo.unidade.tag : '';
   const tagLojaLc = norm(tagLoja);
   const outrasLojasLc = modo.compartilhada ? modo.lista.filter(u => !modo.unidade || u.id !== modo.unidade.id).map(u => norm(u.tag)) : [];
-  const ehDaLoja = (c) => !tagLoja || (c.tags || []).some(x => norm(x) === tagLojaLc);
+  // daqui = a etiqueta desta loja; sem etiqueta de loja nenhuma, é da principal (como em todo o
+  // painel) — senão a aluna antiga da principal que saiu antes de ganhar a etiqueta nunca virava ex-aluna
+  let daLojaSu = null; try { daLojaSu = require('./sofia-unidades').daLoja; } catch (_) {}
+  const ehDaLoja = (c) => !tagLoja || (c.tags || []).some(x => norm(x) === tagLojaLc) || (daLojaSu ? daLojaSu(c.tags, modo) : false);
 
   let mapa = {};
   try { mapa = contatos.carregar() || {}; } catch (e) { r.erro = 'não consegui ler os contatos: ' + (e && e.message); return r; }
@@ -165,7 +168,7 @@ function sincronizarTags(ativas, { dry = false } = {}) {
     if (!(v.c.tags || []).some(t => norm(t) === alunaLc)) continue; // não era aluna
     if (ativasTel.has(k)) continue;                                  // segue ativa
     if (tagLoja) {
-      if (!ehDaLoja(v.c)) continue;                                  // aluna de outra loja (ou sem etiqueta de loja): não é daqui
+      if (!ehDaLoja(v.c)) continue;                                  // aluna de outra loja: não é daqui
       if ((v.c.tags || []).some(x => outrasLojasLc.includes(norm(x)))) { // segue aluna na outra loja
         if (!dry) { try { contatos.removerTag(v.key, tagLoja); } catch (_) {} }
         continue;
