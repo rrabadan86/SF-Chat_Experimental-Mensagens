@@ -35,6 +35,13 @@ test('PAI-17 bilhete da troca de unidade: vale uma vez, só para o destino, de o
       assert.strictEqual(t.conferirBilhete(b, { aqui: B, conhecidas: [A], k: K, agora: ag0, usados }).ok, true);
       assert.strictEqual(t.conferirBilhete(b, { aqui: B, conhecidas: [A], k: K, agora: ag0 + t.VALIDADE_MS + 10000, usados }).motivo, 'repetido', 'na folga depois de vencer, o mesmo bilhete não entra de novo');
     }
+    { // painel reiniciado: o bilhete já usado continua recusado (a lista fica em data/)
+      const b = t.criarBilhete({ usuario: 'gestor', de: A, para: B, k: K });
+      assert.strictEqual(t.conferirBilhete(b, { aqui: B, conhecidas: [A], k: K }).ok, true);
+      delete require.cache[require.resolve(amb.arq('troca-unidade'))];
+      const t2 = amb.req('troca-unidade');
+      assert.strictEqual(t2.conferirBilhete(b, { aqui: B, conhecidas: [A], k: K }).motivo, 'repetido', 'depois de reiniciar, o mesmo bilhete não entra de novo');
+    }
     assert.strictEqual(require('../../src/painel-base').lerToken('eyJ1IjoidSJ9.' + 'é'.repeat(43)), null, 'o cookie de login com acento também é recusado sem erro');
     assert.strictEqual(conf(b1, { k: '' }).motivo, 'sem-chave');
     assert.throws(() => t.criarBilhete({ usuario: 'x', de: A, para: B, k: 'curta', agora }), /sem chave/);

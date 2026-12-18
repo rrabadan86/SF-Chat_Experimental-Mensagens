@@ -51,8 +51,25 @@ function criarBilhete({ usuario, admin, de, para, agora = Date.now(), k }) {
   return payload + '.' + assinar(payload, k);
 }
 
-const _usados = new Map(); // n → expira em (um bilhete vale uma vez só)
-function conferirBilhete(t, { aqui, conhecidas, k, agora = Date.now(), usados = _usados }) {
+// n → expira em (um bilhete vale uma vez só). Guardado também em data/ para valer depois de
+// reiniciar o painel (senão, nos 90 s do bilhete, o mesmo bilhete entrava de novo).
+const ARQ_USADOS = path.resolve(__dirname, '..', 'data', 'rede-bilhetes-usados.json');
+const _usados = new Map();
+let _usadosLidos = false;
+function lerUsados() {
+  if (_usadosLidos) return; _usadosLidos = true;
+  try { const o = JSON.parse(require('fs').readFileSync(ARQ_USADOS, 'utf8')) || {}; for (const [n, ate] of Object.entries(o)) if (Number(ate) > 0) _usados.set(n, Number(ate)); } catch (_) {}
+}
+function gravarUsados() {
+  try {
+    const fs = require('fs'); fs.mkdirSync(path.dirname(ARQ_USADOS), { recursive: true });
+    const tmp = ARQ_USADOS + '.' + process.pid + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(_usados))); fs.renameSync(tmp, ARQ_USADOS);
+  } catch (_) {}
+}
+function conferirBilhete(t, { aqui, conhecidas, k, agora = Date.now(), usados } = {}) {
+  const padrao = !usados;
+  if (padrao) { lerUsados(); usados = _usados; }
   const nao = (motivo) => ({ ok: false, motivo });
   if (!k || k.length < CHAVE_MIN) return nao('sem-chave');
   const s = String(t || ''), i = s.indexOf('.');
@@ -69,6 +86,7 @@ function conferirBilhete(t, { aqui, conhecidas, k, agora = Date.now(), usados = 
   for (const [n, ate] of usados) if (ate < agora) usados.delete(n);
   if (!o.n || usados.has(o.n)) return nao('repetido');
   usados.set(o.n, o.exp + FOLGA_MS); // guardado até o fim da folga: senão, nos 30 s de folga, o mesmo bilhete entrava de novo
+  if (padrao) gravarUsados();
   return { ok: true, usuario: String(o.u || ''), admin: !!o.a, de: o.de };
 }
 

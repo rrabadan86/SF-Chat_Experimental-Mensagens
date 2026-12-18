@@ -113,6 +113,43 @@ test('SOF-21 auto-tag sem saber qual é esta loja (arquivo de unidades sumido, S
   }, { unidade: 'xyz' });
 });
 
+test('SOF-21 auto-tag com a outra loja ainda sem marcar alunas (sincronização desligada ou ainda não rodou): vale a etiqueta de lá, e a aluna das duas não vira ex-aluna', () => {
+  comAmb((amb) => {
+    const contatos = amb.req('contatos');
+    amb.gravarData('auto-tag-alunas.json', { on: true, tagAluna: '0. Aluna', tagExAluna: '0. Ex Aluna' });
+    contatos.adicionarTag('5561944440001', 'Nas Duas', '0. Aluna'); contatos.adicionarTag('5561944440001', 'Nas Duas', 'AN1'); contatos.adicionarTag('5561944440001', 'Nas Duas', 'AN2');
+    const r = amb.req('auto-tag-alunas').sincronizarTags([{ id: '1', nome: 'Outra', telefone: '5561944440009' }]);
+    assert.deepStrictEqual(contatos.acharPorTel('5561944440001').contato.tags.slice().sort(), ['0. Aluna', 'AN1'], 'segue aluna na outra loja: só sai a etiqueta daqui');
+    assert.strictEqual(r.exAlunas, 0);
+  }, { unidade: 'an2' });
+});
+
+test('SOF-21 aluna pede a recepção: a SoFIA acha a loja dela pela marca de aluna (a etiqueta da loja entra também em quem só agendou lá)', () => {
+  const ts = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', 'ChatBot', 'sofia.ts'), 'utf8');
+  const f = ts.slice(ts.indexOf('async function lojasDaAluna('), ts.indexOf('// ══ SOF-21: UMA SoFIA'));
+  assert.match(f, /const marca = contatoDoTelefone\(telefone\)\?\.alunaUn/);
+  assert.ok(f.indexOf('marca[u.id]') < f.indexOf('tagsDoContato(telefone)'), 'a marca vem antes da etiqueta');
+});
+
+test('SOF-21 Funil depois das duas lojas: a etiqueta de "agendou" posta à mão conta na loja do contato', () => {
+  comAmb((amb) => {
+    amb.gravarSofia('sofia-unidades.json', { ...UNIDADES, desde: Date.now() - 86400e3 });
+    const contatos = amb.req('contatos');
+    contatos.criarTag('Agendou Aula Exp'); contatos.definirTagConfig('Agendou Aula Exp', { gatilho: 'agendou' });
+    contatos.adicionarTag('5561933330001', 'Lead Daqui', 'AN2');
+    contatos.adicionarTag('5561933330002', 'Lead de Lá', 'AN1');
+    const em = Date.now();
+    fs.appendFileSync(path.join(amb.sofia, 'sofia-tag-log.jsonl'), [
+      { chave: '5561933330001', tag: 'Agendou Aula Exp', motivo: 'manual', por: 'ana', acao: 'add', em },
+      { chave: '5561933330002', tag: 'Agendou Aula Exp', motivo: 'manual', por: 'ana', acao: 'add', em },
+    ].map(JSON.stringify).join('\n') + '\n');
+    const reg = amb.req('agendou-registro');
+    assert.strictEqual(reg.de('5561933330001').length, 1, 'a etiqueta à mão na lead desta loja conta');
+    assert.strictEqual(reg.de('5561933330001')[0].manual, true);
+    assert.deepStrictEqual(reg.de('5561933330002'), [], 'a da outra loja não');
+  }, { unidade: 'an2' });
+});
+
 // (mesmo teste, loja principal) a aluna antiga da principal, de antes das duas lojas, não tem etiqueta de loja
 test('SOF-21 auto-tag na principal: a aluna antiga sem etiqueta de loja que saiu vira ex-aluna; a da outra loja não', () => {
   comAmb((amb) => {
