@@ -157,6 +157,13 @@ const porPessoa = () => tudo().pessoas;
 // Agendamentos de UMA pessoa (lista em ordem de data; vazia se não há).
 const de = (tel) => tudo().pessoas[l8De(tel)] || [];
 // Agendou de verdade (SoFIA, Formulário ou Express) a partir de `desde`?
-const agendouDesde = (tel, desde) => de(tel).some(e => e.sistema && e.em >= (Number(desde) || 0));
+// SOF-21: com duas lojas vale o agendamento em QUALQUER uma — é o "não mande mais" do
+// encerramento (FUP-03) e da retomada (RET-01): quem agendou na outra loja também agendou.
+const agendouDesde = (tel, desde) => {
+  const d = Number(desde) || 0;
+  if (de(tel).some(e => e.sistema && e.em >= d)) return true;
+  const l8 = l8De(tel); if (!l8) return false;
+  try { return lerRegistro().some(o => l8De(o.tel) === l8 && Number(o.em) >= d); } catch (_) { return false; }
+};
 
 module.exports = { ARQ, registrar, lerRegistro, tudo, porPessoa, de, agendouDesde, l8De };
