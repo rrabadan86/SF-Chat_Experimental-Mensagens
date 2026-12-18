@@ -378,6 +378,9 @@ function unidadeDoContato(telefone: string, conv?: Conversa | null): Unidade | n
 // pode querer a outra agora; a SoFIA confirma (contextoUnidades avisa qual foi a última).
 function unidadeDaConversa(nome?: string, sim = false, porEtiqueta = false): { u: Unidade | null; pedir?: ReturnType<typeof json> } {
   const lista = lerUnidades();
+  // A SoFIA subiu com duas lojas, mas agora não consegue ler as unidades (arquivo editado à mão,
+  // .env de uma loja sendo regravado): NÃO cai na loja principal — marcaria na loja errada.
+  if (lista.length < 2 && _modoMulti) { console.log("⚠️  unidades indisponíveis agora (sofia-unidades.json ou o .env de uma loja) — não escolhi loja."); return { u: null, pedir: json({ indisponivel: true, nota: "Agora não consigo ver as unidades para ver a grade, as vagas ou agendar. Peça desculpas, diga que a recepção vai confirmar com ela e NÃO diga que marcou." }) }; }
   if (lista.length < 2) return { u: null };
   const conv = sim ? null : _conversaDaVez;
   let u = acharUnidade(nome, lista);
@@ -541,7 +544,7 @@ const solicitarAgendamento = tool(
     const tel = q.telefone || "";
     console.log("📋 [SOFIA VAI AGENDAR]", { nome_completo, email, data, horario, tel, outraPessoa: !!conversa?.agendados?.length });
     const nasc = /^\d{4}-\d{2}-\d{2}$/.test(String(nascimento || "").trim()) ? String(nascimento).trim() : "";
-    const r = await bookNoEvo(tel, nome_completo, email, `${data} ${horario}`, "", { nascimento: nasc, unidade: un.u?.id });
+    const r = await bookNoEvo(tel, nome_completo, email, `${data} ${horario}`, "", { nascimento: nasc, unidade: un.u?.id || String(unidade || "") }); // sem a loja resolvida, o nome pedido segue: a trava do bookNoEvo não marca em outra
     if (conversa) { conversa.solicitou = true; marcarConversas(); } // a ferramenta cuidou → desliga o fallback automático
     if ("ok" in r) {
       const outra = !!conversa?.agendados?.length; // marcou para outra pessoa (não quem está falando)

@@ -128,7 +128,8 @@ const FU_AGENDOU_FILE = path.join(sofia.DIR, 'sofia-agendaram.json');const FU_FE
 // retorno para só ENVIAR depois de gravar "já enviei" — assim uma falha de disco
 // nunca vira follow-up repetido.
 function fuSalvarJson(f, o) {
-  try { fs.writeFileSync(f + '.tmp', JSON.stringify(o), 'utf8'); fs.renameSync(f + '.tmp', f); return true; }
+  // temporário com o número do processo: com duas lojas, os dois painéis gravam aqui (SOF-21)
+  try { const tmp = f + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(o), 'utf8'); fs.renameSync(tmp, f); return true; }
   catch (_) { try { fs.writeFileSync(f, JSON.stringify(o), 'utf8'); return true; } catch (_) { return false; } }
 }
 function fuMarcarAgendou(tels) {

@@ -226,6 +226,8 @@ test('NOV-04 instalação: a 2ª loja é ligada à SoFIA da 1ª (unidades, .env 
     assert.deepStrictEqual([envB.SOFIA_DIR, envB.CONTATOS_DIR, envB.SOFIA_UNIDADE, envB.PM2_APP_SOFIA], [sofiaA, path.join(A, 'Experimental', 'data'), 'asanorte2', 'asanorte1-sofia']);
     const cbB = require('dotenv').parse(fs.readFileSync(path.join(B, 'ChatBot', '.env')));
     assert.deepStrictEqual([cbB.SOFIA_DIR, cbB.SOFIA_COMPARTILHADA], [sofiaA, '1'], 'a SoFIA da pasta nova fica marcada para nunca subir');
+    const txtJ = fs.readFileSync(path.join(amb.exp, 'src', 'sofia-juntar-loja.js'), 'utf8');
+    assert.ok(txtJ.indexOf("g('SOFIA_COMPARTILHADA', '1', cbN)") < txtJ.indexOf("g('SOFIA_DIR', sofiaDir, cbN)"), 'a trava é gravada antes de apontar para a sessão da outra loja');
     assert.strictEqual(require('dotenv').parse(fs.readFileSync(path.join(A, 'Experimental', '.env'))).SOFIA_UNIDADE, 'asanorte1');
     const d1 = JSON.parse(fs.readFileSync(path.join(sofiaA, 'sofia-unidades.json'), 'utf8')).desde;
     assert.ok(d1 > 0, 'guarda quando a SoFIA passou a ser das duas');
@@ -459,6 +461,8 @@ test('SOF-21 etiqueta da unidade renomeada no painel: os contatos passam para a 
 
 test('SOF-21 filas divididas (dois painéis e a SoFIA pegam da mesma fila): o arquivo temporário de cada um tem o número do processo', () => {
   const ed = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'sofia-editor.js'), 'utf8');
+  const au = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'painel-automacao.js'), 'utf8');
+  assert.match(au, /function fuSalvarJson\(f, o\) \{\n[^\n]*\n\s*try \{ const tmp = f \+ '\.' \+ process\.pid \+ '\.tmp';/, 'lista de quem agendou (follow-up): temporário por processo');
   const li = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'ChatBot', 'sofia-listener.ts'), 'utf8');
   assert.ok(!/\+ Date\.now\(\) \+ '\.proc'/.test(ed.replace(/process\.pid \+ '\.' \+ Date\.now\(\) \+ '\.proc'/g, '')), 'painel: nenhum temporário só com a hora');
   assert.ok(!/\+ Date\.now\(\) \+ "\.proc"/.test(li.replace(/process\.pid \+ "\." \+ Date\.now\(\) \+ "\.proc"/g, '')), 'SoFIA: nenhum temporário só com a hora');
