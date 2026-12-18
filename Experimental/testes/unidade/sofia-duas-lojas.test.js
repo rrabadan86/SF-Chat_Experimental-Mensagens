@@ -118,6 +118,7 @@ test('SOF-21 auto-tag sem saber qual é esta loja (arquivo de unidades sumido, S
     assert.deepStrictEqual([su.eventoDaLoja('an2', mp, { estrito: true }), su.eventoDaLoja('an1', mp), su.eventoDaLoja('', mp)], [false, true, true]);
     const ts = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', 'ChatBot', 'sofia.ts'), 'utf8');
     assert.match(ts, /if \(!idP\) idP = \(UNIDADES_INICIO\.find\(\(x\) => x\.principal\) \|\| \{ id: "" \}\)\.id;/, 'a SoFIA sem o arquivo usa a principal do início e não marca o pedido da outra loja');
+    assert.match(ts, /if \(!idP\) \{ try \{ const m = \/\^\\s\*SOFIA_UNIDADE[^\n]*"Experimental", "\.env"\)/, 'e, se reiniciou sem o arquivo, a loja do Experimental/.env dela');
   }, { unidade: 'xyz' });
 });
 
