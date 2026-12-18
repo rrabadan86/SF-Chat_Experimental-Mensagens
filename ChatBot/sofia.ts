@@ -97,7 +97,8 @@ function avisarPrecisaHumano(telefone: string, conversa: Conversa, texto: string
     const tel = String(telefone || "").replace(/\D/g, "");
     // SOF-21: SoFIA de duas lojas — a recepção da loja da conversa (escolhida ou pela etiqueta).
     const u = unidadeDoContato(telefone, conversa);
-    const numero = recepcaoDaLoja(u, cfg.numero);
+    // a principal segue com o número do "aviso de humano"; só a outra loja vai para a recepção dela
+    const numero = u && u.principal ? cfg.numero : recepcaoDaLoja(u, cfg.numero);
     if (!numero) return;
     const aviso = `🙋 *Possível pedido de atendimento humano*\n\nContato: ${tel}\nÚltima mensagem: "${String(texto || "").slice(0, 180)}"\n\nAbra o painel (SoFIA → Conversas) e clique em "assumir" para atender.${u ? `\n\n🏠 Unidade: *${u.nome}*` : ""}`;
     fs.appendFileSync(AVISOS_OUT_FILE, JSON.stringify({ numero, texto: aviso, em: Date.now() }) + "\n");

@@ -166,8 +166,10 @@ function destinoAviso({ numero, tags, unidadeId } = {}, modo = modoPainel()) {
     const c = modo.lista.filter((x) => t.has(normNome(x.tag)));
     if (c.length === 1) u = c[0];
   }
-  if (!u) return n;
-  return u.recepcao || (u.principal ? n : '');
+  // a principal segue com o número escolhido em cada etiqueta (ex.: o gerente); só a outra loja
+  // troca para a recepção dela (a configuração das etiquetas é uma só, a da principal)
+  if (!u || u.principal) return n;
+  return u.recepcao || '';
 }
 
 /**

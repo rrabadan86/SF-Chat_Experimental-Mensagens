@@ -1025,6 +1025,8 @@ function registrarTagLog(chave, tag, motivo, por, acao, em, canal) {
     if (!d || !t) return;
     const obj = { chave: d, tag: t, motivo: String(motivo || '').trim(), por: String(por || '').trim(), acao: (acao === 'remove' ? 'remove' : 'add'), em: Number(em) || Date.now() };
     const c = String(canal || '').trim().toLowerCase(); if (c) obj.canal = c; // canal do agendamento (sofia/formulario/express) — usado pelo Funil
+    // SOF-21: de qual loja é o painel que mexeu (a etiqueta posta à mão conta no Funil dessa loja)
+    const un = String(process.env.SOFIA_UNIDADE || '').trim(); if (un && obj.motivo === 'manual') obj.unidade = un;
     fs.appendFileSync(F.tagLog, JSON.stringify(obj) + '\n', 'utf8');
   } catch (_) { /* best-effort */ }
 }
@@ -1045,7 +1047,7 @@ function lerTagLog(opcoes) {
     let o; try { o = JSON.parse(s); } catch (_) { continue; }
     const k8 = String(o.chave || '').replace(/\D/g, '').slice(-8);
     if (!k8) continue;
-    (mapa[k8] = mapa[k8] || []).push({ tag: o.tag || '', motivo: o.motivo || '', por: o.por || '', acao: (o.acao === 'remove' ? 'remove' : 'add'), em: Number(o.em) || 0, canal: String(o.canal || '').trim().toLowerCase() });
+    (mapa[k8] = mapa[k8] || []).push({ tag: o.tag || '', motivo: o.motivo || '', por: o.por || '', acao: (o.acao === 'remove' ? 'remove' : 'add'), em: Number(o.em) || 0, canal: String(o.canal || '').trim().toLowerCase(), ...(o.unidade ? { unidade: String(o.unidade) } : {}) });
   }
   if (!tudo) for (const k in mapa) mapa[k] = mapa[k].slice(-30); // no máx 30 eventos por conversa
   return mapa;

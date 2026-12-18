@@ -143,10 +143,14 @@ test('SOF-21 Funil depois das duas lojas: a etiqueta de "agendou" posta à mão 
       { chave: '5561933330001', tag: 'Agendou Aula Exp', motivo: 'manual', por: 'ana', acao: 'add', em },
       { chave: '5561933330002', tag: 'Agendou Aula Exp', motivo: 'manual', por: 'ana', acao: 'add', em },
     ].map(JSON.stringify).join('\n') + '\n');
+    // posta à mão no painel DESTA loja numa lead sem etiqueta de loja (agendou por telefone): conta aqui
+    contatos.adicionarTag('5561933330003', 'Por Telefone', 'Contato inicial');
+    amb.req('sofia-editor').registrarTagLog('5561933330003', 'Agendou Aula Exp', 'manual', 'bia', 'add');
     const reg = amb.req('agendou-registro');
     assert.strictEqual(reg.de('5561933330001').length, 1, 'a etiqueta à mão na lead desta loja conta');
     assert.strictEqual(reg.de('5561933330001')[0].manual, true);
     assert.deepStrictEqual(reg.de('5561933330002'), [], 'a da outra loja não');
+    assert.strictEqual(reg.de('5561933330003').length, 1, 'sem etiqueta de loja: vale a loja do painel que pôs a etiqueta');
   }, { unidade: 'an2' });
 });
 
@@ -299,7 +303,7 @@ test('SOF-21 aviso automático de etiqueta: vai para a recepção da loja do age
     const m = su.modoPainel();
     const num = '5561988887777'; // o número configurado na etiqueta (um só, dividido)
     assert.strictEqual(su.destinoAviso({ numero: num, unidadeId: 'an2' }, m), '5561999990002', 'agendou na loja 2 → recepção da loja 2');
-    assert.strictEqual(su.destinoAviso({ numero: num, unidadeId: 'an1' }, m), '5561999990001');
+    assert.strictEqual(su.destinoAviso({ numero: num, unidadeId: 'an1' }, m), num, 'agendou na principal → o número escolhido na etiqueta (ex.: o gerente), não a recepção');
     assert.strictEqual(su.destinoAviso({ numero: num, tags: ['AN2'] }, m), '5561999990002', 'sem evento: pela etiqueta do contato');
     assert.strictEqual(su.destinoAviso({ numero: num, tags: [] }, m), num, 'sem loja: o número configurado (principal)');
     assert.strictEqual(su.destinoAviso({ numero: num, tags: ['AN1', 'AN2'] }, m), num, 'nas duas: o configurado');
@@ -343,7 +347,7 @@ test('NOV-04 a SoFIA da pasta da 2ª loja nunca sobe (duas conexões desfariam o
   const sh = fs.readFileSync(path.join(raiz, 'Experimental', 'setup-novo-studio.sh'), 'utf8');
   assert.match(sh, /if \[ "\$\(envget SOFIA_COMPARTILHADA "\$CHATBOT_DIR\/\.env"\)" = "1" \]; then\n\s*echo "[^"]*não subo a SoFIA desta pasta\."\n\s*else\n\s*\( cd "\$CHATBOT_DIR" && pm2 start npm --name "\$P_SOFIA"/, 'o setup (inclusive no "Continuar") não sobe a SoFIA marcada');
   const ts = fs.readFileSync(path.join(raiz, 'ChatBot', 'sofia.ts'), 'utf8');
-  assert.match(ts, /const u = unidadeDoContato\(telefone, conversa\);\n\s*const numero = recepcaoDaLoja\(u, cfg\.numero\);/, '"precisa de humano" para a recepção da loja da conversa');
+  assert.match(ts, /const u = unidadeDoContato\(telefone, conversa\);\n[^\n]*\n\s*const numero = u && u\.principal \? cfg\.numero : recepcaoDaLoja\(u, cfg\.numero\);/, '"precisa de humano" para a recepção da loja da conversa (a principal segue com o número do aviso)');
   // loja sem recepção cadastrada: nunca o aviso nem o link da outra loja (decisão do dono)
   assert.match(ts, /if \(u && !u\.principal\) \{ console\.log\([^\n]*return ""; \}/, 'aviso: loja sem recepção não cai na da outra');
   assert.match(ts, /if \(u && !u\.principal\) return ""; \/\/ loja sem recepção cadastrada/, 'link: idem');
