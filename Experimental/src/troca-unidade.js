@@ -10,7 +10,8 @@
  * (REDE_CHAVE no Experimental/.env, salva pelo admin em Perfis → Unidades; a tela nunca
  * a mostra). A unidade de origem assina um bilhete curto (vale 60 s, uma vez só) com
  * o usuário, de onde vem e para onde vai. A de destino confere a assinatura, se o
- * bilhete é para ela, se a origem está na lista DELA, e se o usuário existe LÁ — e
+ * bilhete é para ela, se a origem está na lista DELA, e se o usuário existe LÁ e está
+ * liberado LÁ para voltar à unidade de origem (liberado nos dois lados) — e
  * abre a sessão com as permissões que ele tem LÁ. Admin só entra como admin se o
  * destino também o tem como admin. Sem chave (ou bilhete recusado) → login normal.
  */
