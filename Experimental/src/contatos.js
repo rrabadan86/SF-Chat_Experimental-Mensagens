@@ -134,10 +134,19 @@ function salvar(map) {
 // Na loja que lê os contatos da principal, o c.idEvo gravado é sempre o da principal.
 function serializar(map) {
   if (!OUTRA_LOJA) return JSON.stringify(map);
-  return JSON.stringify(map, function (k, v) {
-    if (k === 'idEvo' && this && typeof this === 'object' && !Array.isArray(this)) return this[ID_PRINCIPAL]; // sem o lido = contato novo daqui: fica sem
-    return v;
-  });
+  // Cópia de cada contato com o idEvo da principal de volta (o lido do arquivo). Não dá para
+  // usar o "replacer" do JSON: o contato sem código desta loja não tem a chave idEvo em memória,
+  // e o replacer nunca é chamado para chave que não existe — o código da principal sumia.
+  const out = {};
+  for (const k of Object.keys(map)) {
+    const c = map[k];
+    if (!c || typeof c !== 'object') { out[k] = c; continue; }
+    const cp = { ...c };
+    const daPrincipal = Object.prototype.hasOwnProperty.call(c, ID_PRINCIPAL) ? c[ID_PRINCIPAL] : undefined;
+    if (daPrincipal === undefined || daPrincipal === null || daPrincipal === '') delete cp.idEvo; else cp.idEvo = daPrincipal;
+    out[k] = cp;
+  }
+  return JSON.stringify(out);
 }
 
 function limparTags(v) {
@@ -484,6 +493,9 @@ function adicionarTag(telefone, nome, tag, opts) {
     c.idEvo = String(opts.idEvo);
     if (UNIDADE) c.idEvoUn = { ...(c.idEvoUn && typeof c.idEvoUn === 'object' ? c.idEvoUn : {}), [UNIDADE]: String(opts.idEvo) }; // SOF-21: o código desta loja
   }
+  // SOF-21: de qual loja ela é ALUNA (a sincronização de cada loja marca). A etiqueta da loja não
+  // serve para isso: entra também em quem só agendou a experimental lá.
+  if (opts && opts.unidadeAluna) c.alunaUn = { ...(c.alunaUn && typeof c.alunaUn === 'object' ? c.alunaUn : {}), [String(opts.unidadeAluna)]: Date.now() };
   tag = String(tag || '').trim();
   if (tag && !c.tags.includes(tag)) c.tags.push(tag);
   // aplica transições (ex.: sai de "Contato inicial"). A tag aplicada agora fica,
@@ -496,6 +508,18 @@ function adicionarTag(telefone, nome, tag, opts) {
   return !tag || c.tags.includes(tag); // false = a tag cedeu à regra de outra que ela já tinha
 }
 
+// SOF-21: ela deixou de ser aluna desta loja (a marca alunaUn[unidade] sai).
+function tirarAlunaDe(telefone, unidade) {
+  const map = carregar();
+  const achado = acharPorTel(telefone, map);
+  if (!achado) return false;
+  const c = map[achado.chave];
+  if (!c.alunaUn || !c.alunaUn[unidade]) return false;
+  delete c.alunaUn[unidade];
+  if (!Object.keys(c.alunaUn).length) delete c.alunaUn;
+  c.atualizadoEm = Date.now();
+  salvar(map); return true;
+}
 // Remove UMA tag de um contato (não mexe nas outras). Usado por automações de
 // estado (ex.: tira "Atendimento Humano" quando você devolve a conversa). Também
 // tolerante ao 9º dígito para achar o mesmo contato guardado na outra forma.
@@ -644,7 +668,7 @@ function adicionar({ nome, telefone, tags, instrucoes }) {
 module.exports = {
   normTel, variantes9, acharPorTel, carregar, importarCSV: comTrava(importarCSV), exportarCSV, setTags: comTrava(setTags), listar, tagsDistintas, totalContatos,
   remover: comTrava(remover), removerLote: comTrava(removerLote), editarContato: comTrava(editarContato), renomearTag: comTrava(renomearTag), excluirTag: comTrava(excluirTag), existe, adicionar: comTrava(adicionar), ARQUIVO, serializar,
-  tagConfig, definirTagConfig: comTrava(definirTagConfig), tagsPorGatilho, criarTag: comTrava(criarTag), adicionarTag: comTrava(adicionarTag), removerTag: comTrava(removerTag), lerTagsConfig, salvarTagsConfig, GATILHOS,
+  tagConfig, definirTagConfig: comTrava(definirTagConfig), tagsPorGatilho, criarTag: comTrava(criarTag), adicionarTag: comTrava(adicionarTag), removerTag: comTrava(removerTag), tirarAlunaDe: comTrava(tirarAlunaDe), lerTagsConfig, salvarTagsConfig, GATILHOS,
   aplicarTagLote: comTrava(aplicarTagLote), contarFiltrados,
   nomeDoAgendamento: comTrava(nomeDoAgendamento), marcarNomeManual: comTrava(marcarNomeManual),
 };

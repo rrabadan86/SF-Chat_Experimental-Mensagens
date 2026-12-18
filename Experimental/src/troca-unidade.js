@@ -21,6 +21,7 @@ const path = require('path');
 const ENV_EXP = path.resolve(__dirname, '..', '.env');
 const VALIDADE_MS = 60 * 1000;
 const CHAVE_MIN = 32;
+const FOLGA_MS = 30 * 1000; // relógios de servidores diferentes um pouco fora de hora
 
 function chave(arq = ENV_EXP) {
   let v = '';
@@ -62,12 +63,12 @@ function conferirBilhete(t, { aqui, conhecidas, k, agora = Date.now(), usados = 
   let o; try { o = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')); } catch (_) { return nao('formato'); }
   if (!o || typeof o !== 'object') return nao('formato');
   // folga de 30 s para relógios de servidores diferentes um pouco fora de hora
-  if (!(o.exp > agora - 30000) || o.exp > agora + VALIDADE_MS + 30000) return nao('vencido');
+  if (!(o.exp > agora - FOLGA_MS) || o.exp > agora + VALIDADE_MS + FOLGA_MS) return nao('vencido');
   if (o.para !== aqui) return nao('destino');
   if (!(conhecidas || []).includes(o.de) || o.de === aqui) return nao('origem');
   for (const [n, ate] of usados) if (ate < agora) usados.delete(n);
   if (!o.n || usados.has(o.n)) return nao('repetido');
-  usados.set(o.n, o.exp);
+  usados.set(o.n, o.exp + FOLGA_MS); // guardado até o fim da folga: senão, nos 30 s de folga, o mesmo bilhete entrava de novo
   return { ok: true, usuario: String(o.u || ''), admin: !!o.a, de: o.de };
 }
 

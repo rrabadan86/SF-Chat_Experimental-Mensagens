@@ -111,9 +111,13 @@ function sincronizarTags(ativas, { dry = false } = {}) {
   // dela nas alunas ativas e só rebaixa quem tem a etiqueta DELA (a aluna da outra loja
   // não vira ex-aluna aqui; quem é aluna nas duas perde só a etiqueta desta loja).
   let modo = { compartilhada: false }; try { modo = require('./sofia-unidades').modoPainel(); } catch (_) {}
+  // SoFIA de duas lojas sem saber qual é esta loja (arquivo de unidades sumido, SOFIA_UNIDADE errado):
+  // não mexe em nada — tratar todos os contatos como daqui rebaixaria as alunas da outra loja.
+  if (modo.compartilhada && !modo.unidade) { r.erro = `não sei qual é esta loja entre as unidades da SoFIA (SOFIA_UNIDADE="${modo.minha || ''}") — não mexi em nenhuma etiqueta.`; return r; }
   const tagLoja = modo.compartilhada && modo.unidade ? modo.unidade.tag : '';
   const tagLojaLc = norm(tagLoja);
-  const outrasLojasLc = modo.compartilhada ? modo.lista.filter(u => !modo.unidade || u.id !== modo.unidade.id).map(u => norm(u.tag)) : [];
+  // as outras lojas, pelo id: "segue aluna lá" = a sincronização de lá a marcou como aluna (alunaUn)
+  const outrasLojasIds = modo.compartilhada ? modo.lista.filter(u => !modo.unidade || u.id !== modo.unidade.id).map(u => u.id) : [];
   // daqui = a etiqueta desta loja; sem etiqueta de loja nenhuma, é da principal (como em todo o
   // painel) — senão a aluna antiga da principal que saiu antes de ganhar a etiqueta nunca virava ex-aluna
   let daLojaSu = null; try { daLojaSu = require('./sofia-unidades').daLoja; } catch (_) {}
@@ -147,7 +151,7 @@ function sincronizarTags(ativas, { dry = false } = {}) {
       // dígitos; senão, cria em forma canônica com "55" — evita a duplicata do 9º díg.
       const alvo = achou ? achou.key : normBR(tel);
       // forcarNome: o nome OFICIAL do EVO sobrepõe o pushname do WhatsApp na conversa.
-      try { contatos.adicionarTag(alvo, a.nome || (achou && achou.c.nome) || '', cfg.tagAluna, { forcarNome: !!(a.nome && a.nome.trim()), idEvo: a.id }); } catch (_) {}
+      try { contatos.adicionarTag(alvo, a.nome || (achou && achou.c.nome) || '', cfg.tagAluna, { forcarNome: !!(a.nome && a.nome.trim()), idEvo: a.id, unidadeAluna: tagLoja ? modo.unidade.id : undefined }); } catch (_) {}
       if (achou && (achou.c.tags || []).some(t => norm(t) === exLc)) { try { contatos.removerTag(alvo, cfg.tagExAluna); } catch (_) {} }
       if (tagLoja) { try { contatos.adicionarTag(alvo, a.nome || (achou && achou.c.nome) || '', tagLoja); } catch (_) {} } // SOF-21: a etiqueta da unidade
     }
@@ -169,8 +173,9 @@ function sincronizarTags(ativas, { dry = false } = {}) {
     if (ativasTel.has(k)) continue;                                  // segue ativa
     if (tagLoja) {
       if (!ehDaLoja(v.c)) continue;                                  // aluna de outra loja: não é daqui
-      if ((v.c.tags || []).some(x => outrasLojasLc.includes(norm(x)))) { // segue aluna na outra loja
-        if (!dry) { try { contatos.removerTag(v.key, tagLoja); } catch (_) {} }
+      const alunaUn = (v.c.alunaUn && typeof v.c.alunaUn === 'object') ? v.c.alunaUn : {};
+      if (outrasLojasIds.some(id => alunaUn[id])) { // segue aluna na outra loja (a etiqueta de lá não basta: entra também em quem só agendou lá)
+        if (!dry) { try { contatos.removerTag(v.key, tagLoja); } catch (_) {} try { contatos.tirarAlunaDe(v.key, modo.unidade.id); } catch (_) {} }
         continue;
       }
     }
@@ -179,6 +184,7 @@ function sincronizarTags(ativas, { dry = false } = {}) {
     if (!dry) {
       try { contatos.removerTag(v.key, cfg.tagAluna); } catch (_) {}
       try { contatos.adicionarTag(v.key, v.c.nome || '', cfg.tagExAluna); } catch (_) {}
+      if (tagLoja) { try { contatos.tirarAlunaDe(v.key, modo.unidade.id); } catch (_) {} }
     }
   }
 

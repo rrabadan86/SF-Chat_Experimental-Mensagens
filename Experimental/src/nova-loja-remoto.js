@@ -46,6 +46,7 @@ function validar(d) {
   const nome = String(d.studio || '').trim();
   if (!nome || nome.length > 60 || /[\r\n]/.test(nome)) e.push({ campo: 'studio', msg: 'nome da loja: até 60 letras' });
   if (d.sofiaCompartilhada && !d.segundaLoja) e.push({ campo: 'sofiaCompartilhada', msg: 'a SoFIA compartilhada é só para a segunda loja do mesmo servidor' });
+  if (d.sofiaCompartilhada && !d.recepcaoSofia) e.push({ campo: 'recepcaoSofia', msg: 'WhatsApp da recepção desta loja: obrigatório com a SoFIA da outra loja (os avisos desta loja nunca vão para a recepção da outra)' });
   if (d.recepcaoSofia && !/^\d{10,13}$/.test(String(d.recepcaoSofia))) e.push({ campo: 'recepcaoSofia', msg: 'WhatsApp da recepção: só números, com DDD (ex.: 5561999990000)' });
   return e;
 }

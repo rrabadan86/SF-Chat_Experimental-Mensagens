@@ -29,6 +29,12 @@ test('PAI-17 bilhete da troca de unidade: vale uma vez, só para o destino, de o
     assert.strictEqual(conf(b1, { k: K + 'x' }).motivo, 'assinatura', 'chave diferente não vale');
     assert.strictEqual(conf(b1.replace(/^./, (c) => (c === 'e' ? 'f' : 'e'))).motivo, 'assinatura', 'bilhete mexido não vale');
     { const [pl, sg] = b1.split('.'); assert.strictEqual(conf(pl + '.' + 'é'.repeat(sg.length)).motivo, 'assinatura', 'assinatura com acento: recusa sem erro'); }
+    { // usado e repetido DENTRO da folga de relógio (depois do exp): continua recusado
+      const usados = new Map(), ag0 = Date.now();
+      const b = t.criarBilhete({ usuario: 'gestor', de: A, para: B, k: K, agora: ag0 });
+      assert.strictEqual(t.conferirBilhete(b, { aqui: B, conhecidas: [A], k: K, agora: ag0, usados }).ok, true);
+      assert.strictEqual(t.conferirBilhete(b, { aqui: B, conhecidas: [A], k: K, agora: ag0 + t.VALIDADE_MS + 10000, usados }).motivo, 'repetido', 'na folga depois de vencer, o mesmo bilhete não entra de novo');
+    }
     assert.strictEqual(require('../../src/painel-base').lerToken('eyJ1IjoidSJ9.' + 'é'.repeat(43)), null, 'o cookie de login com acento também é recusado sem erro');
     assert.strictEqual(conf(b1, { k: '' }).motivo, 'sem-chave');
     assert.throws(() => t.criarBilhete({ usuario: 'x', de: A, para: B, k: 'curta', agora }), /sem chave/);

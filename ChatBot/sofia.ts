@@ -23,7 +23,17 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import sofiaUnidades from "../Experimental/src/sofia-unidades.js"; // SOF-21: uma SoFIA para duas ou mais lojas (fonte única com o painel)
 type Unidade = { id: string; nome: string; principal: boolean; bookUrl: string; slotsUrl: string; token: string; recepcao: string; tag: string; pasta: string; expDir: string; midias: Record<string, string> };
-const lerUnidades = (): Unidade[] => sofiaUnidades.lerUnidades();
+// O modo (uma loja × duas) é o do INÍCIO: as ferramentas ganham o campo "unidade" só quando a
+// SoFIA sobe com 2+ lojas. Arquivo que muda depois vale para nomes/recepção/mídias, mas não troca
+// o modo até reiniciar (senão as ferramentas pediriam uma unidade que não têm como receber).
+let _modoMulti = false;
+let _avisouReiniciar = false;
+function lerUnidades(): Unidade[] {
+  const l: Unidade[] = sofiaUnidades.lerUnidades();
+  if (_modoMulti) return l;
+  if (l.length >= 2 && !_avisouReiniciar) { _avisouReiniciar = true; console.log("⚠️  sofia-unidades.json agora tem 2+ lojas, mas a SoFIA subiu com uma só: reinicie a SoFIA para atender as duas."); }
+  return [];
+}
 const acharUnidade = (nome: any, lista: Unidade[]): Unidade | null => sofiaUnidades.acharUnidade(nome, lista);
 import iaConta from "../Experimental/src/ia-conta.js"; // SOF-09: IA sem crédito/chave recusada → avisa a equipe, não insiste
 import * as readline from "node:readline/promises";
@@ -87,7 +97,8 @@ function avisarPrecisaHumano(telefone: string, conversa: Conversa, texto: string
     const tel = String(telefone || "").replace(/\D/g, "");
     // SOF-21: SoFIA de duas lojas — a recepção da loja da conversa (escolhida ou pela etiqueta).
     const u = unidadeDoContato(telefone, conversa);
-    const numero = (u && u.recepcao) || cfg.numero;
+    const numero = recepcaoDaLoja(u, cfg.numero);
+    if (!numero) return;
     const aviso = `🙋 *Possível pedido de atendimento humano*\n\nContato: ${tel}\nÚltima mensagem: "${String(texto || "").slice(0, 180)}"\n\nAbra o painel (SoFIA → Conversas) e clique em "assumir" para atender.${u ? `\n\n🏠 Unidade: *${u.nome}*` : ""}`;
     fs.appendFileSync(AVISOS_OUT_FILE, JSON.stringify({ numero, texto: aviso, em: Date.now() }) + "\n");
     marcarAtencao(telefone); // pinta a conversa de vermelho no painel até a recepção assumir
@@ -335,7 +346,8 @@ async function lojasDaAluna(telefone: string): Promise<Unidade[]> {
 // Com sofia-unidades.json (2+ unidades), as ferramentas ganham "unidade" e cada uma
 // usa a grade, o formulário, as mídias e a recepção da loja escolhida. Sem o arquivo
 // (todas as lojas de hoje), as ferramentas são exatamente as de antes.
-const UNIDADES_INICIO = lerUnidades();
+const UNIDADES_INICIO: Unidade[] = sofiaUnidades.lerUnidades();
+_modoMulti = UNIDADES_INICIO.length >= 2;
 try { // arquivo existe mas não deu 2 unidades válidas → a SoFIA atende uma loja só: avisa no log
   if (fs.existsSync(sofiaUnidades.arquivo()) && UNIDADES_INICIO.length < 2)
     console.log("⚠️  sofia-unidades.json existe, mas sem 2 unidades válidas (principal com SOFIA_BOOK_URL; a outra com a pasta e o SOFIA_BOOK_URL no ChatBot/.env dela) — a SoFIA está atendendo UMA loja só.");
@@ -2075,11 +2087,18 @@ function recepcaoAtendendo(telefone: string): boolean {
 // SOF-17: aluna pediu algo da conta dela → aviso para o WhatsApp da recepção (painel →
 // SoFIA → Alunas contratadas). Devolve true se o aviso foi para a fila.
 // desmarcarLead: lead pediu para desmarcar a experimental numa unidade no Fitily (FIT-06).
+// SOF-21: o WhatsApp da recepção da loja `u`. A loja que não é a principal e está sem recepção
+// cadastrada → "" (nunca a recepção da outra loja — decisão do dono: cada loja só recebe o dela).
+function recepcaoDaLoja(u: Unidade | null | undefined, padrao: string): string {
+  if (u && u.recepcao) return u.recepcao;
+  if (u && !u.principal) { console.log(`⚠️  a unidade ${u.nome} está sem WhatsApp da recepção (SoFIA → Configuração → 🏬 Unidades) — aviso não enviado para outra loja.`); return ""; }
+  return padrao;
+}
 function avisarRecepcao(telefoneAluna: string, assunto: string, desmarcarLead = false, avisoPronto = "", u?: Unidade | null): boolean {
   try {
     const cfg = lerAlunasCfg();
     // SOF-21: com duas lojas, o aviso vai para a recepção da loja escolhida (e diz qual é).
-    const numero = (u && u.recepcao) || cfg.recepcaoNumero;
+    const numero = recepcaoDaLoja(u, cfg.recepcaoNumero);
     if (!numero) { console.log("🎓 aluna pediu a recepção, mas não há WhatsApp da recepção no painel — sem aviso."); return false; }
     const tel = String(telefoneAluna || "").replace(/\D/g, "");
     const sobre = String(assunto || "").replace(/\s+/g, " ").trim().slice(0, 180) || "falar com a recepção";
@@ -2105,6 +2124,7 @@ export function linkRecepcaoDe(prompt: string, recepcaoNumero: string): string {
 }
 function linkRecepcao(u?: Unidade | null): string {
   if (u && u.recepcao) return linkRecepcaoDe("", u.recepcao); // SOF-21: a recepção da loja escolhida
+  if (u && !u.principal) return ""; // loja sem recepção cadastrada: nunca o link da outra loja
   try { return linkRecepcaoDe(carregarPrompt(), lerAlunasCfg().recepcaoNumero); } catch { return ""; }
 }
 
@@ -2145,6 +2165,13 @@ async function bookNoEvo(telefone: string, nome: string, email: string, when: st
   const u = lista.length >= 2 ? (acharUnidade(extra.unidade, lista) || (extra.unidade ? null : lista.find((x) => x.principal)) || null) : null;
   // loja pedida que não existe aqui (painel com SOFIA_UNIDADE errado): NÃO marca na principal
   if (lista.length >= 2 && extra.unidade && !u) { console.log(`⚠️  agendamento com unidade desconhecida "${extra.unidade}" — não marquei.`); return { erro: true, detalhe: `A unidade "${extra.unidade}" não está nas unidades desta SoFIA (confira SOFIA_UNIDADE no .env do painel).` }; }
+  // Esta SoFIA está atendendo UMA loja (arquivo de unidades incompleto ou mudou sem reiniciar), mas o
+  // pedido diz outra loja (o painel dela): NÃO marca no formulário desta.
+  if (lista.length < 2 && extra.unidade) {
+    let idP = ""; try { idP = sofiaUnidades.idDaPrincipal((JSON.parse(fs.readFileSync(sofiaUnidades.arquivo(), "utf8")) || {}).unidades); } catch { /* sem arquivo = uma loja só */ }
+    const pedida = sofiaUnidades.normNome(extra.unidade).replace(/ /g, "");
+    if (idP && pedida && pedida !== idP) { console.log(`⚠️  agendamento para a unidade "${extra.unidade}", mas esta SoFIA atende uma loja só agora — não marquei.`); return { erro: true, detalhe: `A SoFIA não está atendendo a unidade "${extra.unidade}" agora (confira as unidades em SoFIA → Configuração e reinicie a SoFIA).` }; }
+  }
   const urlBook = u ? u.bookUrl : SOFIA_BOOK_URL, tokenBook = u ? u.token : SOFIA_TOKEN;
   let resp: any;
   try {

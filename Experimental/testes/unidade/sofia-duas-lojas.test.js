@@ -77,23 +77,42 @@ test('SOF-21 indicadores: com duas lojas, cada uma conta só os agendamentos del
   }, { unidade: 'an2' });
 });
 
-test('SOF-21 auto-tag: a aluna desta loja ganha a etiqueta da unidade; a da outra loja não vira ex-aluna; nas duas, perde só a etiqueta daqui', () => {
+test('SOF-21 auto-tag: a aluna desta loja ganha a etiqueta da unidade; a da outra loja não vira ex-aluna; nas duas, perde só a etiqueta daqui; quem só agendou na outra loja vira ex-aluna', () => {
   comAmb((amb) => {
     const contatos = amb.req('contatos');
     amb.gravarData('auto-tag-alunas.json', { on: true, tagAluna: '0. Aluna', tagExAluna: '0. Ex Aluna' });
     contatos.adicionarTag('5561955550001', 'Ativa Aqui', '0. Aluna');
-    contatos.adicionarTag('5561955550002', 'Aluna da Outra', '0. Aluna'); contatos.adicionarTag('5561955550002', 'Aluna da Outra', 'AN1');
-    contatos.adicionarTag('5561955550003', 'Nas Duas', '0. Aluna'); contatos.adicionarTag('5561955550003', 'Nas Duas', 'AN1'); contatos.adicionarTag('5561955550003', 'Nas Duas', 'AN2');
-    contatos.adicionarTag('5561955550004', 'Saiu Daqui', '0. Aluna'); contatos.adicionarTag('5561955550004', 'Saiu Daqui', 'AN2');
+    contatos.adicionarTag('5561955550002', 'Aluna da Outra', '0. Aluna', { unidadeAluna: 'an1' }); contatos.adicionarTag('5561955550002', 'Aluna da Outra', 'AN1');
+    contatos.adicionarTag('5561955550003', 'Nas Duas', '0. Aluna', { unidadeAluna: 'an1' }); contatos.adicionarTag('5561955550003', 'Nas Duas', '0. Aluna', { unidadeAluna: 'an2' }); contatos.adicionarTag('5561955550003', 'Nas Duas', 'AN1'); contatos.adicionarTag('5561955550003', 'Nas Duas', 'AN2');
+    contatos.adicionarTag('5561955550004', 'Saiu Daqui', '0. Aluna', { unidadeAluna: 'an2' }); contatos.adicionarTag('5561955550004', 'Saiu Daqui', 'AN2');
+    // aluna daqui que um dia só AGENDOU uma experimental na outra loja (etiqueta AN1, sem ser aluna lá)
+    contatos.adicionarTag('5561955550005', 'Só Agendou Lá', '0. Aluna', { unidadeAluna: 'an2' }); contatos.adicionarTag('5561955550005', 'Só Agendou Lá', 'AN2'); contatos.adicionarTag('5561955550005', 'Só Agendou Lá', 'AN1');
     const r = amb.req('auto-tag-alunas').sincronizarTags([{ id: '1', nome: 'Ativa Aqui', telefone: '5561955550001' }]);
     const tags = (t) => (contatos.acharPorTel(t).contato.tags || []).slice().sort();
     assert.deepStrictEqual(tags('5561955550001'), ['0. Aluna', 'AN2'], 'a etiqueta da unidade entra');
     assert.deepStrictEqual(tags('5561955550002'), ['0. Aluna', 'AN1'], 'a aluna da outra loja fica como está');
     assert.deepStrictEqual(tags('5561955550003'), ['0. Aluna', 'AN1'], 'segue aluna na outra loja: só sai a etiqueta daqui');
     assert.deepStrictEqual(tags('5561955550004'), ['0. Ex Aluna', 'AN2'], 'só desta loja: vira ex-aluna');
-    assert.strictEqual(r.exAlunas, 1);
+    assert.deepStrictEqual(tags('5561955550005'), ['0. Ex Aluna', 'AN1', 'AN2'], 'só agendou na outra loja (não é aluna lá): vira ex-aluna aqui');
+    assert.deepStrictEqual(contatos.acharPorTel('5561955550003').contato.alunaUn && Object.keys(contatos.acharPorTel('5561955550003').contato.alunaUn), ['an1'], 'nas duas: sai só a marca daqui');
+    assert.deepStrictEqual(Object.keys(contatos.acharPorTel('5561955550001').contato.alunaUn || {}), ['an2'], 'a ativa daqui ganha a marca desta loja');
+    assert.strictEqual(r.exAlunas, 2);
   }, { unidade: 'an2' });
 });
+test('SOF-21 auto-tag sem saber qual é esta loja (arquivo de unidades sumido, SOFIA_UNIDADE errado): não mexe em nenhuma etiqueta', () => {
+  comAmb((amb) => {
+    const contatos = amb.req('contatos');
+    amb.gravarData('auto-tag-alunas.json', { on: true, tagAluna: '0. Aluna', tagExAluna: '0. Ex Aluna' });
+    contatos.adicionarTag('5561988880001', 'Aluna da Outra', '0. Aluna'); contatos.adicionarTag('5561988880001', 'Aluna da Outra', 'AN1');
+    const r = amb.req('auto-tag-alunas').sincronizarTags([{ id: '1', nome: 'Outra', telefone: '5561988880002' }]);
+    assert.match(r.erro, /não sei qual é esta loja/);
+    assert.deepStrictEqual(contatos.acharPorTel('5561988880001').contato.tags.slice().sort(), ['0. Aluna', 'AN1'], 'a aluna da outra loja fica como está');
+    assert.strictEqual(contatos.acharPorTel('5561988880002'), null, 'e ninguém é cadastrado');
+    const m = amb.req('sofia-unidades').modoPainel({ contatosDir: '/root/outra/Experimental/data', minha: 'an9', dir: path.join(amb.raiz, 'nao-existe') });
+    assert.deepStrictEqual([m.compartilhada, m.principal, m.unidade], [true, false, null], 'a 2ª loja sem o arquivo de unidades não vira a principal');
+  }, { unidade: 'xyz' });
+});
+
 // (mesmo teste, loja principal) a aluna antiga da principal, de antes das duas lojas, não tem etiqueta de loja
 test('SOF-21 auto-tag na principal: a aluna antiga sem etiqueta de loja que saiu vira ex-aluna; a da outra loja não', () => {
   comAmb((amb) => {
@@ -135,9 +154,10 @@ test('SOF-21 unidades no painel: edição só de nome, etiqueta, recepção e m�
     const su = amb.req('sofia-unidades');
     assert.strictEqual(su.salvarEdicao({ an2: { nome: '', tag: 'x' } }).campo, 'un_an2_nome');
     assert.strictEqual(su.salvarEdicao({ an2: { nome: 'Asa Norte 2', recepcao: '123' } }).campo, 'un_an2_recepcao');
-    assert.deepStrictEqual(su.salvarEdicao({ an1: { nome: 'Asa Norte Um', tag: 'Asa Norte 1', recepcao: '(61) 99999-0011', grade_link: 'nao-entra' }, an2: { nome: 'Asa Norte 2', tag: '', recepcao: '', grade_link: 'https://exemplo/grade', principal: true, pasta: '/outra' } }), { ok: true });
+    assert.strictEqual(su.salvarEdicao({ an2: { nome: 'Asa Norte 2', recepcao: '' } }).campo, 'un_an2_recepcao', 'a loja que não é a principal precisa da recepção (o aviso nunca vai para a outra loja)');
+    assert.deepStrictEqual(su.salvarEdicao({ an1: { nome: 'Asa Norte Um', tag: 'Asa Norte 1', recepcao: '(61) 99999-0011', grade_link: 'nao-entra' }, an2: { nome: 'Asa Norte 2', tag: '', recepcao: '61999990022', grade_link: 'https://exemplo/grade', principal: true, pasta: '/outra' } }), { ok: true });
     const l = su.paraEdicao();
-    assert.deepStrictEqual(l.map(u => [u.id, u.nome, u.tag, u.recepcao, u.principal, u.pasta]), [['an1', 'Asa Norte Um', 'Asa Norte 1', '61999990011', true, ''], ['an2', 'Asa Norte 2', 'Asa Norte 2', '', false, '/root/slimfit-an2']]);
+    assert.deepStrictEqual(l.map(u => [u.id, u.nome, u.tag, u.recepcao, u.principal, u.pasta]), [['an1', 'Asa Norte Um', 'Asa Norte 1', '61999990011', true, ''], ['an2', 'Asa Norte 2', 'Asa Norte 2', '61999990022', false, '/root/slimfit-an2']]);
     assert.deepStrictEqual(l[0].midias, {}, 'a principal usa as Mídias de sempre');
     assert.strictEqual(l[1].midias.grade_link, 'https://exemplo/grade');
   });
@@ -187,6 +207,7 @@ test('NOV-04 instalação: a 2ª loja é ligada à SoFIA da 1ª (unidades, .env 
     assert.ok(!rem.comandoInstalacao({ ...d, sofiaCompartilhada: false }).includes('sofia-juntar-loja'), 'sem a opção, nada muda');
     assert.ok(rem.validar({ ...d, segundaLoja: false }).some(e => e.campo === 'sofiaCompartilhada'), 'só na 2ª loja do servidor');
     assert.ok(rem.validar({ ...d, recepcaoSofia: '12a' }).some(e => e.campo === 'recepcaoSofia'));
+    assert.ok(rem.validar({ ...d, recepcaoSofia: '' }).some(e => e.campo === 'recepcaoSofia'), 'com a SoFIA da outra loja, a recepção é obrigatória');
   } finally { amb.limpar(); }
 });
 
@@ -265,7 +286,7 @@ test('SOF-21 mídias de uma loja: só link https ou imagem dentro da pasta da So
     assert.strictEqual(su.midiaSegura('grade_imagem', path.join(amb.sofia, '..', 'x.png'), amb.sofia), '', 'fora da pasta: não');
     assert.strictEqual(su.midiaSegura('grade_imagem', path.join(amb.sofia, 'prompt.txt'), amb.sofia), '', 'não é imagem: não');
     assert.strictEqual(su.midiaSegura('grade_link', '/root/qualquer', amb.sofia), '', 'link só https');
-    const r = su.salvarEdicao({ an2: { nome: 'Asa Norte 2', grade_imagem: '/root/SF-Chat_Experimental-Mensagens/Experimental/.env' } });
+    const r = su.salvarEdicao({ an2: { nome: 'Asa Norte 2', recepcao: '61999990022', grade_imagem: '/root/SF-Chat_Experimental-Mensagens/Experimental/.env' } });
     assert.strictEqual(r.ok, false); assert.strictEqual(r.campo, 'un_an2_grade_imagem');
   });
 });
@@ -285,7 +306,10 @@ test('NOV-04 a SoFIA da pasta da 2ª loja nunca sobe (duas conexões desfariam o
   const sh = fs.readFileSync(path.join(raiz, 'Experimental', 'setup-novo-studio.sh'), 'utf8');
   assert.match(sh, /if \[ "\$\(envget SOFIA_COMPARTILHADA "\$CHATBOT_DIR\/\.env"\)" = "1" \]; then\n\s*echo "[^"]*não subo a SoFIA desta pasta\."\n\s*else\n\s*\( cd "\$CHATBOT_DIR" && pm2 start npm --name "\$P_SOFIA"/, 'o setup (inclusive no "Continuar") não sobe a SoFIA marcada');
   const ts = fs.readFileSync(path.join(raiz, 'ChatBot', 'sofia.ts'), 'utf8');
-  assert.match(ts, /const u = unidadeDoContato\(telefone, conversa\);\n\s*const numero = \(u && u\.recepcao\) \|\| cfg\.numero;/, '"precisa de humano" para a recepção da loja da conversa');
+  assert.match(ts, /const u = unidadeDoContato\(telefone, conversa\);\n\s*const numero = recepcaoDaLoja\(u, cfg\.numero\);/, '"precisa de humano" para a recepção da loja da conversa');
+  // loja sem recepção cadastrada: nunca o aviso nem o link da outra loja (decisão do dono)
+  assert.match(ts, /if \(u && !u\.principal\) \{ console\.log\([^\n]*return ""; \}/, 'aviso: loja sem recepção não cai na da outra');
+  assert.match(ts, /if \(u && !u\.principal\) return ""; \/\/ loja sem recepção cadastrada/, 'link: idem');
   assert.match(ts, /atenda pelo painel\.`, unidadeDoContato\(telefone\)\);/, 'limite diário: idem');
   assert.match(ts, /if \(!url && !link && un\.u\) return json\(\{ enviada: false/, 'loja sem imagem cadastrada: não diz que mandou');
 });
@@ -300,9 +324,9 @@ test('SOF-21 uma loja principal só, nomes e etiquetas diferentes, e loja descon
   }, { unidades: { unidades: UNIDADES.unidades.map(u => ({ ...u, principal: true })) } });
   comAmb((amb) => {
     const su = amb.req('sofia-unidades');
-    assert.strictEqual(su.salvarEdicao({ an2: { nome: 'asa norte 1', tag: 'X' } }).campo, 'un_an2_nome', 'nome repetido');
-    assert.strictEqual(su.salvarEdicao({ an2: { nome: 'Asa Norte 2', tag: 'an1' } }).campo, 'un_an2_tag', 'etiqueta repetida (sem ligar para maiúscula)');
-    assert.strictEqual(su.salvarEdicao({ an2: { nome: 'Asa Norte 2', tag: '!!!' } }).campo, 'un_an2_tag', 'etiqueta sem letras');
+    assert.strictEqual(su.salvarEdicao({ an2: { nome: 'asa norte 1', tag: 'X', recepcao: '61999990002' } }).campo, 'un_an2_nome', 'nome repetido');
+    assert.strictEqual(su.salvarEdicao({ an2: { nome: 'Asa Norte 2', tag: 'an1', recepcao: '61999990002' } }).campo, 'un_an2_tag', 'etiqueta repetida (sem ligar para maiúscula)');
+    assert.strictEqual(su.salvarEdicao({ an2: { nome: 'Asa Norte 2', tag: '!!!', recepcao: '61999990002' } }).campo, 'un_an2_tag', 'etiqueta sem letras');
     // pedido de agendamento com loja que não existe: nenhum painel pega como se fosse dele
     const m = su.modoPainel();
     assert.strictEqual(su.eventoDaLoja('xyz', m, { estrito: true }), false);
@@ -342,7 +366,7 @@ test('SOF-21 código da aluna por loja: com os contatos divididos, cada loja ach
   try {
     const dirA = path.join(B.raiz, 'dataA'); fs.mkdirSync(dirA, { recursive: true });
     const arq = path.join(dirA, 'contatos.json');
-    fs.writeFileSync(arq, JSON.stringify({ '5561911110001': { tel: '5561911110001', nome: 'Aluna da A', tags: ['0. Aluna', 'AN1'], idEvo: '123' } }));
+    fs.writeFileSync(arq, JSON.stringify({ '5561911110001': { tel: '5561911110001', nome: 'Aluna da A', tags: ['0. Aluna', 'AN1'], idEvo: '123' }, '5561911110009': { tel: '5561911110009', nome: 'Só da A', tags: ['0. Aluna', 'AN1'], idEvo: '456' } }));
     fs.writeFileSync(path.join(B.exp, '.env'), `CONTATOS_DIR=${dirA}\nSOFIA_UNIDADE=an2\n`);
     delete process.env.SOFIA_UNIDADE;
     const cB = B.req('contatos');
@@ -355,6 +379,8 @@ test('SOF-21 código da aluna por loja: com os contatos divididos, cada loja ach
     assert.strictEqual(gravado['5561911110001'].idEvo, '123', 'no arquivo, o código da principal não muda');
     assert.deepStrictEqual(gravado['5561911110001'].idEvoUn, { an2: '777' });
     assert.strictEqual(gravado['5561922220002'].idEvo, undefined, 'o código da B nunca vira o da principal');
+    assert.strictEqual(gravado['5561911110009'].idEvo, '456', 'a aluna só da principal (sem código da B) não perde o código ao a B gravar os contatos');
+    assert.strictEqual(cB.carregar()['5561911110009'].idEvo, undefined, 'e na B ela segue sem código');
     // a principal (sem CONTATOS_DIR) continua lendo o código dela
     const A = ambienteIsolado();
     try {
