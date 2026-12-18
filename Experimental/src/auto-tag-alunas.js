@@ -167,6 +167,14 @@ function sincronizarTags(ativas, { dry = false } = {}) {
     return r;
   }
 
+  // "Segue aluna na outra loja": pela marca que a sincronização de lá grava (alunaUn). Loja que
+  // ainda não marcou ninguém (sincronização desligada ou ainda não rodou desde a atualização)
+  // fica pela etiqueta dela, como antes — senão a aluna das duas viraria ex-aluna aqui.
+  const lojasQueMarcam = new Set();
+  for (const tel in mapa) { const au = mapa[tel] && mapa[tel].alunaUn; if (au && typeof au === 'object') for (const id of Object.keys(au)) lojasQueMarcam.add(id); }
+  const tagDe = {}; for (const u of (modo.lista || [])) tagDe[u.id] = norm(u.tag);
+  const segueNaOutra = (c, alunaUn) => outrasLojasIds.some(id => lojasQueMarcam.has(id) ? !!alunaUn[id] : (c.tags || []).some(x => norm(x) === tagDe[id]));
+
   // 2. Quem TINHA "0. Aluna" e NÃO está mais entre as ativas → "0. Ex Aluna".
   for (const [k, v] of idx) {
     if (!(v.c.tags || []).some(t => norm(t) === alunaLc)) continue; // não era aluna
@@ -174,7 +182,7 @@ function sincronizarTags(ativas, { dry = false } = {}) {
     if (tagLoja) {
       if (!ehDaLoja(v.c)) continue;                                  // aluna de outra loja: não é daqui
       const alunaUn = (v.c.alunaUn && typeof v.c.alunaUn === 'object') ? v.c.alunaUn : {};
-      if (outrasLojasIds.some(id => alunaUn[id])) { // segue aluna na outra loja (a etiqueta de lá não basta: entra também em quem só agendou lá)
+      if (segueNaOutra(v.c, alunaUn)) { // segue aluna na outra loja (a etiqueta de lá não basta: entra também em quem só agendou lá)
         if (!dry) { try { contatos.removerTag(v.key, tagLoja); } catch (_) {} try { contatos.tirarAlunaDe(v.key, modo.unidade.id); } catch (_) {} }
         continue;
       }

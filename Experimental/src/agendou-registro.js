@@ -97,10 +97,21 @@ function tudo() {
     por(l8).push({ em, canal: String(o.canal || '').trim().toLowerCase(), when: String(o.when || ''), sistema: true });
   }
   let tl = {};
-  if (!modo.compartilhada || (modo.principal && modo.desde > 0)) try { tl = sofia.lerTagLog({ tudo: true }) || {}; } catch (_) {}
+  try { tl = sofia.lerTagLog({ tudo: true }) || {}; } catch (_) {}
+  // Depois da SoFIA virar das duas lojas, o histórico de etiquetas só vale para a etiqueta de
+  // "agendou" posta À MÃO (o agendamento do sistema já está no registro, com a loja): conta na
+  // loja do contato (etiqueta da unidade; sem ela, a principal).
+  let lojaDoL8 = null;
+  const manualDaqui = (l8, e) => {
+    if (!modo.compartilhada || e.motivo !== 'manual' || e.acao !== 'add') return false;
+    if (!etiquetas.includes(String(e.tag || '').trim())) return false;
+    if (!lojaDoL8) { lojaDoL8 = {}; try { const mp = contatos.carregar() || {}; for (const k in mp) { const x = l8De(k); if (x && !lojaDoL8[x]) lojaDoL8[x] = (mp[k] && mp[k].tags) || []; } } catch (_) {} }
+    return su.daLoja(lojaDoL8[l8] || [], modo);
+  };
   for (const l8 in tl) {
     for (const e of tl[l8]) {
-      if (!e || !e.em || !antigoVale(e.em)) continue;
+      if (!e || !e.em) continue;
+      if (!antigoVale(e.em) && !manualDaqui(l8, e)) continue;
       if (e.em < inicio) inicio = e.em;
       if (e.acao !== 'add') continue;
       const doSistema = e.motivo === 'agendou';

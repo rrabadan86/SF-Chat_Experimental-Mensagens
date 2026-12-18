@@ -336,8 +336,11 @@ export function drenarMidias(): { imagem: string; link: string }[] { const m = _
 async function lojasDaAluna(telefone: string): Promise<Unidade[]> {
   const lista = lerUnidades();
   if (lista.length < 2) return [];
-  const tags = tagsDoContato(telefone);
-  let us = lista.filter((u) => tags.includes(chaveTag(u.tag)));
+  // 1º a marca que a sincronização de cada loja grava (alunaUn): a etiqueta da loja entra também
+  // em quem só AGENDOU lá, então só vale quando não há marca nenhuma
+  const marca = contatoDoTelefone(telefone)?.alunaUn || {};
+  let us = lista.filter((u) => marca && typeof marca === "object" && marca[u.id]);
+  if (!us.length) { const tags = tagsDoContato(telefone); us = lista.filter((u) => tags.includes(chaveTag(u.tag))); }
   if (!us.length) { try { us = await sofiaUnidades.lojasDaAlunaNoFitily(telefone, lista); } catch { us = []; } }
   return us.length ? us : lista;
 }
@@ -1881,6 +1884,17 @@ function temTagAluna(telefone: string): boolean {
 // experimental", gravadas em sofia-alunas.json). Sem configuração, vale o padrão
 // "Ex Aluna" e "Fez aula Experimental" — comparados por chaveTag ("0. Ex Aluna",
 // "FX 5. Fez experimental" etc. caem na mesma chave). Lista vazia = desligado.
+// O contato (como está no contatos.json) pelos últimos 8 dígitos — null se não houver.
+function contatoDoTelefone(telefone: string): any {
+  try {
+    const ult8 = String(telefone || "").replace(/\D/g, "").slice(-8);
+    if (!ult8) return null;
+    const bruto = JSON.parse(fs.readFileSync(CONTATOS_FILE, "utf8"));
+    const lista: any[] = Array.isArray(bruto) ? bruto : Object.values(bruto || {});
+    for (const c of lista) { const t = String(c?.tel || c?.telefone || "").replace(/\D/g, ""); if (t && t.endsWith(ult8)) return c; }
+  } catch { /* sem arquivo/contato */ }
+  return null;
+}
 function tagsDoContato(telefone: string): string[] {
   try {
     const ult8 = String(telefone || "").replace(/\D/g, "").slice(-8);
