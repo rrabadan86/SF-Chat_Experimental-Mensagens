@@ -63,7 +63,7 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   assert.match(ts, /registrarAgendamento\(telefone, nome, data\.when, canalDoAgendamento\(origem\), u \? u\.id : ""\)/, 'o painel sabe de qual loja é o agendamento');
   assert.match(ts, /const numero = recepcaoDaLoja\(u, cfg\.recepcaoNumero\);/, 'aviso para a recepção da loja escolhida');
   assert.match(ts, /if \(u && !u\.principal\) return \{ grade_imagem: u\.midias\.grade_imagem \|\| ""/, 'nunca a grade de outra loja');
-  assert.match(ts, /if \(lerUnidades\(\)\.length >= 2 && !conversa\.unidade\)/, 'agendamento automático só com a loja escolhida');
+  assert.match(ts, /if \(\(lerUnidades\(\)\.length >= 2 \|\| _modoMulti\) && !conversa\.unidade\)/, 'agendamento automático só com a loja escolhida (também quando não lê as unidades agora)');
   assert.match(ts, /Pergunte quando ela for AGENDAR ou pedir a GRADE, os HORÁRIOS ou a TABELA DE PREÇOS/, 'pede a unidade quando ela pede a grade ou os preços');
   // a etiqueta de uma aula antiga não escolhe a loja sozinha para ver grade/vagas ou agendar
   assert.match(ts, /if \(!u && !sim && porEtiqueta\)/, 'só remarcar/desmarcar usam a etiqueta');
