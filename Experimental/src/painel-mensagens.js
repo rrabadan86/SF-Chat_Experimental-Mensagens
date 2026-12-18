@@ -619,6 +619,10 @@ const server = http.createServer(protegido((req, res) => {
       else {
         const u = usuarios.obter(r.usuario);
         if (!u) return recusar('usuario');
+        // Liberado nos DOIS lados (decisão do dono, 18/12/2026): o usuário daqui também precisa
+        // poder trocar para a unidade de onde veio — senão é outra pessoa com o mesmo nome. Admin
+        // daqui só entra se veio como admin (admin pode ir a qualquer unidade).
+        if (u.admin ? !r.admin : !((u.unidades || []).includes(r.de))) return recusar('mao-dupla');
         if (u.trocarSenha) { res.writeHead(303, { Location: '/login' }); return res.end(); }
         usuario = u.usuario; admin = !!u.admin;
       }

@@ -62,7 +62,7 @@ const pedir = (porta, metodo, url, cookie, corpo = '') => new Promise((ok) => {
 });
 const ck = (r) => String(((r && r.cookie) || [])[0] || '').split(';')[0];
 
-test('PAI-17 painel: menu e tela só com as unidades liberadas; a outra unidade entra sem senha só com bilhete válido', { timeout: 60000 }, async () => {
+test('PAI-17 painel: menu e tela só com as unidades liberadas; a outra unidade entra sem senha só com bilhete válido e com o usuário liberado nos dois lados', { timeout: 60000 }, async () => {
   const amb = ambienteIsolado();
   const porta = await portaLivre();
   const AQUI = `http://127.0.0.1:${porta}`;
@@ -74,6 +74,8 @@ test('PAI-17 painel: menu e tela só com as unidades liberadas; a outra unidade 
     usuarios.criar({ usuario: 'gestor', senha: 'exemplo-1234', telas: ['sofia_conversas'], trocarSenha: false });
     usuarios.criar({ usuario: 'recepcao', senha: 'exemplo-1234', telas: ['sofia_conversas'], trocarSenha: false });
     usuarios.criar({ usuario: 'nova', senha: 'exemplo-1234', telas: ['sofia_conversas'] }); // ainda vai criar a senha (PAI-12)
+    usuarios.definirUnidades('nova', [B], [AQUI, B, C]);
+    usuarios.criar({ usuario: 'gerente', senha: 'exemplo-1234', telas: [], admin: true, trocarSenha: false });
     usuarios.definirUnidades('gestor', [B], [AQUI, B, C]);
     usuarios.criar({ usuario: 'soaqui', senha: 'exemplo-1234', telas: ['sofia_conversas'], trocarSenha: false });
     usuarios.definirUnidades('soaqui', [AQUI], [AQUI, B, C]);
@@ -111,6 +113,12 @@ test('PAI-17 painel: menu e tela só com as unidades liberadas; a outra unidade 
     assert.strictEqual((await pedir(porta, 'GET', '/sofia?view=conversas', ck(e1))).st, 200, 'com as permissões de AQUI');
     assert.ok(/\/login\?e=rede/.test((await entrar(b1)).loc), 'o mesmo bilhete não entra de novo');
     assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'naoexiste', de: B, para: AQUI, k: K }))).loc), 'usuário que não existe aqui não entra');
+    // liberado nos DOIS lados (decisão do dono, 18/12/2026): o "recepcao" daqui não pode trocar para B → é outra pessoa
+    assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'recepcao', de: B, para: AQUI, k: K }))).loc), 'mesmo nome, mas aqui não está liberado para B: não entra');
+    assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'soaqui', de: B, para: AQUI, k: K }))).loc), 'liberado só para outra unidade: não entra');
+    assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'gerente', admin: false, de: B, para: AQUI, k: K }))).loc), 'admin daqui não abre para quem não veio como admin');
+    const ger = await entrar(t.criarBilhete({ usuario: 'gerente', admin: true, de: B, para: AQUI, k: K }));
+    assert.strictEqual((await pedir(porta, 'GET', '/perfis', ck(ger))).st, 200, 'admin que veio como admin entra como admin');
     assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'gestor', de: 'https://estranha.exemplo', para: AQUI, k: K }))).loc), 'origem fora da lista não entra');
     assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'gestor', de: B, para: AQUI, k: K + 'x' }))).loc), 'chave diferente não entra');
     assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'dono', admin: false, de: B, para: AQUI, k: K }))).loc), 'admin só entra como admin se veio como admin');

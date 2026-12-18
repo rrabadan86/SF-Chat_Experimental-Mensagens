@@ -176,7 +176,7 @@ function paginaPerfis(aviso, erro, view, filtroAud = {}) {
       <form method="POST" action="/perfis/senha" id="sn-${esc(u.usuario)}" style="display:none"><input type="hidden" name="usuario" value="${esc(u.usuario)}"></form>
       ${!u.admin && unRede.length >= 2 ? `<form method="POST" action="/perfis/unidades-usuario" style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--linha)">
         <input type="hidden" name="usuario" value="${esc(u.usuario)}">
-        <label style="margin:0 0 6px">🔀 Pode trocar para estas unidades ${infoI('Só as unidades marcadas aparecem no <b>Trocar de unidade</b> desta pessoa. Nada marcado: o botão não aparece. A pessoa precisa ter um usuário com o <b>mesmo nome</b> na outra unidade; lá valem as permissões de lá.')}</label>
+        <label style="margin:0 0 6px">🔀 Pode trocar para estas unidades ${infoI('Só as unidades marcadas aparecem no <b>Trocar de unidade</b> desta pessoa. Nada marcado: o botão não aparece. A pessoa precisa ter um usuário com o <b>mesmo nome</b> na outra unidade, <b>marcado lá para voltar para cá</b> (liberado nos dois lados); lá valem as permissões de lá.')}</label>
         <div style="display:flex;flex-wrap:wrap;gap:6px 18px">${unRede.map(x => `<label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:var(--fs-sm);cursor:pointer"><input type="checkbox" name="unidades" value="${esc(x.url)}"${(u.unidades || []).includes(x.url) ? ' checked' : ''} style="width:15px;height:15px;margin:0"> ${esc(x.nome)}</label>`).join('')}</div>
         <button type="submit" class="reset" style="padding:6px 13px;margin-top:8px">Salvar unidades</button>
       </form>` : ''}
@@ -286,7 +286,7 @@ function paginaPerfis(aviso, erro, view, filtroAud = {}) {
         <div class="ui-linha" style="margin-top:12px"><button class="ui-btn" type="submit">Salvar lista</button>
           <a class="ui-btn sec" href="/unidades" target="_blank" rel="noopener">Abrir a tela de acesso ↗</a></div>
       </form>
-      <p class="quando" style="margin:14px 0 0">Quem vê o <b>🔀 Trocar de unidade</b>: o admin vai para qualquer unidade da lista; os outros usuários só para as unidades marcadas no cadastro deles (Perfis → Usuários).</p>
+      <p class="quando" style="margin:14px 0 0">Quem vê o <b>🔀 Trocar de unidade</b>: o admin vai para qualquer unidade da lista; os outros usuários só para as unidades marcadas no cadastro deles (Perfis → Usuários). Para entrar sem senha, o usuário com o mesmo nome na outra unidade também precisa estar marcado lá para voltar para cá.</p>
       <p class="quando" style="margin:8px 0 0">A tela <b>/unidades</b> deste painel mostra essas unidades: você escolhe uma, digita usuário e senha, e entra no painel dela. <b>Quem confere a senha é a própria unidade</b> — esta lista só diz para onde enviar o login, por isso o endereço precisa ser <b>https</b>. Para a troca funcionar a partir das outras unidades, cole a mesma lista em <b>Perfis → Unidades</b> de cada uma. A tela de acesso é pública (como a de login): mostra os nomes e os endereços, nada mais.</p>
     </div>
     <div class="card" style="margin-top:10px">
