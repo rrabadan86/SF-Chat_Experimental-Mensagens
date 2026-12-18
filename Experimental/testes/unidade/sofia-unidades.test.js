@@ -60,7 +60,7 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   assert.match(ts, /bookNoEvo\(tel, nome_completo, email, `\$\{data\} \$\{horario\}`, "", \{ nascimento: nasc, unidade: un\.u\?\.id \}\)/, 'agenda na loja escolhida');
   assert.match(ts, /const urlBook = u \? u\.bookUrl : SOFIA_BOOK_URL, tokenBook = u \? u\.token : SOFIA_TOKEN;/);
   assert.match(ts, /registrarAgendamento\(telefone, nome, data\.when, canalDoAgendamento\(origem\), u \? u\.id : ""\)/, 'o painel sabe de qual loja é o agendamento');
-  assert.match(ts, /const numero = \(u && u\.recepcao\) \|\| cfg\.recepcaoNumero;/, 'aviso para a recepção da loja escolhida');
+  assert.match(ts, /const numero = recepcaoDaLoja\(u, cfg\.recepcaoNumero\);/, 'aviso para a recepção da loja escolhida');
   assert.match(ts, /if \(u && !u\.principal\) return \{ grade_imagem: u\.midias\.grade_imagem \|\| ""/, 'nunca a grade de outra loja');
   assert.match(ts, /if \(lerUnidades\(\)\.length >= 2 && !conversa\.unidade\)/, 'agendamento automático só com a loja escolhida');
   assert.match(ts, /Pergunte quando ela for AGENDAR ou pedir a GRADE, os HORÁRIOS ou a TABELA DE PREÇOS/, 'pede a unidade quando ela pede a grade ou os preços');
@@ -69,6 +69,11 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   assert.match(ts, /if \(!u && String\(nome \|\| ""\)\.trim\(\)\) return \{ u: null, pedir:/, 'nome que não bate: pergunta, não usa a escolha antiga');
   assert.match(ts, /Ela já agendou antes na unidade \*\$\{antes\[0\]\.nome\}\*\. Na hora de ver a grade ou agendar, confirme/, 'a SoFIA confirma a loja de antes');
   assert.match(ts, /if \(lista\.length >= 2 && extra\.unidade && !u\)/, 'loja desconhecida no agendamento: não marca na principal');
+  // o modo (uma loja × duas) é o do início: arquivo que muda sem reiniciar não deixa as ferramentas pedindo
+  // uma unidade que não têm como receber; e pedido para outra loja nunca vai para o formulário desta
+  assert.match(ts, /function lerUnidades\(\): Unidade\[\] \{\n\s*const l: Unidade\[\] = sofiaUnidades\.lerUnidades\(\);\n\s*if \(_modoMulti\) return l;/, 'modo fixo no início');
+  assert.match(ts, /_modoMulti = UNIDADES_INICIO\.length >= 2;/);
+  assert.match(ts, /if \(lista\.length < 2 && extra\.unidade\) \{[\s\S]{0,400}if \(idP && pedida && pedida !== idP\)/, 'uma loja só agora + pedido de outra loja: não marca');
   const li = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia-listener.ts'), 'utf8');
   assert.match(li, /unidade: String\(op\?\.unidade \|\| ""\) \}\)/, 'o pedido do painel diz a loja');
 });

@@ -108,7 +108,13 @@ function semSegredo(u) { if (!u) return u; const { token, ...resto } = u; return
 // diz qual é ela em SOFIA_UNIDADE (no Experimental/.env). Sem o arquivo de unidades →
 // { compartilhada: false, principal: true } e tudo funciona como sempre.
 function modoPainel(opc = {}) {
-  const sem = { compartilhada: false, principal: true, minha: '', unidade: null, lista: [], desde: 0 };
+  const sem0 = { compartilhada: false, principal: true, minha: '', unidade: null, lista: [], desde: 0 };
+  // A loja que lê os contatos da principal (CONTATOS_DIR no .env: só a 2ª loja tem) nunca vira a
+  // principal por falta do arquivo de unidades (apagado, estragado, junção pela metade): fica sem
+  // tratar nada — senão pegaria os agendamentos da principal e marcaria no formulário dela.
+  const outraLoja = String(opc.contatosDir !== undefined ? opc.contatosDir : (process.env.CONTATOS_DIR || '')).trim();
+  const pedida0 = normNome(opc.minha !== undefined ? opc.minha : process.env.SOFIA_UNIDADE).replace(/ /g, '');
+  const sem = outraLoja && pedida0 ? { compartilhada: true, principal: false, minha: pedida0, unidade: null, lista: [], desde: 0 } : sem0;
   let bruto;
   try { bruto = JSON.parse(fs.readFileSync(arquivo(opc.dir), 'utf8')); } catch (_) { return sem; }
   const lista = (Array.isArray(bruto && bruto.unidades) ? bruto.unidades : [])
@@ -205,6 +211,7 @@ function salvarEdicao(edicao, opc = {}) {
     if (!nome || nome.length > 40 || /[\r\n]/.test(nome)) return { ok: false, erro: 'Nome da unidade: de 1 a 40 letras.', campo: `un_${id}_nome` };
     const rec = soDig(e.recepcao);
     if (rec && (rec.length < 10 || rec.length > 13)) return { ok: false, erro: `WhatsApp da recepção de ${nome}: só números, com DDD.`, campo: `un_${id}_recepcao` };
+    if (!rec && id !== idP) return { ok: false, erro: `WhatsApp da recepção de ${nome}: obrigatório (os avisos desta loja nunca vão para a recepção da outra).`, campo: `un_${id}_recepcao` };
     u.nome = nome;
     u.tag = String(e.tag || '').trim().slice(0, 60) || nome;
     u.recepcao = rec;
