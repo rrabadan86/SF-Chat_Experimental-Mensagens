@@ -74,7 +74,7 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   // uma unidade que não têm como receber; e pedido para outra loja nunca vai para o formulário desta
   assert.match(ts, /function lerUnidades\(\): Unidade\[\] \{\n\s*const l: Unidade\[\] = sofiaUnidades\.lerUnidades\(\);\n\s*if \(_modoMulti\) return l;/, 'modo fixo no início');
   assert.match(ts, /_modoMulti = UNIDADES_INICIO\.length >= 2;/);
-  assert.match(ts, /if \(lista\.length < 2 && extra\.unidade\) \{[\s\S]{0,400}if \(idP && pedida && pedida !== idP\)/, 'uma loja só agora + pedido de outra loja: não marca');
+  assert.match(ts, /if \(lista\.length < 2 && extra\.unidade\) \{[\s\S]{0,700}if \(idP && pedida && pedida !== idP\)/, 'uma loja só agora + pedido de outra loja: não marca');
   const li = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia-listener.ts'), 'utf8');
   assert.match(li, /unidade: String\(op\?\.unidade \|\| ""\) \}\)/, 'o pedido do painel diz a loja');
 });

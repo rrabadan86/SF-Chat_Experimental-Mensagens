@@ -110,6 +110,14 @@ test('SOF-21 auto-tag sem saber qual é esta loja (arquivo de unidades sumido, S
     assert.strictEqual(contatos.acharPorTel('5561988880002'), null, 'e ninguém é cadastrado');
     const m = amb.req('sofia-unidades').modoPainel({ contatosDir: '/root/outra/Experimental/data', minha: 'an9', dir: path.join(amb.raiz, 'nao-existe') });
     assert.deepStrictEqual([m.compartilhada, m.principal, m.unidade], [true, false, null], 'a 2ª loja sem o arquivo de unidades não vira a principal');
+    // a PRINCIPAL sem o arquivo (sumiu/estragou depois de ligar): não pega o pedido do painel da outra loja
+    const su = amb.req('sofia-unidades');
+    const mp = su.modoPainel({ minha: 'an1', dir: path.join(amb.raiz, 'nao-existe') });
+    assert.strictEqual(mp.compartilhada, false);
+    process.env.SOFIA_UNIDADE = 'an1';
+    assert.deepStrictEqual([su.eventoDaLoja('an2', mp, { estrito: true }), su.eventoDaLoja('an1', mp), su.eventoDaLoja('', mp)], [false, true, true]);
+    const ts = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', 'ChatBot', 'sofia.ts'), 'utf8');
+    assert.match(ts, /if \(!idP\) idP = \(UNIDADES_INICIO\.find\(\(x\) => x\.principal\) \|\| \{ id: "" \}\)\.id;/, 'a SoFIA sem o arquivo usa a principal do início e não marca o pedido da outra loja');
   }, { unidade: 'xyz' });
 });
 

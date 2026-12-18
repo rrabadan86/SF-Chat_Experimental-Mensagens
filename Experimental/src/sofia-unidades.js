@@ -142,8 +142,14 @@ function daLoja(tags, modo = modoPainel()) {
 // estrito (pedido de AGENDAMENTO): loja desconhecida não vai para ninguém — marcar no
 // formulário da principal seria marcar na loja errada (a SoFIA devolve o erro ao painel).
 function eventoDaLoja(unidade, modo = modoPainel(), { estrito = false } = {}) {
-  if (!modo.compartilhada) return true;
   const u = normNome(unidade).replace(/ /g, '');
+  if (!modo.compartilhada) {
+    // Sem o arquivo de unidades (loja de hoje, ou arquivo sumido/estragado depois de ligar as
+    // duas): o evento que diz OUTRA loja (diferente da SOFIA_UNIDADE deste painel) não é daqui —
+    // senão a principal marcaria no formulário dela o pedido do painel da outra loja.
+    const minha = normNome(modo.minha || process.env.SOFIA_UNIDADE).replace(/ /g, '');
+    return !u || !minha || u === minha;
+  }
   if (!u) return modo.principal;
   if (!modo.lista.some((x) => x.id === u)) return estrito ? false : modo.principal;
   return u === modo.minha;
