@@ -411,3 +411,15 @@ test('SOF-21 resultados dos agendamentos (os painéis das lojas e a SoFIA gravam
   assert.match(g, /const mapa = lerAgendarResult\(\);/, 'relê o arquivo na hora de gravar');
   assert.match(g, /fs\.renameSync\(tmp, AGENDAR_RESULT\)/, 'gravação atômica');
 });
+
+test('SOF-21 "agendou de novo" do encerramento e da retomada: vale o agendamento em qualquer uma das lojas', () => {
+  comAmb((amb) => {
+    const reg = amb.req('agendou-registro');
+    const agora = Date.now();
+    reg.registrar([{ telefone: '5561977770001', canal: 'sofia', em: agora, unidade: 'an2' }]);
+    assert.deepStrictEqual(reg.de('5561977770001'), [], 'nos indicadores da principal o agendamento da outra loja não entra');
+    assert.strictEqual(reg.agendouDesde('5561977770001', agora - 1000), true, 'mas ela agendou: a principal não manda encerramento nem retomada');
+    assert.strictEqual(reg.agendouDesde('5561977770002', agora - 1000), false);
+    assert.strictEqual(amb.req('followup-encerramento').agendouDepois('5561977770001', agora - 1000), true);
+  });
+});

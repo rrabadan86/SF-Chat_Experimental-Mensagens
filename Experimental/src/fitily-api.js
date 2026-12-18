@@ -24,6 +24,8 @@ const MAX_PAGINAS = 100;       // 100 × 200 = 20 mil alunas — trava de segura
 function chave(arq = ENV_EXP) {
   let v = '';
   try { v = require('./env-arquivo').ler('FITILY_API_KEY', arq); } catch (_) {}
+  // .env de OUTRA loja (SOF-21): só a chave de lá — nunca a desta, que está na memória do processo
+  if (arq && path.resolve(arq) !== path.resolve(ENV_EXP)) return String(v || '').trim();
   return String(v || process.env.FITILY_API_KEY || '').trim();
 }
 function base() { return String(process.env.FITILY_API_URL || 'https://api.fitily.com.br').replace(/\/+$/, ''); }
