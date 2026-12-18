@@ -94,6 +94,22 @@ test('SOF-21 auto-tag: a aluna desta loja ganha a etiqueta da unidade; a da outr
     assert.strictEqual(r.exAlunas, 1);
   }, { unidade: 'an2' });
 });
+// (mesmo teste, loja principal) a aluna antiga da principal, de antes das duas lojas, não tem etiqueta de loja
+test('SOF-21 auto-tag na principal: a aluna antiga sem etiqueta de loja que saiu vira ex-aluna; a da outra loja não', () => {
+  comAmb((amb) => {
+    const contatos = amb.req('contatos');
+    amb.gravarData('auto-tag-alunas.json', { on: true, tagAluna: '0. Aluna', tagExAluna: '0. Ex Aluna' });
+    contatos.adicionarTag('5561966660001', 'Antiga Saiu', '0. Aluna');
+    contatos.adicionarTag('5561966660002', 'Da Outra', '0. Aluna'); contatos.adicionarTag('5561966660002', 'Da Outra', 'AN2');
+    contatos.adicionarTag('5561966660003', 'Ativa', '0. Aluna');
+    const r = amb.req('auto-tag-alunas').sincronizarTags([{ id: '9', nome: 'Ativa', telefone: '5561966660003' }]);
+    const tags = (t) => (contatos.acharPorTel(t).contato.tags || []).slice().sort();
+    assert.deepStrictEqual(tags('5561966660001'), ['0. Ex Aluna'], 'sem etiqueta de loja = da principal: vira ex-aluna');
+    assert.deepStrictEqual(tags('5561966660002'), ['0. Aluna', 'AN2'], 'a da outra loja fica');
+    assert.deepStrictEqual(tags('5561966660003'), ['0. Aluna', 'AN1']);
+    assert.strictEqual(r.exAlunas, 1);
+  });
+});
 
 test('SOF-21 aluna: a loja dela pelo Fitily de cada loja (só leitura); erro numa loja não derruba a outra', async () => {
   const amb = ambienteIsolado();
@@ -137,6 +153,8 @@ test('NOV-04 instalação: a 2ª loja é ligada à SoFIA da 1ª (unidades, .env 
     fs.writeFileSync(path.join(B, 'ChatBot', '.env'), 'SOFIA_DIR=/root/sofia-data-asanorte2\nSOFIA_TOKEN=token-de-exemplo-b\nSOFIA_BOOK_URL=http://127.0.0.1:8091/api/book-sofia\n');
     const { juntar } = amb.req('sofia-juntar-loja');
     assert.strictEqual(juntar({ principal: A, nova: A }).ok, false);
+    assert.match(juntar({ principal: A, nova: B }).erro, /principal não tem SOFIA_BOOK_URL/, 'sem o formulário da principal, não liga');
+    fs.writeFileSync(path.join(A, 'ChatBot', '.env'), 'SOFIA_BOOK_URL=http://127.0.0.1:8090/api/book-sofia\n');
     const r = juntar({ principal: A, nova: B, recepcao: '(61) 99999-0002', pm2Sofia: 'asanorte1-sofia' });
     assert.strictEqual(r.ok, true, r.erro);
     const un = JSON.parse(fs.readFileSync(path.join(sofiaA, 'sofia-unidades.json'), 'utf8')).unidades;
@@ -302,10 +320,14 @@ test('NOV-04 instalação: lojas com o mesmo nome ganham nomes diferentes e o ar
   const amb = ambienteIsolado();
   try {
     const A = path.join(amb.raiz, 'lojaA'), B = path.join(amb.raiz, 'lojaB'), sofiaA = path.join(amb.raiz, 'sofia-a');
-    for (const d of [A, B]) fs.mkdirSync(path.join(d, 'Experimental'), { recursive: true });
+    for (const d of [A, B]) { fs.mkdirSync(path.join(d, 'Experimental'), { recursive: true }); fs.mkdirSync(path.join(d, 'ChatBot'), { recursive: true }); }
     fs.writeFileSync(path.join(A, 'Experimental', '.env'), `PM2_SLUG=lojaa\nSTUDIO_NOME=Studio SlimFit Centro\nSOFIA_DIR=${sofiaA}\n`);
     fs.writeFileSync(path.join(B, 'Experimental', '.env'), 'PM2_SLUG=lojab\nSTUDIO_NOME=Studio SlimFit Centro\n');
+    fs.writeFileSync(path.join(A, 'ChatBot', '.env'), 'SOFIA_BOOK_URL=http://127.0.0.1:8090/api/book-sofia\n');
     const { juntar } = amb.req('sofia-juntar-loja');
+    assert.match(juntar({ principal: A, nova: B }).erro, /loja nova não tem SOFIA_BOOK_URL/, 'sem o formulário da loja nova, não liga');
+    assert.ok(!fs.existsSync(path.join(sofiaA, 'sofia-unidades.json')), 'e nada fica ligado pela metade');
+    fs.writeFileSync(path.join(B, 'ChatBot', '.env'), 'SOFIA_BOOK_URL=http://127.0.0.1:8091/api/book-sofia\n');
     const r = juntar({ principal: A, nova: B });
     assert.strictEqual(r.ok, true, r.erro);
     assert.deepStrictEqual(r.unidades.map(u => u.nome), ['Centro', 'Centro (lojab)']);
