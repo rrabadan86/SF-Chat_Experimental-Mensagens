@@ -2189,6 +2189,8 @@ async function bookNoEvo(telefone: string, nome: string, email: string, when: st
     let idP = ""; try { idP = sofiaUnidades.idDaPrincipal((JSON.parse(fs.readFileSync(sofiaUnidades.arquivo(), "utf8")) || {}).unidades); } catch { /* sem arquivo = uma loja só */ }
     // subiu com duas lojas e o arquivo sumiu/estragou: a principal é a do início
     if (!idP) idP = (UNIDADES_INICIO.find((x) => x.principal) || { id: "" }).id;
+    // reiniciou sem o arquivo: a loja desta SoFIA é a do Experimental/.env da pasta dela (SOFIA_UNIDADE)
+    if (!idP) { try { const m = /^\s*SOFIA_UNIDADE\s*=\s*["']?([^"'\r\n#]+)/m.exec(fs.readFileSync(path.resolve(process.cwd(), "..", "Experimental", ".env"), "utf8")); if (m) idP = sofiaUnidades.normNome(m[1]).replace(/ /g, ""); } catch { /* sem .env */ } }
     const pedida = sofiaUnidades.normNome(extra.unidade).replace(/ /g, "");
     if (idP && pedida && pedida !== idP) { console.log(`⚠️  agendamento para a unidade "${extra.unidade}", mas esta SoFIA atende uma loja só agora — não marquei.`); return { erro: true, detalhe: `A SoFIA não está atendendo a unidade "${extra.unidade}" agora (confira as unidades em SoFIA → Configuração e reinicie a SoFIA).` }; }
   }
