@@ -2187,6 +2187,8 @@ async function bookNoEvo(telefone: string, nome: string, email: string, when: st
   // pedido diz outra loja (o painel dela): NÃO marca no formulário desta.
   if (lista.length < 2 && extra.unidade) {
     let idP = ""; try { idP = sofiaUnidades.idDaPrincipal((JSON.parse(fs.readFileSync(sofiaUnidades.arquivo(), "utf8")) || {}).unidades); } catch { /* sem arquivo = uma loja só */ }
+    // subiu com duas lojas e o arquivo sumiu/estragou: a principal é a do início
+    if (!idP) idP = (UNIDADES_INICIO.find((x) => x.principal) || { id: "" }).id;
     const pedida = sofiaUnidades.normNome(extra.unidade).replace(/ /g, "");
     if (idP && pedida && pedida !== idP) { console.log(`⚠️  agendamento para a unidade "${extra.unidade}", mas esta SoFIA atende uma loja só agora — não marquei.`); return { erro: true, detalhe: `A SoFIA não está atendendo a unidade "${extra.unidade}" agora (confira as unidades em SoFIA → Configuração e reinicie a SoFIA).` }; }
   }
