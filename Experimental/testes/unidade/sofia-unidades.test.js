@@ -57,7 +57,8 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
     assert.match(corpo, /if \(un\.pedir\) return un\.pedir;/, `${f} pede a unidade quando falta`);
   }
   assert.match(ts, /buscarSlots\(un\.u\)/); assert.match(ts, /antecedenciaHoras\(un\.u\)/); assert.match(ts, /midiasAtuais\(un\.u\)/);
-  assert.match(ts, /bookNoEvo\(tel, nome_completo, email, `\$\{data\} \$\{horario\}`, "", \{ nascimento: nasc, unidade: un\.u\?\.id \}\)/, 'agenda na loja escolhida');
+  assert.match(ts, /bookNoEvo\(tel, nome_completo, email, `\$\{data\} \$\{horario\}`, "", \{ nascimento: nasc, unidade: un\.u\?\.id \|\| String\(unidade \|\| ""\) \}\)/, 'agenda na loja escolhida (sem ela resolvida, o nome pedido segue para a trava)');
+  assert.match(ts, /if \(lista\.length < 2 && _modoMulti\) \{[^\n]*return \{ u: null, pedir: json\(\{ indisponivel: true/, 'subiu com duas lojas e não lê as unidades agora: não cai na principal');
   assert.match(ts, /const urlBook = u \? u\.bookUrl : SOFIA_BOOK_URL, tokenBook = u \? u\.token : SOFIA_TOKEN;/);
   assert.match(ts, /registrarAgendamento\(telefone, nome, data\.when, canalDoAgendamento\(origem\), u \? u\.id : ""\)/, 'o painel sabe de qual loja é o agendamento');
   assert.match(ts, /const numero = recepcaoDaLoja\(u, cfg\.recepcaoNumero\);/, 'aviso para a recepção da loja escolhida');

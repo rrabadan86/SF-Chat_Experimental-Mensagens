@@ -129,6 +129,9 @@ test('PAI-17 painel: menu e tela só com as unidades liberadas; a outra unidade 
     // liberado nos DOIS lados (decisão do dono, 18/12/2026): o "recepcao" daqui não pode trocar para B → é outra pessoa
     assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'recepcao', de: B, para: AQUI, k: K }))).loc), 'mesmo nome, mas aqui não está liberado para B: não entra');
     assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'soaqui', de: B, para: AQUI, k: K }))).loc), 'liberado só para outra unidade: não entra');
+    // recusa por configuração não trava o login com senha da loja (10 recusas seguidas)
+    for (let i = 0; i < 11; i++) await entrar(t.criarBilhete({ usuario: 'recepcao', de: B, para: AQUI, k: K }));
+    assert.ok(!/e=limite/.test((await pedir(porta, 'POST', '/login', '', 'usuario=recepcao&senha=exemplo-1234')).loc || ''), 'recusas de configuração não bloqueiam o login');
     assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'gerente', admin: false, de: B, para: AQUI, k: K }))).loc), 'admin daqui não abre para quem não veio como admin');
     const ger = await entrar(t.criarBilhete({ usuario: 'gerente', admin: true, de: B, para: AQUI, k: K }));
     assert.strictEqual((await pedir(porta, 'GET', '/perfis', ck(ger))).st, 200, 'admin que veio como admin entra como admin');

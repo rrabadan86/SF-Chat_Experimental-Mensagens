@@ -609,7 +609,9 @@ const server = http.createServer(protegido((req, res) => {
   if (url === '/entrar-rede' && req.method === 'POST') {
     return lerCorpo(req, 4e3, corpo => {
       const ipL = scIp(req);
-      const recusar = (motivo) => { falhaLogin('ip:' + ipL); console.warn(`[painel] troca de unidade recusada (${motivo}) ip ${ipL}`); res.writeHead(303, { Location: '/login?e=rede' }); res.end(); };
+      // só conta como tentativa de invasão o bilhete falso/mexido/repetido — recusa por configuração
+      // (sem chave, sem liberação dos dois lados) não pode travar o login com senha da loja inteira
+      const recusar = (motivo) => { if (['assinatura', 'formato', 'repetido'].includes(motivo)) falhaLogin('ip:' + ipL); console.warn(`[painel] troca de unidade recusada (${motivo}) ip ${ipL}`); res.writeHead(303, { Location: '/login?e=rede' }); res.end(); };
       if (bloqueadoLogin('ip:' + ipL)) { res.writeHead(303, { Location: '/login?e=limite' }); return res.end(); }
       const troca = require('./troca-unidade');
       const r = troca.conferirBilhete(new URLSearchParams(corpo).get('t'), { aqui: origemAqui(req), conhecidas: unidadesRede.ler().map(u => u.url), k: troca.chave() });
