@@ -105,6 +105,7 @@ function tudo() {
   const manualDaqui = (l8, e) => {
     if (!modo.compartilhada || e.motivo !== 'manual' || e.acao !== 'add') return false;
     if (!etiquetas.includes(String(e.tag || '').trim())) return false;
+    if (e.unidade) return su.eventoDaLoja(e.unidade, modo); // o painel que pôs a etiqueta diz a loja
     if (!lojaDoL8) { lojaDoL8 = {}; try { const mp = contatos.carregar() || {}; for (const k in mp) { const x = l8De(k); if (x && !lojaDoL8[x]) lojaDoL8[x] = (mp[k] && mp[k].tags) || []; } } catch (_) {} }
     return su.daLoja(lojaDoL8[l8] || [], modo);
   };
