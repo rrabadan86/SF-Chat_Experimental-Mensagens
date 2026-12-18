@@ -1763,7 +1763,8 @@ async function verificarEDispararAgendamento(telefone: string, conversa: Convers
   const completo = resumo.nome_completo && resumo.email && resumo.dia && resumo.hora;
   if (!completo) return;
   // SOF-21: com duas lojas, só marca sozinho se a conversa já escolheu a loja.
-  if (lerUnidades().length >= 2 && !conversa.unidade) { console.log(`(agendamento automático) ${telefone}: sem a unidade escolhida — não marca sozinho.`); return; }
+  // _modoMulti: subiu com duas lojas e não lê as unidades agora — também não marca sozinho
+  if ((lerUnidades().length >= 2 || _modoMulti) && !conversa.unidade) { console.log(`(agendamento automático) ${telefone}: sem a unidade escolhida — não marca sozinho.`); return; }
 
   await enviarParaSeuSistema(telefone, resumo, conversa.unidade || "");
   conversa.resumoEnviado = true; marcarConversas();
