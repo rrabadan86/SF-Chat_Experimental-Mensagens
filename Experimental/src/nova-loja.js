@@ -46,7 +46,8 @@ function lerFormulario(f) {
   const unicos = []; for (const e of erros) if (!unicos.some((u) => u.campo === e.campo)) unicos.push(e);
   if (duck.subdominioDe(dominio) && d.contaDuck && !duck.tokenDa(d.contaDuck)) unicos.push({ campo: 'contaDuck', msg: 'Essa conta do DuckDNS ainda não tem o token guardado (veja "Contas do DuckDNS" acima).' });
   // Loja nova = Fitily, sem EVO (decisão do dono, 14/12/2026).
-  const segredos = { FITILY_API_KEY: s('fitilyChave'), ANTHROPIC_API_KEY: s('iaChave'), GRUPO_EQUIPE: s('grupoEquipe'), PAINEL_SENHA: String((f && f.painelSenha) || '') };
+  // SoFIA da outra loja (SOF-21): a chave da IA é a de lá — o campo nem aparece e, se vier, é ignorado
+  const segredos = { FITILY_API_KEY: s('fitilyChave'), ANTHROPIC_API_KEY: d.sofiaCompartilhada ? '' : s('iaChave'), GRUPO_EQUIPE: s('grupoEquipe'), PAINEL_SENHA: String((f && f.painelSenha) || '') };
   if (segredos.FITILY_API_KEY && !require('./fitily-api').pareceChave(segredos.FITILY_API_KEY)) unicos.push({ campo: 'fitilyChave', msg: 'A chave da API do Fitily começa com ffk_ (Fitily → Ferramentas → Integrações).' });
   if (segredos.PAINEL_SENHA && (segredos.PAINEL_SENHA.length < 8 || /[\r\n]/.test(segredos.PAINEL_SENHA))) unicos.push({ campo: 'painelSenha', msg: 'A senha do painel novo precisa ter pelo menos 8 letras ou números.' });
   return { d, segredos, senha: String((f && f.senha) || ''), erros: unicos };

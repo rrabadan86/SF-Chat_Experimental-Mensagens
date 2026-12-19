@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
+const path = require('path');
 const { ambienteIsolado } = require('../ajuda');
 
 const FORM = { host: '203.0.113.10', usuario: 'root', senha: 'exemplo-senha-root', studio: 'Studio SlimFit Marista', slug: 'marista', endereco: 'painel-marista', contaDuck: '1', fitilyChave: 'ffk_exemploexemplo1', painelSenha: 'exemplo-painel-1' };
@@ -228,4 +229,17 @@ test('NOV-01 nova loja: na 1ª vez pede o que o script exige (chave do Fitily); 
   const sh = fs.readFileSync(require('path').resolve(__dirname, '..', '..', 'setup-novo-studio.sh'), 'utf8');
   assert.doesNotMatch(sh, /\n\s*req ANTHROPIC_API_KEY/, 'a chave da IA vazia não reprova a instalação');
   assert.match(sh, /ANTHROPIC_API_KEY vazio — a SoFIA só responde depois/);
+}));
+
+test('NOV-04 2ª loja com a SoFIA da outra loja: o campo da chave da IA some da tela e, se vier, não vai para o servidor', () => comAmb(async (amb) => {
+  process.env.DUCKDNS_TOKEN_1 = TOKEN;
+  const nl = amb.req('nova-loja');
+  const base = { ...FORM, iaChave: 'valor-de-teste-do-campo' };
+  assert.strictEqual(nl.lerFormulario(base).segredos.ANTHROPIC_API_KEY, 'valor-de-teste-do-campo', 'loja comum: a chave da IA vai');
+  assert.strictEqual(nl.lerFormulario({ ...base, segundaLoja: '1' }).segredos.ANTHROPIC_API_KEY, 'valor-de-teste-do-campo', '2ª loja com SoFIA própria: vai');
+  assert.strictEqual(nl.lerFormulario({ ...base, segundaLoja: '1', sofiaCompartilhada: '1', recepcaoSofia: '5561999990002' }).segredos.ANTHROPIC_API_KEY, '', 'SoFIA da outra loja: não vai');
+  const tela = fs.readFileSync(path.join(amb.exp, 'src', 'painel-nova-loja.js'), 'utf8');
+  assert.match(tela, /<div id="nlIa">\$\{campo\('iaChave'/, 'o campo fica num bloco que a tela esconde');
+  assert.match(tela, /window\.nlIaVer=function\(\)\{[^\n]*b\.style\.display=comp\?'none':'';if\(comp&&f\.elements\.iaChave\)f\.elements\.iaChave\.value='';\};/, 'some e fica vazio com as duas caixas marcadas');
+  assert.match(tela, /name="sofiaCompartilhada" value="1" onchange="if\(window\.nlIaVer\)nlIaVer\(\)"/);
 }));
