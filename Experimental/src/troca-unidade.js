@@ -45,9 +45,11 @@ function destinos(sess, lista, aqui, obterUsuario) {
 const b64 = (s) => Buffer.from(s).toString('base64url');
 const assinar = (dado, k) => crypto.createHmac('sha256', k).update(dado).digest('base64url');
 
-function criarBilhete({ usuario, admin, de, para, agora = Date.now(), k }) {
+// dono: o usuário é o login principal (PAINEL_USER do .env) da unidade de origem — só ele vira o
+// login principal da unidade de destino (um admin comum com o mesmo nome não vira).
+function criarBilhete({ usuario, admin, dono, de, para, agora = Date.now(), k }) {
   if (!k || k.length < CHAVE_MIN) throw new Error('sem chave da rede');
-  const payload = b64(JSON.stringify({ u: String(usuario || ''), a: admin ? 1 : 0, de, para, exp: agora + VALIDADE_MS, n: crypto.randomBytes(9).toString('base64url') }));
+  const payload = b64(JSON.stringify({ u: String(usuario || ''), a: admin ? 1 : 0, d: dono ? 1 : 0, de, para, exp: agora + VALIDADE_MS, n: crypto.randomBytes(9).toString('base64url') }));
   return payload + '.' + assinar(payload, k);
 }
 
@@ -87,7 +89,7 @@ function conferirBilhete(t, { aqui, conhecidas, k, agora = Date.now(), usados } 
   if (!o.n || usados.has(o.n)) return nao('repetido');
   usados.set(o.n, o.exp + FOLGA_MS); // guardado até o fim da folga: senão, nos 30 s de folga, o mesmo bilhete entrava de novo
   if (padrao) gravarUsados();
-  return { ok: true, usuario: String(o.u || ''), admin: !!o.a, de: o.de };
+  return { ok: true, usuario: String(o.u || ''), admin: !!o.a, dono: !!o.d, de: o.de };
 }
 
 /** Página que leva o bilhete por POST (não fica no endereço nem no histórico). */

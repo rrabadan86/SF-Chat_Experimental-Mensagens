@@ -850,7 +850,8 @@ export function registrarNaMemoria(telefone: string, autor: "aluna" | "sofia" | 
   }
   const pend = origem || (autor === "humano" ? "recepção" : autor === "sofia" ? "Studio" : "ela");
   // guarda "humano" como se fosse a Sofia (é o Studio falando), preservando o texto
-  conversa.transcricao.push({ autor: autor === "aluna" ? "aluna" : "sofia", texto, pend });
+  // ext: campanha, follow-up ou recepção — não é resposta da SoFIA (contextoUnidades: 1ª resposta)
+  conversa.transcricao.push({ autor: autor === "aluna" ? "aluna" : "sofia", texto, pend, ...(autor === "aluna" ? {} : { ext: true }) });
   conversa.ultimaMensagemEm = Date.now();
   marcarConversas();
 }
@@ -990,7 +991,7 @@ export async function simularResposta(sessao: string, mensagem: string, promptRa
 interface Conversa {
   sessionId?: string;
   ultimaMensagemEm: number;
-  transcricao: { autor: "aluna" | "sofia"; texto: string; pend?: string; ia?: boolean }[];
+  transcricao: { autor: "aluna" | "sofia"; texto: string; pend?: string; ext?: boolean }[];
   resumoEnviado: boolean;
   solicitou?: boolean; // a ferramenta solicitar_agendamento já cuidou (êxito ou não)
   agendados?: { nome: string; email: string; telefone: string }[]; // quem a SoFIA já marcou nesta conversa (SOF-18)
@@ -1363,7 +1364,7 @@ export async function responderComMemoria(telefone: string, mensagem: string, te
   if (sessionId) conversa.sessionId = sessionId;
   conversa.ultimaMensagemEm = agora;
   conversa.transcricao.push({ autor: "aluna", texto: mensagem });
-  conversa.transcricao.push({ autor: "sofia", texto: resposta, ia: true }); // ia: resposta da própria SoFIA (não campanha, follow-up nem recepção)
+  conversa.transcricao.push({ autor: "sofia", texto: resposta });
   marcarConversas(); salvarConversasAgora(); // grava já (um reinício logo depois não perde a resposta)
 
   // Caminho AUTOMÁTICO de agendamento (extrai da conversa e agenda por trás).
@@ -2110,8 +2111,10 @@ function contextoUnidades(conversa: Conversa | null, telefone = ""): string {
   // (sem unidade escolhida, sem etiqueta de loja e que não é aluna contratada)
   // Só na PRIMEIRA resposta da SoFIA nesta conversa: depois, se ela não respondeu, a SoFIA pergunta
   // na hora de agendar ou de ver a grade/preços (a linha de baixo) — não repete a pergunta a cada mensagem.
-  // campanha, follow-up e resposta da recepção também ficam como "sofia" na conversa — não contam
-  const primeira = !(conversa?.transcricao || []).some((m) => m && m.autor === "sofia" && m.ia);
+  // campanha, follow-up e resposta da recepção também ficam como "sofia" na conversa, marcadas
+  // ext — não contam. Conversa de antes desta versão (sem a marca) conta como já respondida: a
+  // pergunta nunca sai no meio de uma conversa em andamento.
+  const primeira = !(conversa?.transcricao || []).some((m) => m && m.autor === "sofia" && !m.ext);
   const perguntarJa = primeira && !esc && !antes.length && !(telefone && temTagAluna(telefone));
   return `
 

@@ -19,7 +19,7 @@ test('PAI-17 bilhete da troca de unidade: vale uma vez, só para o destino, de o
     const conf = (b, o = {}) => t.conferirBilhete(b, { aqui: B, conhecidas: [A, B], k: K, agora, usados: new Map(), ...o });
     const b1 = t.criarBilhete({ usuario: 'gestor', de: A, para: B, k: K, agora });
     const usados = new Map();
-    assert.deepStrictEqual(conf(b1, { usados }), { ok: true, usuario: 'gestor', admin: false, de: A });
+    assert.deepStrictEqual(conf(b1, { usados }), { ok: true, usuario: 'gestor', admin: false, dono: false, de: A });
     assert.strictEqual(conf(b1, { usados }).motivo, 'repetido', 'o mesmo bilhete não entra duas vezes');
     assert.strictEqual(conf(b1, { agora: agora + 91000 }).motivo, 'vencido', '60 s + 30 s de folga de relógio');
     assert.strictEqual(conf(t.criarBilhete({ usuario: 'gestor', de: A, para: B, k: K, agora: agora + 20000 })).ok, true, 'relógio da origem 20 s adiantado ainda entra');
@@ -114,6 +114,12 @@ test('PAI-17 painel: menu e tela só com as unidades liberadas; a outra unidade 
     const ir = await pedir(porta, 'POST', '/trocar-unidade/ir', gestor, 'url=' + encodeURIComponent(B));
     assert.strictEqual(ir.st, 200);
     const bil = /name="t" value="([^"]+)"/.exec(ir.corpo)[1];
+    // o login principal daqui sai com a marca de dono; os outros não
+    const dono = ck(await pedir(porta, 'POST', '/login', '', 'usuario=dono&senha=senha-do-teste-123'));
+    const irD = await pedir(porta, 'POST', '/trocar-unidade/ir', dono, 'url=' + encodeURIComponent(B));
+    const bilD = /name="t" value="([^"]+)"/.exec(irD.corpo)[1];
+    assert.strictEqual(amb.req('troca-unidade').conferirBilhete(bilD, { aqui: B, conhecidas: [AQUI], k: K, usados: new Map() }).dono, true, 'o dono sai marcado');
+    assert.strictEqual(amb.req('troca-unidade').conferirBilhete(bil, { aqui: B, conhecidas: [AQUI], k: K, usados: new Map() }).dono, false, 'os outros não');
     // o bilhete sai em nome do endereço do login: trocar o Host do pedido não faz o bilhete sair "de" outra unidade
     assert.strictEqual((await pedir(porta, 'POST', '/trocar-unidade/ir', gestor, 'url=' + encodeURIComponent(B), { host: 'estranha.exemplo' })).st, 403, 'Host trocado: não gera bilhete em nome de outra unidade');
     assert.ok(ir.corpo.includes(`action="${B}/entrar-rede"`));
@@ -145,7 +151,9 @@ test('PAI-17 painel: menu e tela só com as unidades liberadas; a outra unidade 
     assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'dono', admin: false, de: B, para: AQUI, k: K }))).loc), 'admin só entra como admin se veio como admin');
     const nova = await entrar(t.criarBilhete({ usuario: 'nova', de: B, para: AQUI, k: K }));
     assert.strictEqual(nova.loc, '/login'); assert.ok(!ck(nova), 'quem ainda vai criar a senha passa pelo login');
-    const adm = await entrar(t.criarBilhete({ usuario: 'dono', admin: true, de: B, para: AQUI, k: K }));
+    // um admin criado em B com o mesmo nome do login principal daqui não vira o dono daqui
+    assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'dono', admin: true, de: B, para: AQUI, k: K }))).loc), 'admin com o nome do login principal, sem ser o login principal de lá: não entra');
+    const adm = await entrar(t.criarBilhete({ usuario: 'dono', admin: true, dono: true, de: B, para: AQUI, k: K }));
     assert.strictEqual((await pedir(porta, 'GET', '/perfis', ck(adm))).st, 200, 'admin entra como admin');
   } finally { if (painel) painel.kill(); amb.limpar(); }
 });
