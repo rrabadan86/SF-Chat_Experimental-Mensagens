@@ -320,6 +320,9 @@ function processarEventos() {
   for (const ev of evs) {
     const tel = String(ev.telefone || '').replace(/\D/g, '');
     if (!tel || !ev.tag) continue;
+    // SOF-21: a lead escolheu a loja na conversa → a etiqueta da unidade (e sai a da outra loja,
+    // se ela não é aluna de lá). Com ela, o resgate e o Funil ficam na loja certa.
+    if (ev.motivo === 'unidade') { try { etiquetaDaUnidade(tel, ev.tag, String(ev.extra || '')); } catch (_) {} continue; }
     // "Encerrado sem agendamento" não deve marcar quem JÁ agendou (tag de agendou
     // OU um desfecho de presença que prova o agendamento — ver provasAgendou acima).
     if (ev.motivo === 'encerrou') {
@@ -345,6 +348,23 @@ function processarEventos() {
     let extra = ev.extra || '';
     if (!extra && ev.motivo === 'mensagem') extra = ultimaMsgDaAluna(tel, ev.em); // o recado mostra o que ela escreveu
     aplicarAutomacao({ telefone: tel, nome, tag: ev.tag, avisarWpp: ev.avisarWpp, motivo: ev.motivo, extra });
+  }
+}
+function etiquetaDaUnidade(tel, tag, unidadeId) {
+  const su = require('./sofia-unidades'), modo = su.modoPainel();
+  if (!modo.compartilhada) return;
+  const u = modo.lista.find((x) => x.id === su.normNome(unidadeId).replace(/ /g, '')) || modo.lista.find((x) => su.normNome(x.tag) === su.normNome(tag));
+  if (!u) return;
+  const r = contatos.acharPorTel(tel), c = (r && r.contato) || {};
+  const alunaUn = (c.alunaUn && typeof c.alunaUn === 'object') ? c.alunaUn : {};
+  if (!(c.tags || []).some((t) => su.normNome(t) === su.normNome(u.tag))) {
+    contatos.adicionarTag(tel, '', u.tag);
+    try { sofia.registrarTagLog(tel, u.tag, 'unidade', 'SoFIA', 'add'); } catch (_) {}
+  }
+  for (const o of modo.lista) {
+    if (o.id === u.id || alunaUn[o.id]) continue; // aluna da outra loja continua com a etiqueta de lá
+    const tagO = (c.tags || []).find((t) => su.normNome(t) === su.normNome(o.tag));
+    if (tagO) { contatos.removerTag(tel, tagO); try { sofia.registrarTagLog(tel, tagO, 'unidade', 'SoFIA', 'remove'); } catch (_) {} }
   }
 }
 // Avisos para a recepção já enviados (ou que falharam), agrupados pelos 8 últimos
@@ -474,6 +494,6 @@ async function processarExpressInbox() {
   } finally { E._bookInFlight = false; }
 }
 
-module.exports = {
+module.exports = { etiquetaDaUnidade,
   fmtTelAviso, AUTO_ROTULO, _conversaEmAndamento, aplicarAutomacao, publicarRegras, FU_AGENDOU_FILE, FU_FEITO_FILE, fuSalvarJson, fuMarcarAgendou, fuMarcarCanal, fuMarcarAula, processarAgendamentos, processarFollowups, processarEventos, avisosPorAluna, ultimaMsgDaAluna, reconciliarTagHumano, bookConfig, processarExpressInbox,
 };

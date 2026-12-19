@@ -904,6 +904,13 @@ function paginaSofiaFunil(params) {
   }
   // Quem foi excluído de Contatos (testes) também sai das conversas.
   if (temCrm) for (const l8 of [...escreveu]) if (!cont8[l8]) escreveu.delete(l8);
+  // SOF-21: SoFIA de duas lojas — "Conversaram" conta só as conversas desta loja (etiqueta da
+  // unidade, que entra quando ela escolhe a loja logo após a apresentação ou ao agendar); quem
+  // ainda não escolheu conta na principal.
+  try {
+    const su = require('./sofia-unidades'), modo = su.modoPainel();
+    if (modo.compartilhada) for (const l8 of [...escreveu]) { const tel = cont8[l8]; const tags = (tel && contatosMap[tel] && contatosMap[tel].tags) || []; if (!su.daLoja(tags, modo)) escreveu.delete(l8); }
+  } catch (_) {}
   const convs = escreveu.size;
   const porCanal = { sofia: 0, formulario: 0, express: 0, manual: 0, outro: 0 };
   for (const d of todosAg) porCanal[porCanal[d.canal] != null ? d.canal : 'outro']++;

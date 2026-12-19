@@ -393,9 +393,30 @@ function unidadeDaConversa(nome?: string, sim = false, porEtiqueta = false): { u
     if (c.length === 1) u = c[0];
   }
   if (!u) return { u: null, pedir: json({ faltando: "unidade", unidades: lista.map((x) => x.nome), nota: `Pergunte qual unidade ela quer (${lista.map((x) => x.nome).join(" ou ")}) — para a aula, a grade ou os preços — e chame de novo com 'unidade'. Se ela perguntar o endereço, informe o das unidades conforme o prompt.` }) };
-  if (conv && conv.unidade !== u.id) { conv.unidade = u.id; marcarConversas(); }
+  if (conv && conv.unidade !== u.id) { conv.unidade = u.id; marcarConversas(); etiquetaDaUnidade(_telefoneDaVez || "", u); }
   return { u };
 }
+// SOF-21: ela escolheu (ou trocou) a loja → o painel da principal põe a etiqueta da unidade no
+// contato (e tira a da outra loja, se ela não é aluna de lá). Vai pela mesma fila de eventos
+// das outras etiquetas da SoFIA (sofia-eventos.jsonl). Com a etiqueta, o resgate pelo robô sai
+// pelo WhatsApp do Studio certo e o Funil conta a conversa na loja certa.
+function etiquetaDaUnidade(telefone: string, u: Unidade) {
+  const tel = String(telefone || "").replace(/\D/g, "");
+  if (!tel || !u || !u.tag) return;
+  try { fs.appendFileSync(path.join(BASE_DIR, "sofia-eventos.jsonl"), JSON.stringify({ telefone: tel, nome: "", tag: u.tag, avisarWpp: "", motivo: "unidade", extra: u.id, em: Date.now() }) + "\n", "utf8"); }
+  catch (e: any) { console.log("⚠️  etiqueta da unidade não enfileirada:", e?.message ?? e); }
+}
+
+const escolherUnidade = tool(
+  "escolher_unidade",
+  "Chame assim que a lead disser em qual unidade quer ser atendida (resposta à pergunta da unidade logo após a sua apresentação, ou quando ela trocar de unidade). Grava a unidade da conversa e põe a etiqueta da loja no contato. Não envia nada à lead.",
+  { ...PARAM_UNIDADE },
+  async ({ unidade, __sim }: any) => {
+    const un = unidadeDaConversa(unidade, !!__sim);
+    if (un.pedir) return un.pedir;
+    return json({ ok: true, unidade: un.u ? un.u.nome : "" });
+  },
+);
 
 const enviarMidia = tool(
   "enviar_midia",
@@ -710,7 +731,8 @@ const servidor = createSdkMcpServer({
   name: "slimfit",
   version: "1.0.0",
   tools: [enviarMidia, verificarDisponibilidade, consultarVaga, solicitarAgendamento,
-         chamarRecepcao, desmarcarExperimental, remarcarExperimental],
+         chamarRecepcao, desmarcarExperimental, remarcarExperimental,
+         ...(UNIDADES_INICIO.length >= 2 ? [escolherUnidade] : [])], // SOF-21: só com duas lojas
 });
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -888,6 +910,7 @@ const options: ClaudeAgentOptions = {
     "mcp__slimfit__chamar_recepcao",
     "mcp__slimfit__desmarcar_experimental",
     "mcp__slimfit__remarcar_experimental",
+    "mcp__slimfit__escolher_unidade",
   ],
   permissionMode: "default",
 };
@@ -927,6 +950,7 @@ const servidorSim = createSdkMcpServer({
     simStub(chamarRecepcao, () => ({ ok: true, recepcao_avisada: true, link: linkRecepcao() })),
     simStub(desmarcarExperimental, () => ({ ok: true })),
     simStub(remarcarExperimental, () => ({ ok: true })),
+    ...(UNIDADES_INICIO.length >= 2 ? [simStub(escolherUnidade, (a) => ({ ok: true, unidade: String(a.unidade || "") }))] : []),
   ],
 });
 const simSessoes = new Map<string, { sessionId?: string; em: number }>();
@@ -2077,11 +2101,14 @@ function contextoUnidades(conversa: Conversa | null, telefone = ""): string {
   const esc = conversa?.unidade ? lista.find((u) => u.id === conversa.unidade) : null;
   // já agendou numa das lojas antes (etiqueta da unidade): a SoFIA confirma, não assume
   const antes = !esc && telefone ? lista.filter((u) => tagsDoContato(telefone).includes(chaveTag(u.tag))) : [];
+  // decisão do dono (19/12/2026): pergunta a unidade logo após a apresentação — só para lead nova
+  // (sem unidade escolhida, sem etiqueta de loja e que não é aluna contratada)
+  const perguntarJa = !esc && !antes.length && !(telefone && temTagAluna(telefone));
   return `
 
 # UNIDADES (esta SoFIA atende mais de uma loja)
 - Você atende as unidades ${nomes}. Cada uma tem a sua grade, as suas vagas e a sua recepção.
-- NÃO pergunte a unidade no começo da conversa. Pergunte quando ela for AGENDAR ou pedir a GRADE, os HORÁRIOS ou a TABELA DE PREÇOS (cada loja tem a sua) — antes de chamar a ferramenta — e passe 'unidade' em consultar_vaga, verificar_disponibilidade, solicitar_agendamento, enviar_midia, remarcar_experimental e desmarcar_experimental. Ex.: "Claro! Para qual unidade você quer ver a grade: ${lista.map((u) => u.nome).join(" ou ")}?".
+${perguntarJa ? `- Na sua PRIMEIRA resposta, logo depois da apresentação (no fim da mesma mensagem), pergunte em qual unidade ela gostaria de ser atendida. Ex.: "Você gostaria de atendimento na ${lista.map((u) => u.nome).join(" ou na ")}?". Quando ela responder, chame escolher_unidade com a unidade dela. Se ela não responder e pedir outra coisa, atenda e pergunte de novo na hora de agendar ou de ver a grade, os horários ou a tabela de preços.\n` : ""}- Passe 'unidade' em consultar_vaga, verificar_disponibilidade, solicitar_agendamento, enviar_midia, remarcar_experimental e desmarcar_experimental. Sem a unidade escolhida, pergunte antes de chamar a ferramenta (cada loja tem a sua grade, vagas e preços). Ex.: "Claro! Para qual unidade você quer ver a grade: ${lista.map((u) => u.nome).join(" ou ")}?".
 - Se ela perguntar o endereço, informe o das unidades, conforme o prompt.${esc ? `\n- Nesta conversa ela já escolheu a unidade *${esc.nome}* — use essa, a não ser que ela diga que mudou.` : ""}${antes.length === 1 ? `\n- Ela já agendou antes na unidade *${antes[0].nome}*. Na hora de ver a grade ou agendar, confirme: "Vai ser na ${antes[0].nome} de novo?" — e passe a unidade que ela disser.` : ""}`;
 }
 

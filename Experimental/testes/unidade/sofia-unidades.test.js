@@ -64,7 +64,13 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   assert.match(ts, /const numero = recepcaoDaLoja\(u, cfg\.recepcaoNumero\);/, 'aviso para a recepção da loja escolhida');
   assert.match(ts, /if \(u && !u\.principal\) return \{ grade_imagem: u\.midias\.grade_imagem \|\| ""/, 'nunca a grade de outra loja');
   assert.match(ts, /if \(\(lerUnidades\(\)\.length >= 2 \|\| _modoMulti\) && !conversa\.unidade\)/, 'agendamento automático só com a loja escolhida (também quando não lê as unidades agora)');
-  assert.match(ts, /Pergunte quando ela for AGENDAR ou pedir a GRADE, os HORÁRIOS ou a TABELA DE PREÇOS/, 'pede a unidade quando ela pede a grade ou os preços');
+  assert.match(ts, /Na sua PRIMEIRA resposta, logo depois da apresentação \(no fim da mesma mensagem\), pergunte em qual unidade ela gostaria de ser atendida/, 'pergunta a unidade logo após a apresentação (decisão do dono, 19/12/2026)');
+  assert.match(ts, /const perguntarJa = !esc && !antes\.length && !\(telefone && temTagAluna\(telefone\)\);/, 'só para lead nova: sem loja escolhida, sem etiqueta de loja e que não é aluna');
+  assert.match(ts, /pergunte de novo na hora de agendar ou de ver a grade, os horários ou a tabela de preços/, 'sem resposta: pergunta na hora de agendar ou da grade');
+  assert.match(ts, /\.\.\.\(UNIDADES_INICIO\.length >= 2 \? \[escolherUnidade\] : \[\]\)/, 'escolher_unidade só com duas lojas');
+  assert.match(ts, /"mcp__slimfit__escolher_unidade"/);
+  assert.match(ts, /if \(conv && conv\.unidade !== u\.id\) \{ conv\.unidade = u\.id; marcarConversas\(\); etiquetaDaUnidade\(_telefoneDaVez \|\| "", u\); \}/, 'escolheu a loja: a etiqueta vai para o painel');
+  assert.match(ts, /motivo: "unidade", extra: u\.id/);
   // a etiqueta de uma aula antiga não escolhe a loja sozinha para ver grade/vagas ou agendar
   assert.match(ts, /if \(!u && !sim && porEtiqueta\)/, 'só remarcar/desmarcar usam a etiqueta');
   assert.match(ts, /if \(!u && String\(nome \|\| ""\)\.trim\(\)\) return \{ u: null, pedir:/, 'nome que não bate: pergunta, não usa a escolha antiga');
