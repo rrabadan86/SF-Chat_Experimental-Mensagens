@@ -53,7 +53,7 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
     const ini = ts.indexOf(`"${f}"`), fim = ts.indexOf('\nconst ', ini + 10) > 0 ? ts.indexOf('\n);', ini) : -1;
     const corpo = ts.slice(ini, fim);
     assert.match(corpo, /\.\.\.PARAM_UNIDADE/, `${f} recebe a unidade`);
-    assert.match(corpo, /unidadeDaConversa\(unidade(?:, !!__sim|, false, true)?\)/, `${f} resolve a unidade`);
+    assert.match(corpo, /unidadeDaConversa\(unidade(?:, !!__sim|, false, true|, false, false, false|, !!__sim, false, false)?\)/, `${f} resolve a unidade`);
     assert.match(corpo, /if \(un\.pedir\) return un\.pedir;/, `${f} pede a unidade quando falta`);
   }
   assert.match(ts, /buscarSlots\(un\.u\)/); assert.match(ts, /antecedenciaHoras\(un\.u\)/); assert.match(ts, /midiasAtuais\(un\.u\)/);
@@ -77,8 +77,14 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   assert.match(ts, /pergunte de novo na hora de agendar ou de ver a grade, os horários ou a tabela de preços/, 'sem resposta: pergunta na hora de agendar ou da grade');
   assert.match(ts, /\.\.\.\(UNIDADES_INICIO\.length >= 2 \? \[escolherUnidade\] : \[\]\)/, 'escolher_unidade só com duas lojas');
   assert.match(ts, /"mcp__slimfit__escolher_unidade"/);
-  assert.match(ts, /if \(conv && conv\.unidade !== u\.id\) \{ conv\.unidade = u\.id; marcarConversas\(\); etiquetaDaUnidade\(_telefoneDaVez \|\| "", u\); \}/, 'escolheu a loja: a etiqueta vai para o painel');
+  assert.match(ts, /if \(conv && conv\.unidade !== u\.id && \(fixar \|\| !conv\.unidade\)\) \{ conv\.unidade = u\.id; marcarConversas\(\); etiquetaDaUnidade\(_telefoneDaVez \|\| "", u\); \}/, 'escolheu a loja: a etiqueta vai para o painel');
   assert.match(ts, /motivo: "unidade", extra: u\.id/);
+  // só consultar (vagas, grade, preços) da outra loja não troca a loja escolhida nem a etiqueta
+  assert.match(ts, /if \(conv && conv\.unidade !== u\.id && \(fixar \|\| !conv\.unidade\)\)/, 'consulta só grava a loja quando ainda não havia uma');
+  for (const [f, chamada] of [['enviar_midia', 'unidadeDaConversa(unidade, false, false, false)'], ['verificar_disponibilidade', 'unidadeDaConversa(unidade, !!__sim, false, false)'], ['consultar_vaga', 'unidadeDaConversa(unidade, !!__sim, false, false)']]) {
+    const i = ts.indexOf(`"${f}",`); assert.ok(i > 0 && ts.indexOf(chamada, i) > i && ts.indexOf(chamada, i) < ts.indexOf('= tool(', i + 10), `${f} só consulta: não troca a loja da conversa`);
+  }
+  assert.ok(ts.slice(ts.indexOf('"solicitar_agendamento",'), ts.indexOf('"solicitar_agendamento",') + 4000).includes('unidadeDaConversa(unidade);'), 'agendar grava a loja');
   // a etiqueta de uma aula antiga não escolhe a loja sozinha para ver grade/vagas ou agendar
   assert.match(ts, /if \(!u && !sim && porEtiqueta\)/, 'só remarcar/desmarcar usam a etiqueta');
   assert.match(ts, /if \(!u && String\(nome \|\| ""\)\.trim\(\)\) return \{ u: null, pedir:/, 'nome que não bate: pergunta, não usa a escolha antiga');

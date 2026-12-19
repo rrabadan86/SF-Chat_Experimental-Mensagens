@@ -27,6 +27,7 @@ import QRCode from "qrcode";
 import qrcodeTerminal from "qrcode-terminal";
 import qrTela from "../Experimental/src/wa-qr-tela.js";
 import cacheNavegador from "../Experimental/src/wa-cache-navegador.js";
+import travaArquivo from "../Experimental/src/trava-arquivo.js"; // SOF-21: arquivos que os painéis das lojas também gravam
 import sofiaUnidades from "../Experimental/src/sofia-unidades.js"; // SOF-21: a fila de cobrança de cada loja
 import aquecimento from "../Experimental/src/sofia-aquecimento.js"; // SOF-12: número em aquecimento + calma depois de conectar // SOF-08: QR pela tela nova de entrada do WhatsApp Web
 import { responderComMemoria, assumirConversa, registrarNaMemoria, drenarMidias, gerarVariacoes, gerarTextoCampanha, deveResponder, janelaSessaoMs, resumirEClassificar, fichaDaLead, simularResposta, pareceMensagemAutomatica, pareceMensagemDoSistema, gerarFollowup, classificarIntencaoTags, agendarManual, temTagSemInteresse, definirAvisoContaIA } from "./sofia";
@@ -2195,8 +2196,10 @@ async function processarCobranca(fila: FilaCobranca = filasDeCobranca()[0]) {
     if (!texto || !telefone) { log("cobrança sem texto/telefone — ignorada."); continue; }
     // ENV-02: cobrança que ficou mais de 24 h na fila (SoFIA fora do ar, loja sem ler) não sai —
     // o valor e a situação podem ter mudado; a cobrança do dia seguinte a coloca de novo.
+    // O aviso de app reativado (tipo "app") não vence: fica guardado no aquecimento de propósito (SOF-12)
+    // e o robô não o recoloca — continua valendo depois.
     const emMs = Date.parse(String(ent?.em || ""));
-    if (emMs && Date.now() - emMs > COBRANCA_VALIDADE_MS) {
+    if (emMs && String(ent?.tipo || "") !== "app" && Date.now() - emMs > COBRANCA_VALIDADE_MS) {
       log(`cobrança p/ ${ent?.nome || telefone} descartada: ficou mais de 24 h na fila.`);
       registrarAtividadeCobranca(ent, telefone, texto, false, "ficou mais de 24 h na fila — não enviada", fila.atividade);
       continue;
@@ -2256,7 +2259,8 @@ const AGENDAR_INBOX = path.join(DIR, "sofia-agendar-inbox.jsonl");
 const AGENDAR_RESULT = path.join(DIR, "sofia-agendar-result.json");
 let processandoAgendar = false;
 function lerAgendarResult(): Record<string, any> { try { const o = JSON.parse(fs.readFileSync(AGENDAR_RESULT, "utf8")); return (o && typeof o === "object") ? o : {}; } catch { return {}; } }
-function gravarAgendarResult(novos: Record<string, any>) {
+function gravarAgendarResult(novos: Record<string, any>) { travaArquivo.comTrava(AGENDAR_RESULT, () => _gravarAgendarResult(novos)); }
+function _gravarAgendarResult(novos: Record<string, any>) {
   // Junta com o que está no arquivo AGORA: o painel de cada loja grava aqui enquanto a SoFIA
   // agenda (o lote leva segundos) — gravar a foto lida no começo apagava esses resultados.
   const mapa = lerAgendarResult();

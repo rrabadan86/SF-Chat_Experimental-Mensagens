@@ -376,7 +376,9 @@ function unidadeDoContato(telefone: string, conv?: Conversa | null): Unidade | n
 // porEtiqueta: só remarcar/desmarcar (a aula que já existe é da loja da etiqueta). Para ver a
 // grade, as vagas ou AGENDAR, a etiqueta de uma aula antiga NÃO escolhe a loja sozinha — ela
 // pode querer a outra agora; a SoFIA confirma (contextoUnidades avisa qual foi a última).
-function unidadeDaConversa(nome?: string, sim = false, porEtiqueta = false): { u: Unidade | null; pedir?: ReturnType<typeof json> } {
+// fixar=false: só consulta (vagas, grade, preços) — usa a loja pedida, mas só grava na conversa (e na etiqueta)
+// se ainda não havia loja escolhida: olhar a grade da outra loja não troca a loja dela.
+function unidadeDaConversa(nome?: string, sim = false, porEtiqueta = false, fixar = true): { u: Unidade | null; pedir?: ReturnType<typeof json> } {
   const lista = lerUnidades();
   // A SoFIA subiu com duas lojas, mas agora não consegue ler as unidades (arquivo editado à mão,
   // .env de uma loja sendo regravado): NÃO cai na loja principal — marcaria na loja errada.
@@ -393,7 +395,7 @@ function unidadeDaConversa(nome?: string, sim = false, porEtiqueta = false): { u
     if (c.length === 1) u = c[0];
   }
   if (!u) return { u: null, pedir: json({ faltando: "unidade", unidades: lista.map((x) => x.nome), nota: `Pergunte qual unidade ela quer (${lista.map((x) => x.nome).join(" ou ")}) — para a aula, a grade ou os preços — e chame de novo com 'unidade'. Se ela perguntar o endereço, informe o das unidades conforme o prompt.` }) };
-  if (conv && conv.unidade !== u.id) { conv.unidade = u.id; marcarConversas(); etiquetaDaUnidade(_telefoneDaVez || "", u); }
+  if (conv && conv.unidade !== u.id && (fixar || !conv.unidade)) { conv.unidade = u.id; marcarConversas(); etiquetaDaUnidade(_telefoneDaVez || "", u); }
   return { u };
 }
 // SOF-21: ela escolheu (ou trocou) a loja → o painel da principal põe a etiqueta da unidade no
@@ -423,7 +425,7 @@ const enviarMidia = tool(
   "Envia uma imagem para a usuária. 'grade' = grade de horários; 'precos' = tabela de preços 2026.",
   { tipo: z.enum(["grade", "precos"]).describe("Qual imagem enviar"), ...PARAM_UNIDADE },
   async ({ tipo, unidade }: any) => {
-    const un = unidadeDaConversa(unidade);
+    const un = unidadeDaConversa(unidade, false, false, false);
     if (un.pedir) return un.pedir;
     const M = midiasAtuais(un.u);
     const url = tipo === "grade" ? M.grade_imagem : M.precos_imagem;
@@ -448,7 +450,7 @@ const verificarDisponibilidade = tool(
     ...PARAM_UNIDADE,
   },
   async ({ data_desejada, horario_desejado, unidade, __sim }: any) => {
-    const un = unidadeDaConversa(unidade, !!__sim);
+    const un = unidadeDaConversa(unidade, !!__sim, false, false);
     if (un.pedir) return un.pedir;
     const agora = new Date();
     const alvo = new Date(`${data_desejada}T${horario_desejado}:00-03:00`);
@@ -599,7 +601,7 @@ const consultarVaga = tool(
     + "para dizer o que está disponível. Complementa a verificar_disponibilidade (que só checa grade/antecedência).",
   { data: z.string().describe("AAAA-MM-DD"), horario: z.string().describe("HH:MM"), ...PARAM_UNIDADE },
   async ({ data, horario, unidade, __sim }: any) => {
-    const un = unidadeDaConversa(unidade, !!__sim);
+    const un = unidadeDaConversa(unidade, !!__sim, false, false);
     if (un.pedir) return un.pedir;
     const hh = String(horario).slice(0, 5);
     const dias = await buscarSlots(un.u);

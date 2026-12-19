@@ -132,7 +132,9 @@ function fuSalvarJson(f, o) {
   try { const tmp = f + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(o), 'utf8'); fs.renameSync(tmp, f); return true; }
   catch (_) { try { fs.writeFileSync(f, JSON.stringify(o), 'utf8'); return true; } catch (_) { return false; } }
 }
-function fuMarcarAgendou(tels) {
+// SOF-21: os painéis das duas lojas (e a SoFIA) gravam este arquivo — com a trava, um não apaga a mudança do outro
+function fuMarcarAgendou(tels) { return require('./trava-arquivo').comTrava(FU_AGENDOU_FILE, () => _fuMarcarAgendou(tels)); }
+function _fuMarcarAgendou(tels) {
   const set = new Set((fuLerJson(FU_AGENDOU_FILE, []) || []).map(x => String(x).replace(/\D/g, '')));
   let mudou = false;
   for (const t of tels) { const d = String(t || '').replace(/\D/g, ''); if (d && !set.has(d)) { set.add(d); mudou = true; } }
@@ -142,7 +144,9 @@ function fuMarcarAgendou(tels) {
 // "de verdade" da SoFIA (sofia/formulario) é PEGAJOSO: uma vez marcado assim, um
 // Express posterior não sobrescreve — assim quem agendou pela SoFIA e depois foi
 // recadastrado no Express continua contando como conversão da SoFIA.
-function fuMarcarCanal(evs) {
+// SOF-21: os painéis das duas lojas (e a SoFIA) gravam este arquivo — com a trava, um não apaga a mudança do outro
+function fuMarcarCanal(evs) { return require('./trava-arquivo').comTrava(FU_AGENDOU_CANAL_FILE, () => _fuMarcarCanal(evs)); }
+function _fuMarcarCanal(evs) {
   let mapa = fuLerJson(FU_AGENDOU_CANAL_FILE, {}) || {};
   if (typeof mapa !== 'object' || Array.isArray(mapa)) mapa = {};
   let mudou = false;
@@ -161,7 +165,9 @@ function fuMarcarCanal(evs) {
     fuSalvarJson(FU_AGENDOU_CANAL_FILE, mapa);
   }
 }
-function fuMarcarAula(evs) {
+// SOF-21: os painéis das duas lojas (e a SoFIA) gravam este arquivo — com a trava, um não apaga a mudança do outro
+function fuMarcarAula(evs) { return require('./trava-arquivo').comTrava(FU_AGENDOU_AULA_FILE, () => _fuMarcarAula(evs)); }
+function _fuMarcarAula(evs) {
   let mapa = fuLerJson(FU_AGENDOU_AULA_FILE, {}) || {};
   if (typeof mapa !== 'object' || Array.isArray(mapa)) mapa = {};
   let mudou = false;
