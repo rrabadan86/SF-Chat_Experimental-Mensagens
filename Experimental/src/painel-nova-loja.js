@@ -57,9 +57,9 @@ function secaoNovaLoja({ demo = false } = {}) {
         ${campo('usuario', 'Usuário', { valor: 'root', obrig: true })}
         ${campo('senha', 'Senha do servidor', { tipo: 'password', dica: 'A senha root da KVM. Só é usada para entrar a primeira vez: o painel instala uma chave própria e esquece a senha (não é gravada). No "Continuar" não precisa.' })}
       </div>
-      <label class="chk" style="margin:12px 0 0"><input type="checkbox" name="segundaLoja" value="1" onchange="var c=document.getElementById('nlCompart');if(c)c.style.display=this.checked?'':'none'"> <span>Este servidor já tem uma loja (instalar a <b>segunda</b>, como Lago Sul 1 e 2)</span></label>
+      <label class="chk" style="margin:12px 0 0"><input type="checkbox" name="segundaLoja" value="1" onchange="var c=document.getElementById('nlCompart');if(c)c.style.display=this.checked?'':'none';if(window.nlIaVer)nlIaVer()"> <span>Este servidor já tem uma loja (instalar a <b>segunda</b>, como Lago Sul 1 e 2)</span></label>
       <div id="nlCompart" style="display:none;margin:8px 0 0 24px">
-        <label class="chk" style="margin:0"><input type="checkbox" name="sofiaCompartilhada" value="1"> <span>Usar a <b>SoFIA da loja que já está neste servidor</b> — um número de SoFIA para as duas lojas ${infoI('A SoFIA pergunta a unidade logo depois de se apresentar e marca no formulário da loja escolhida; confirmação, aviso à recepção e o robô seguem por aquela loja. Os dois painéis veem as mesmas conversas. Esta loja não terá SoFIA própria (só o robô). No fim, a SoFIA da outra loja é reiniciada: instale fora do horário de envio.')}</span></label>
+        <label class="chk" style="margin:0"><input type="checkbox" name="sofiaCompartilhada" value="1" onchange="if(window.nlIaVer)nlIaVer()"> <span>Usar a <b>SoFIA da loja que já está neste servidor</b> — um número de SoFIA para as duas lojas ${infoI('A SoFIA pergunta a unidade logo depois de se apresentar e marca no formulário da loja escolhida; confirmação, aviso à recepção e o robô seguem por aquela loja. Os dois painéis veem as mesmas conversas. Esta loja não terá SoFIA própria (só o robô). No fim, a SoFIA da outra loja é reiniciada: instale fora do horário de envio.')}</span></label>
         <div class="cfg-grid" style="margin-top:8px">${campo('recepcaoSofia', 'WhatsApp da recepção desta loja', { ph: '5561999990000', dica: 'Para a SoFIA avisar a recepção certa (aluna pedindo algo, desmarcação). Com DDD. Obrigatório: os avisos desta loja nunca vão para a recepção da outra.' })}</div>
       </div>
       <h3 class="nl-t">2. Loja</h3>
@@ -79,7 +79,7 @@ function secaoNovaLoja({ demo = false } = {}) {
       </div>
       <h3 class="nl-t">5. SoFIA e equipe <small style="font-weight:400;color:var(--cinza)">— pode deixar para depois</small></h3>
       <div class="cfg-grid">
-        ${campo('iaChave', 'Chave da IA (Anthropic)', { tipo: 'password', ph: 'sk-ant-…' })}
+        <div id="nlIa">${campo('iaChave', 'Chave da IA (Anthropic)', { tipo: 'password', ph: 'sk-ant-…' })}</div>
         ${campo('grupoEquipe', 'Grupo da equipe no WhatsApp', { ph: 'nome exato do grupo' })}
       </div>
       <p class="quando" style="margin:14px 0 0">🔒 Senhas e chaves vão direto para o servidor novo e <b>nunca voltam para a tela</b>. A instalação leva de 10 a 25 minutos e continua sozinha no servidor mesmo se você fechar esta tela.</p>
@@ -104,7 +104,9 @@ function secaoNovaLoja({ demo = false } = {}) {
       nlVer(j.slug);
     }).catch(function(){t('nlBotao').disabled=false;window.sfErroSalvar('Sem resposta do painel. Tente de novo.',{});});
     return false;};
-  window.nlContinuar=function(d){var f=t('nlForm');Object.keys(d||{}).forEach(function(k){var c=f.elements[k==='dominio'?'endereco':k];if(!c)return;if(c.type==='checkbox')c.checked=!!d[k];else c.value=(k==='dominio'?String(d[k]).replace(/\\.duckdns\\.org$/,''):d[k]);});var cc=t('nlCompart');if(cc&&f.elements.segundaLoja)cc.style.display=f.elements.segundaLoja.checked?'':'none';
+  // SOF-21: 2ª loja com a SoFIA da outra loja — a chave da IA é a da SoFIA de lá: o campo some (e fica vazio)
+  window.nlIaVer=function(){var f=t('nlForm'),b=t('nlIa');if(!f||!b)return;var comp=!!(f.elements.segundaLoja&&f.elements.segundaLoja.checked&&f.elements.sofiaCompartilhada&&f.elements.sofiaCompartilhada.checked);b.style.display=comp?'none':'';if(comp&&f.elements.iaChave)f.elements.iaChave.value='';};
+  window.nlContinuar=function(d){var f=t('nlForm');Object.keys(d||{}).forEach(function(k){var c=f.elements[k==='dominio'?'endereco':k];if(!c)return;if(c.type==='checkbox')c.checked=!!d[k];else c.value=(k==='dominio'?String(d[k]).replace(/\\.duckdns\\.org$/,''):d[k]);});var cc=t('nlCompart');if(cc&&f.elements.segundaLoja)cc.style.display=f.elements.segundaLoja.checked?'':'none';if(window.nlIaVer)nlIaVer();
     f.scrollIntoView({behavior:'smooth'});};
   window.nlVer=function(slug){var a=t('nlAnd');a.hidden=false;a.scrollIntoView({behavior:'smooth'});vez++;var minha=vez;if(timer)clearTimeout(timer);
     (function puxa(){fetch('/perfis/novaloja/status?slug='+encodeURIComponent(slug)).then(function(r){return r.json();}).then(function(s){if(minha!==vez)return;mostra(s);
