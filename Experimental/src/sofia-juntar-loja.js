@@ -64,9 +64,11 @@ function juntar({ principal, nova, recepcao = '', pm2Sofia = '' }) {
   const g = (nome, valor, a) => { const r = envArq.gravar(nome, valor, a); if (r && r.ok === false) throw new Error(`${nome}: ${r.erro}`); mudou.push(`${path.relative(path.dirname(path.dirname(a)), a)}: ${nome}`); };
   try {
     const expN = path.join(nova, 'Experimental', '.env');
-    g('SOFIA_DIR', sofiaDir, expN);
-    g('CONTATOS_DIR', path.join(principal, 'Experimental', 'data'), expN);
+    // SOFIA_UNIDADE primeiro: se parar no meio, a loja nova nunca fica apontando para a SoFIA e os
+    // contatos da principal sem saber quem é (sem ela, o painel dela se trataria como a principal)
     g('SOFIA_UNIDADE', idN, expN);
+    g('CONTATOS_DIR', path.join(principal, 'Experimental', 'data'), expN);
+    g('SOFIA_DIR', sofiaDir, expN);
     if (pm2Sofia) g('PM2_APP_SOFIA', pm2Sofia, expN);
     // o vigia (watchdog) desta loja não procura mais a SoFIA dela (ela não sobe): sem isso, alerta
     // urgente de "SoFIA fora do PM2" a cada 5 min, e o conselho do alerta (pm2 start) não resolve

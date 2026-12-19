@@ -676,7 +676,7 @@ const desmarcarExperimental = tool(
     ...PARAM_UNIDADE,
   },
   async ({ data, horario, unidade }: any) => {
-    const un = unidadeDaConversa(unidade, false, true);
+    const un = unidadeDaConversa(unidade, false, true, false);
     if (un.pedir) return un.pedir;
     console.log("📋 [SOFIA VAI DESMARCAR EXPERIMENTAL]", { tel: _telefoneDaVez, data, horario, unidade: un.u?.id });
     const r = await apiFormulario("/api/desmarcar-experimental", {
@@ -990,7 +990,7 @@ export async function simularResposta(sessao: string, mensagem: string, promptRa
 interface Conversa {
   sessionId?: string;
   ultimaMensagemEm: number;
-  transcricao: { autor: "aluna" | "sofia"; texto: string; pend?: string }[];
+  transcricao: { autor: "aluna" | "sofia"; texto: string; pend?: string; ia?: boolean }[];
   resumoEnviado: boolean;
   solicitou?: boolean; // a ferramenta solicitar_agendamento já cuidou (êxito ou não)
   agendados?: { nome: string; email: string; telefone: string }[]; // quem a SoFIA já marcou nesta conversa (SOF-18)
@@ -1363,7 +1363,7 @@ export async function responderComMemoria(telefone: string, mensagem: string, te
   if (sessionId) conversa.sessionId = sessionId;
   conversa.ultimaMensagemEm = agora;
   conversa.transcricao.push({ autor: "aluna", texto: mensagem });
-  conversa.transcricao.push({ autor: "sofia", texto: resposta });
+  conversa.transcricao.push({ autor: "sofia", texto: resposta, ia: true }); // ia: resposta da própria SoFIA (não campanha, follow-up nem recepção)
   marcarConversas(); salvarConversasAgora(); // grava já (um reinício logo depois não perde a resposta)
 
   // Caminho AUTOMÁTICO de agendamento (extrai da conversa e agenda por trás).
@@ -2110,7 +2110,8 @@ function contextoUnidades(conversa: Conversa | null, telefone = ""): string {
   // (sem unidade escolhida, sem etiqueta de loja e que não é aluna contratada)
   // Só na PRIMEIRA resposta da SoFIA nesta conversa: depois, se ela não respondeu, a SoFIA pergunta
   // na hora de agendar ou de ver a grade/preços (a linha de baixo) — não repete a pergunta a cada mensagem.
-  const primeira = !(conversa?.transcricao || []).some((m) => m && m.autor === "sofia");
+  // campanha, follow-up e resposta da recepção também ficam como "sofia" na conversa — não contam
+  const primeira = !(conversa?.transcricao || []).some((m) => m && m.autor === "sofia" && m.ia);
   const perguntarJa = primeira && !esc && !antes.length && !(telefone && temTagAluna(telefone));
   return `
 

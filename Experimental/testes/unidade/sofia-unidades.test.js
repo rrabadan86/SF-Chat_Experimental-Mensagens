@@ -53,7 +53,7 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
     const ini = ts.indexOf(`"${f}"`), fim = ts.indexOf('\nconst ', ini + 10) > 0 ? ts.indexOf('\n);', ini) : -1;
     const corpo = ts.slice(ini, fim);
     assert.match(corpo, /\.\.\.PARAM_UNIDADE/, `${f} recebe a unidade`);
-    assert.match(corpo, /unidadeDaConversa\(unidade(?:, !!__sim|, false, true|, false, false, false|, !!__sim, false, false)?\)/, `${f} resolve a unidade`);
+    assert.match(corpo, /unidadeDaConversa\(unidade(?:, !!__sim|, false, true|, false, true, false|, false, false, false|, !!__sim, false, false)?\)/, `${f} resolve a unidade`);
     assert.match(corpo, /if \(un\.pedir\) return un\.pedir;/, `${f} pede a unidade quando falta`);
   }
   assert.match(ts, /buscarSlots\(un\.u\)/); assert.match(ts, /antecedenciaHoras\(un\.u\)/); assert.match(ts, /midiasAtuais\(un\.u\)/);
@@ -66,7 +66,6 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   assert.match(ts, /if \(\(lerUnidades\(\)\.length >= 2 \|\| _modoMulti\) && !conversa\.unidade\)/, 'agendamento automático só com a loja escolhida (também quando não lê as unidades agora)');
   assert.match(ts, /Na sua PRIMEIRA resposta, logo depois da apresentação \(no fim da mesma mensagem\), pergunte em qual unidade ela gostaria de ser atendida/, 'pergunta a unidade logo após a apresentação (decisão do dono, 19/12/2026)');
   assert.match(ts, /const perguntarJa = primeira && !esc && !antes\.length && !\(telefone && temTagAluna\(telefone\)\);/, 'só para lead nova: sem loja escolhida, sem etiqueta de loja e que não é aluna');
-  assert.match(ts, /const primeira = !\(conversa\?\.transcricao \|\| \[\]\)\.some\(\(m\) => m && m\.autor === "sofia"\);/, 'a pergunta logo após a apresentação é só na 1ª resposta — não repete a cada mensagem');
   for (const arq of ['painel-sofia.js', 'painel-nova-loja.js']) {
     const tx = fs.readFileSync(path.join(__dirname, '..', '..', 'src', arq), 'utf8');
     assert.ok(!/pergunta a unidade (<b>)?na hora de agendar/.test(tx) && /pergunta a unidade (<b>)?logo depois de se apresentar/.test(tx), `${arq}: o texto da tela segue a decisão de 19/12/2026`);
@@ -85,6 +84,9 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
     const i = ts.indexOf(`"${f}",`); assert.ok(i > 0 && ts.indexOf(chamada, i) > i && ts.indexOf(chamada, i) < ts.indexOf('= tool(', i + 10), `${f} só consulta: não troca a loja da conversa`);
   }
   assert.ok(ts.slice(ts.indexOf('"solicitar_agendamento",'), ts.indexOf('"solicitar_agendamento",') + 4000).includes('unidadeDaConversa(unidade);'), 'agendar grava a loja');
+  { const i = ts.indexOf('"desmarcar_experimental",'); assert.ok(ts.indexOf('unidadeDaConversa(unidade, false, true, false)', i) > i && ts.indexOf('unidadeDaConversa(unidade, false, true, false)', i) < ts.indexOf('= tool(', i + 10), 'desmarcar uma aula da outra loja não troca a loja da conversa'); }
+  assert.match(ts, /const primeira = !\(conversa\?\.transcricao \|\| \[\]\)\.some\(\(m\) => m && m\.autor === "sofia" && m\.ia\);/, 'campanha, follow-up e recepção não contam como a 1ª resposta da SoFIA');
+  assert.match(ts, /conversa\.transcricao\.push\(\{ autor: "sofia", texto: resposta, ia: true \}\);/);
   // a etiqueta de uma aula antiga não escolhe a loja sozinha para ver grade/vagas ou agendar
   assert.match(ts, /if \(!u && !sim && porEtiqueta\)/, 'só remarcar/desmarcar usam a etiqueta');
   assert.match(ts, /if \(!u && String\(nome \|\| ""\)\.trim\(\)\) return \{ u: null, pedir:/, 'nome que não bate: pergunta, não usa a escolha antiga');

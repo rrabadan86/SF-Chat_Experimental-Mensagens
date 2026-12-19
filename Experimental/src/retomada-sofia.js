@@ -62,10 +62,11 @@ function donoDaRetomada(tags, l8, modo) {
   const minhas = modo.lista.filter((u) => t.has(su.normNome(u.tag)));
   if (minhas.length <= 1) return su.daLoja(tags, modo);
   let dono = '';
+  const idP = (modo.lista.find((u) => u.principal) || {}).id || '';
   try {
     for (const o of require('./agendou-registro').lerRegistro()) {
       if (String(o.tel || '').replace(/\D/g, '').slice(-8) !== l8) continue;
-      const id = su.normNome(o.unidade).replace(/ /g, '');
+      const id = su.normNome(o.unidade).replace(/ /g, '') || idP; // sem unidade no registro = a principal (como em eventoDaLoja)
       if (minhas.some((u) => u.id === id)) dono = id; // o registro está em ordem: fica o último
     }
   } catch (_) {}

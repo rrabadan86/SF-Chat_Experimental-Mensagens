@@ -77,7 +77,7 @@ test('SOF-21 indicadores: com duas lojas, cada uma conta só os agendamentos del
   }, { unidade: 'an2' });
 });
 
-test('SOF-21 auto-tag: a aluna desta loja ganha a etiqueta da unidade; a da outra loja não vira ex-aluna; nas duas, perde só a etiqueta daqui; quem só agendou na outra loja vira ex-aluna', () => {
+test('SOF-21 auto-tag: a aluna desta loja ganha a etiqueta da unidade; a da outra loja não vira ex-aluna; nas duas, perde só a etiqueta daqui (a de lá que só agendou aqui fica com ela); quem só agendou na outra loja vira ex-aluna', () => {
   comAmb((amb) => {
     const contatos = amb.req('contatos');
     amb.gravarData('auto-tag-alunas.json', { on: true, tagAluna: '0. Aluna', tagExAluna: '0. Ex Aluna' });
@@ -87,6 +87,8 @@ test('SOF-21 auto-tag: a aluna desta loja ganha a etiqueta da unidade; a da outr
     contatos.adicionarTag('5561955550004', 'Saiu Daqui', '0. Aluna', { unidadeAluna: 'an2' }); contatos.adicionarTag('5561955550004', 'Saiu Daqui', 'AN2');
     // aluna daqui que um dia só AGENDOU uma experimental na outra loja (etiqueta AN1, sem ser aluna lá)
     contatos.adicionarTag('5561955550005', 'Só Agendou Lá', '0. Aluna', { unidadeAluna: 'an2' }); contatos.adicionarTag('5561955550005', 'Só Agendou Lá', 'AN2'); contatos.adicionarTag('5561955550005', 'Só Agendou Lá', 'AN1');
+    // aluna da outra loja que só agendou uma experimental AQUI (etiqueta AN2, sem ser aluna daqui): a etiqueta daqui fica
+    contatos.adicionarTag('5561955550006', 'Agendou Aqui', '0. Aluna', { unidadeAluna: 'an1' }); contatos.adicionarTag('5561955550006', 'Agendou Aqui', 'AN1'); contatos.adicionarTag('5561955550006', 'Agendou Aqui', 'AN2');
     const r = amb.req('auto-tag-alunas').sincronizarTags([{ id: '1', nome: 'Ativa Aqui', telefone: '5561955550001' }]);
     const tags = (t) => (contatos.acharPorTel(t).contato.tags || []).slice().sort();
     assert.deepStrictEqual(tags('5561955550001'), ['0. Aluna', 'AN2'], 'a etiqueta da unidade entra');
@@ -96,6 +98,7 @@ test('SOF-21 auto-tag: a aluna desta loja ganha a etiqueta da unidade; a da outr
     assert.deepStrictEqual(tags('5561955550005'), ['0. Ex Aluna', 'AN1', 'AN2'], 'só agendou na outra loja (não é aluna lá): vira ex-aluna aqui');
     assert.deepStrictEqual(contatos.acharPorTel('5561955550003').contato.alunaUn && Object.keys(contatos.acharPorTel('5561955550003').contato.alunaUn), ['an1'], 'nas duas: sai só a marca daqui');
     assert.deepStrictEqual(Object.keys(contatos.acharPorTel('5561955550001').contato.alunaUn || {}), ['an2'], 'a ativa daqui ganha a marca desta loja');
+    assert.deepStrictEqual(tags('5561955550006'), ['0. Aluna', 'AN1', 'AN2'], 'aluna de lá que só agendou aqui: não perde a etiqueta daqui (Funil, retomada)');
     assert.strictEqual(r.exAlunas, 2);
   }, { unidade: 'an2' });
 });
@@ -171,6 +174,9 @@ test('SOF-21 retomada da lead com as etiquetas das duas lojas: só UMA loja mand
     amb.req('agendou-registro').registrar([{ telefone: '5561977770001', canal: 'sofia', em: Date.now(), unidade: 'an2' }]);
     assert.deepStrictEqual([r.donoDaRetomada(['AN1', 'AN2'], '77770001', mA), r.donoDaRetomada(['AN1', 'AN2'], '77770001', mB)], [false, true], 'o último agendamento foi na loja 2: só ela');
     assert.deepStrictEqual([r.donoDaRetomada(['AN2'], '77770009', mA), r.donoDaRetomada(['AN2'], '77770009', mB)], [false, true], 'uma etiqueta só: como antes');
+    // depois, um agendamento na principal sem a unidade no registro (Express/formulário) — vale a principal
+    amb.req('agendou-registro').registrar([{ telefone: '5561977770001', canal: 'express', em: Date.now() + 1000 }]);
+    assert.deepStrictEqual([r.donoDaRetomada(['AN1', 'AN2'], '77770001', mA), r.donoDaRetomada(['AN1', 'AN2'], '77770001', mB)], [true, false], 'registro sem unidade = a principal');
   });
 });
 
@@ -202,6 +208,7 @@ test('SOF-21 lead escolhe a loja logo após a apresentação: entra a etiqueta d
   assert.match(src, /if \(ev\.motivo === 'unidade'\) \{ try \{ etiquetaDaUnidade\(tel, ev\.tag, String\(ev\.extra \|\| ''\)\); \} catch \(_\) \{\} continue; \}/, 'o evento da SoFIA vira a etiqueta');
   const ind = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'painel-indicadores.js'), 'utf8');
   assert.match(ind, /if \(modo\.compartilhada\) for \(const l8 of \[\.\.\.escreveu\]\) \{[^\n]*if \(!su\.daLoja\(tags, modo\)\) escreveu\.delete\(l8\); \}/, 'Conversaram: só as conversas desta loja');
+  assert.ok(ind.indexOf('if (modo.compartilhada) for (const l8 of [...escreveu])') < ind.indexOf('for (const l8 of [...Object.keys(agPessoas), ...semDataAg.map(x => x.l8)])'), 'o filtro da loja vem antes dos agendamentos: quem agendou aqui pela SoFIA conta em Conversaram (Agendaram nunca passa de Conversaram)');
 });
 
 test('SOF-21 cobrança das duas lojas (R23): a SoFIA envia a fila de cobrança de CADA loja e marca "já cobrada" e o Log na pasta daquela loja', () => {
@@ -316,6 +323,7 @@ test('NOV-04 instalação: a 2ª loja é ligada à SoFIA da 1ª (unidades, .env 
     const cbB = require('dotenv').parse(fs.readFileSync(path.join(B, 'ChatBot', '.env')));
     assert.deepStrictEqual([cbB.SOFIA_DIR, cbB.SOFIA_COMPARTILHADA], [sofiaA, '1'], 'a SoFIA da pasta nova fica marcada para nunca subir');
     const txtJ = fs.readFileSync(path.join(amb.exp, 'src', 'sofia-juntar-loja.js'), 'utf8');
+    assert.ok(txtJ.indexOf("g('SOFIA_UNIDADE', idN, expN)") < txtJ.indexOf("g('CONTATOS_DIR'") && txtJ.indexOf("g('CONTATOS_DIR'") < txtJ.indexOf("g('SOFIA_DIR', sofiaDir, expN)"), 'a loja nova sabe quem é antes de apontar para a SoFIA e os contatos da principal');
     assert.ok(txtJ.indexOf("g('SOFIA_COMPARTILHADA', '1', cbN)") < txtJ.indexOf("g('SOFIA_DIR', sofiaDir, cbN)"), 'a trava é gravada antes de apontar para a sessão da outra loja');
     assert.strictEqual(require('dotenv').parse(fs.readFileSync(path.join(A, 'Experimental', '.env'))).SOFIA_UNIDADE, 'asanorte1');
     const d1 = JSON.parse(fs.readFileSync(path.join(sofiaA, 'sofia-unidades.json'), 'utf8')).desde;
@@ -603,6 +611,7 @@ for(let i=0;i<150;i++)comTrava(a,()=>{const o=JSON.parse(fs.readFileSync(a,'utf8
     const li = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'ChatBot', 'sofia-listener.ts'), 'utf8');
     assert.match(ed, /function setControleHumano\(chave, ativo, por\) \{ return require\('\.\/trava-arquivo'\)\.comTrava\(F\.humano,/, 'a recepção assumir a conversa não se perde (SOF-01)');
     assert.match(ed, /function gravarAgendarResultId\(id, res\) \{ return require\('\.\/trava-arquivo'\)\.comTrava\(F\.agendarResult,/);
+    for (const [f, a] of [['setEncerrada', 'F\\.encerradas'], ['setAtencao', 'F\\.atencao'], ['setBloqueio', 'F\\.bloqueios']]) assert.match(ed, new RegExp(`function ${f}\\([a-z, ]+\\) \\{ return require\\('\\./trava-arquivo'\\)\\.comTrava\\(${a},`), f);
     for (const [f, a] of [['fuMarcarAgendou', 'FU_AGENDOU_FILE'], ['fuMarcarCanal', 'FU_AGENDOU_CANAL_FILE'], ['fuMarcarAula', 'FU_AGENDOU_AULA_FILE']]) assert.match(au, new RegExp(`function ${f}\\([a-z]+\\) \\{ return require\\('\\./trava-arquivo'\\)\\.comTrava\\(${a},`), f);
     assert.match(li, /function gravarAgendarResult\(novos: Record<string, any>\) \{ travaArquivo\.comTrava\(AGENDAR_RESULT,/);
   } finally { amb.limpar(); }
