@@ -53,10 +53,7 @@ function _rodar({ dry = true } = {}) {
       for (const t of (dup.tags || [])) if (!alvo.tags.includes(t)) alvo.tags.push(t); // mescla tags
       if (ehGenerico(alvo.nome) && !ehGenerico(dup.nome)) alvo.nome = dup.nome;         // fica com o nome real
       if (!alvo.instrucoes && dup.instrucoes) alvo.instrucoes = dup.instrucoes;
-      // SOF-21: as marcas de cada loja (de qual loja é aluna; o código da aluna em cada sistema)
-      for (const campo of ['alunaUn', 'idEvoUn']) if (dup[campo] && typeof dup[campo] === 'object') alvo[campo] = { ...dup[campo], ...(alvo[campo] && typeof alvo[campo] === 'object' ? alvo[campo] : {}) };
-      if (!alvo.idEvo && dup.idEvo) alvo.idEvo = dup.idEvo;
-      for (const sb of Object.getOwnPropertySymbols(dup)) if (alvo[sb] == null && dup[sb] != null) alvo[sb] = dup[sb]; // o código da principal (loja 2)
+      contatos.juntarMarcasDeLoja(alvo, dup); // SOF-21: de qual loja é aluna e o código de cada sistema
       if (!dry) delete map[k];
       resumo.removidos++;
     }

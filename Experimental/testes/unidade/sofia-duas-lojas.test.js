@@ -675,3 +675,26 @@ test('SOF-21 juntar contatos repetidos: a marca de aluna de cada loja e o códig
     assert.match(src, /return dry \? _rodar\(\{ dry \}\) : contatos\.travado\(\(\) => _rodar\(\{ dry \}\)\);/, 'aplicando: com a trava dos contatos');
   });
 });
+
+test('SOF-21 etiqueta da loja com a outra loja ainda sem marcar alunas: a aluna de lá não perde a etiqueta de lá; contato editado para um número que já existe junta as marcas', () => {
+  comAmb((amb) => {
+    const contatos = amb.req('contatos'), auto = amb.req('painel-automacao');
+    // nenhuma loja marcou alunas ainda (sincronização desligada ou sem rodar)
+    contatos.adicionarTag('5561955550201', 'Aluna de Lá', '0. Aluna'); contatos.adicionarTag('5561955550201', 'Aluna de Lá', 'AN1');
+    auto.etiquetaDaUnidade('5561955550201', 'AN2', 'an2');
+    assert.deepStrictEqual(contatos.acharPorTel('5561955550201').contato.tags.slice().sort(), ['0. Aluna', 'AN1', 'AN2'], 'a etiqueta de lá vale como "é aluna de lá"');
+    contatos.adicionarTag('5561955550202', 'Lead', 'AN1');
+    auto.etiquetaDaUnidade('5561955550202', 'AN2', 'an2');
+    assert.deepStrictEqual(contatos.acharPorTel('5561955550202').contato.tags, ['AN2'], 'lead (sem etiqueta de aluna): troca de loja como antes');
+    // editar o telefone para um número que já existe junta os dois: as marcas de cada loja ficam
+    amb.gravarData('contatos.json', {
+      '556155553333': { nome: 'Maria', tags: ['0. Aluna', 'AN2'], alunaUn: { an2: 5 }, idEvoUn: { an2: '88' } },
+      '5561955553333': { nome: 'Maria', tags: ['AN1'], alunaUn: { an1: 6 } },
+    });
+    assert.strictEqual(contatos.editarContato('556155553333', { telefone: '5561955553333' }), true);
+    const c = contatos.acharPorTel('5561955553333').contato;
+    assert.deepStrictEqual(c.alunaUn, { an2: 5, an1: 6 });
+    assert.deepStrictEqual(c.idEvoUn, { an2: '88' });
+    assert.deepStrictEqual(c.tags.slice().sort(), ['0. Aluna', 'AN1', 'AN2']);
+  });
+});

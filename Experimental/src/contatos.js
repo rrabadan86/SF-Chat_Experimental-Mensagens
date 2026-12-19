@@ -293,6 +293,15 @@ function removerLote(tels) {
 
 // Edita nome/telefone/tags de um contato. Se o telefone mudar, muda a chave
 // (se o novo número já existir, funde as tags no existente e remove o antigo).
+// SOF-21: ao juntar dois contatos (o mesmo número de dois jeitos), as marcas de cada loja do que
+// some passam para o que fica: de qual loja é aluna (alunaUn), o código em cada sistema (idEvoUn,
+// idEvo) e, na 2ª loja, o código da principal guardado em memória (símbolo). Usado também no dedup.
+function juntarMarcasDeLoja(alvo, dup) {
+  if (!alvo || !dup) return;
+  for (const campo of ['alunaUn', 'idEvoUn']) if (dup[campo] && typeof dup[campo] === 'object') alvo[campo] = { ...dup[campo], ...(alvo[campo] && typeof alvo[campo] === 'object' ? alvo[campo] : {}) };
+  if (!alvo.idEvo && dup.idEvo) alvo.idEvo = dup.idEvo;
+  for (const sb of Object.getOwnPropertySymbols(dup)) if (alvo[sb] == null && dup[sb] != null) alvo[sb] = dup[sb];
+}
 function editarContato(telOrig, { nome, telefone, tags }) {
   const map = carregar();
   const orig = normTel(telOrig);
@@ -304,6 +313,7 @@ function editarContato(telOrig, { nome, telefone, tags }) {
   if (novo && novo !== orig) {
     if (map[novo]) { // já existe → funde as tags e descarta o antigo
       for (const t of c.tags) if (!map[novo].tags.includes(t)) map[novo].tags.push(t);
+      juntarMarcasDeLoja(map[novo], c); // SOF-21: de qual loja é aluna e o código de cada sistema
       if (nome != null && String(nome).trim()) { if (String(nome).trim() !== map[novo].nome) map[novo].nomeManual = true; map[novo].nome = String(nome).trim(); }
       map[novo].atualizadoEm = Date.now();
       delete map[orig];
@@ -671,5 +681,5 @@ module.exports = {
   tagConfig, definirTagConfig: comTrava(definirTagConfig), tagsPorGatilho, criarTag: comTrava(criarTag), adicionarTag: comTrava(adicionarTag), removerTag: comTrava(removerTag), tirarAlunaDe: comTrava(tirarAlunaDe), lerTagsConfig, salvarTagsConfig, GATILHOS,
   aplicarTagLote: comTrava(aplicarTagLote), contarFiltrados,
   nomeDoAgendamento: comTrava(nomeDoAgendamento), marcarNomeManual: comTrava(marcarNomeManual),
-  travado: (fn) => comTrava(fn)(), // ler → mudar → gravar o arquivo inteiro com a trava (ex.: dedup-contatos)
+  travado: (fn) => comTrava(fn)(), juntarMarcasDeLoja, // ler → mudar → gravar o arquivo inteiro com a trava (ex.: dedup-contatos)
 };

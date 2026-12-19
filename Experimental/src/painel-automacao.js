@@ -367,8 +367,20 @@ function etiquetaDaUnidade(tel, tag, unidadeId) {
     contatos.adicionarTag(tel, '', u.tag);
     try { sofia.registrarTagLog(tel, u.tag, 'unidade', 'SoFIA', 'add'); } catch (_) {}
   }
+  // loja que ainda não marca as alunas (sincronização desligada ou sem rodar desde a atualização): a
+  // etiqueta dela vale como "é aluna de lá" para quem tem a etiqueta de aluna (como em auto-tag-alunas)
+  let lojasQueMarcam = null, tagAluna = '';
+  const segueAlunaLa = (o) => {
+    if (alunaUn[o.id]) return true;
+    if (!lojasQueMarcam) {
+      lojasQueMarcam = new Set();
+      try { const mp = contatos.carregar() || {}; for (const k in mp) { const au = mp[k] && mp[k].alunaUn; if (au && typeof au === 'object') for (const id of Object.keys(au)) lojasQueMarcam.add(id); } } catch (_) {}
+      try { tagAluna = su.normNome(require('./auto-tag-alunas').ler().tagAluna || '0. Aluna'); } catch (_) { tagAluna = su.normNome('0. Aluna'); }
+    }
+    return !lojasQueMarcam.has(o.id) && (c.tags || []).some((t) => su.normNome(t) === tagAluna);
+  };
   for (const o of modo.lista) {
-    if (o.id === u.id || alunaUn[o.id]) continue; // aluna da outra loja continua com a etiqueta de lá
+    if (o.id === u.id || segueAlunaLa(o)) continue; // aluna da outra loja continua com a etiqueta de lá
     const tagO = (c.tags || []).find((t) => su.normNome(t) === su.normNome(o.tag));
     if (tagO) { contatos.removerTag(tel, tagO); try { sofia.registrarTagLog(tel, tagO, 'unidade', 'SoFIA', 'remove'); } catch (_) {} }
   }
