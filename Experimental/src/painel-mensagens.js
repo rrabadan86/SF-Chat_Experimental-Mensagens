@@ -287,7 +287,7 @@ function podarSessoes() {
 }
 function criarSessao(usuario, metodo, req) {
   let sid; try { sid = crypto.randomBytes(12).toString('hex'); } catch (_) { sid = String(Date.now()) + Math.random().toString(16).slice(2); }
-  E._sessoes[sid] = { usuario: String(usuario || ''), metodo: metodo || '', criadoEm: Date.now(), ultimoEm: Date.now(), ua: String((req && req.headers && req.headers['user-agent']) || '').slice(0, 300) };
+  E._sessoes[sid] = { usuario: String(usuario || ''), metodo: metodo || '', criadoEm: Date.now(), ultimoEm: Date.now(), ua: String((req && req.headers && req.headers['user-agent']) || '').slice(0, 300), origem: req ? origemAqui(req) : '' }; // origem: PAI-17 (o bilhete sai em nome do endereço do login)
   podarSessoes(); _salvarSessoesJa(); return sid; // grava JÁ (não perde a sessão se reiniciar logo após o login)
 }
 function revogarSessao(sid) { const s = E._sessoes[sid]; if (s && !s.revogadoEm) { s.revogadoEm = Date.now(); _salvarSessoesJa(); return true; } return false; }
@@ -609,9 +609,10 @@ const server = http.createServer(protegido((req, res) => {
   if (url === '/entrar-rede' && req.method === 'POST') {
     return lerCorpo(req, 4e3, corpo => {
       const ipL = scIp(req);
-      // só conta como tentativa de invasão o bilhete falso/mexido/repetido — recusa por configuração
+      // só conta como tentativa de invasão o bilhete falso/mexido (repetido = voltar/recarregar a página de
+      // troca: não conta, senão travava o login da loja inteira pelo IP) — recusa por configuração
       // (sem chave, sem liberação dos dois lados) não pode travar o login com senha da loja inteira
-      const recusar = (motivo) => { if (['assinatura', 'formato', 'repetido'].includes(motivo)) falhaLogin('ip:' + ipL); console.warn(`[painel] troca de unidade recusada (${motivo}) ip ${ipL}`); res.writeHead(303, { Location: '/login?e=rede' }); res.end(); };
+      const recusar = (motivo) => { if (['assinatura', 'formato'].includes(motivo)) falhaLogin('ip:' + ipL); console.warn(`[painel] troca de unidade recusada (${motivo}) ip ${ipL}`); res.writeHead(303, { Location: '/login?e=rede' }); res.end(); };
       if (bloqueadoLogin('ip:' + ipL)) { res.writeHead(303, { Location: '/login?e=limite' }); return res.end(); }
       const troca = require('./troca-unidade');
       const r = troca.conferirBilhete(new URLSearchParams(corpo).get('t'), { aqui: origemAqui(req), conhecidas: unidadesRede.ler().map(u => u.url), k: troca.chave() });
@@ -751,6 +752,10 @@ const server = http.createServer(protegido((req, res) => {
         if (!d) return negarAcesso(res, sess);
         try { auditoria.registrar(sess.usuario, 'unidade.trocar', d.nome, troca.temChave() ? 'sem senha' : 'pelo login'); } catch (_) {}
         if (!troca.temChave()) { res.writeHead(303, { Location: d.url + '/login' }); return res.end(); }
+        // PAI-17: o bilhete sai em nome do endereço onde a pessoa fez o login — não do cabeçalho
+        // Host deste pedido (que o navegador da pessoa pode trocar para se passar por outra unidade)
+        const s0 = (sess.sid && E._sessoes[sess.sid]) || {};
+        if (s0.origem && s0.origem !== aqui) return negarAcesso(res, sess);
         const bilhete = troca.criarBilhete({ usuario: sess.usuario, admin: !!sess.admin, de: aqui, para: d.url, k: troca.chave() });
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
         return res.end(troca.paginaIr(d.url, bilhete, esc));

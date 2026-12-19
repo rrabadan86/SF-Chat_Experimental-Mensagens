@@ -358,7 +358,7 @@ try { // arquivo existe mas não deu 2 unidades válidas → a SoFIA atende uma 
   else if (UNIDADES_INICIO.length >= 2) console.log(`🏬 SoFIA de ${UNIDADES_INICIO.length} lojas: ${UNIDADES_INICIO.map((u) => u.nome + (u.principal ? " (principal)" : "") + (u.recepcao ? "" : " — SEM WhatsApp da recepção")).join(" · ")}`);
 } catch { /* só log */ }
 const PARAM_UNIDADE = UNIDADES_INICIO.length >= 2
-  ? { unidade: z.string().optional().describe(`Unidade da aula: ${UNIDADES_INICIO.map((u) => u.nome).join(" ou ")}. Pergunte à lead em qual unidade ela quer (ao agendar ou quando pedir grade, horários ou preços) e passe aqui. Sem ela, a ferramenta devolve faltando=unidade.`) }
+  ? { unidade: z.string().optional().describe(`Unidade da aula: ${UNIDADES_INICIO.map((u) => u.nome).join(" ou ")}. Use a unidade que ela escolheu (a SoFIA pergunta logo depois de se apresentar; se ela ainda não disse, pergunte antes de chamar) e passe aqui. Sem ela, a ferramenta devolve faltando=unidade.`) }
   : {};
 // SOF-21: a loja desta conversa, sem perguntar: a já escolhida ou a etiqueta de loja do contato.
 // Uma loja só, ou sem saber → null (os avisos vão para o número configurado, como sempre).
@@ -644,11 +644,13 @@ const chamarRecepcao = tool(
     const conv = _conversaDaVez;
     // SOF-21: SoFIA de duas lojas — a recepção da loja DELA (etiqueta da unidade; sem
     // etiqueta, o Fitily de cada loja). Aluna nas duas lojas, ou sem saber: as duas.
-    const lojas = await lojasDaAluna(_telefoneDaVez || "");
     let avisada = !!conv?.avisouRecepcao; // um aviso por conversa: a recepção não recebe repetido
+    // já avisada: as lojas guardadas no 1º aviso (não consulta o Fitily de cada loja de novo — até 8 s por loja)
+    const guardadas = avisada && Array.isArray(conv?.lojasRecepcao) ? lerUnidades().filter((u) => conv!.lojasRecepcao!.includes(u.id)) : [];
+    const lojas = guardadas.length ? guardadas : await lojasDaAluna(_telefoneDaVez || "");
     if (!avisada) {
       avisada = lojas.length ? lojas.map((u) => avisarRecepcao(_telefoneDaVez || "", assunto, false, "", u)).some(Boolean) : avisarRecepcao(_telefoneDaVez || "", assunto);
-      if (avisada && conv) { conv.avisouRecepcao = true; marcarConversas(); }
+      if (avisada && conv) { conv.avisouRecepcao = true; if (lojas.length) conv.lojasRecepcao = lojas.map((u) => u.id); marcarConversas(); }
     }
     if (lojas.length > 1) return json({ ok: true, recepcao_avisada: avisada, link: linkRecepcao(lojas[0]), unidades: lojas.map((u) => ({ unidade: u.nome, link: linkRecepcao(u) })) });
     return json({ ok: true, recepcao_avisada: avisada, link: linkRecepcao(lojas[0] || null) });
@@ -992,6 +994,7 @@ interface Conversa {
   agendados?: { nome: string; email: string; telefone: string }[]; // quem a SoFIA já marcou nesta conversa (SOF-18)
   avisouHumano?: boolean; // já avisamos o Studio que esta conversa pode precisar de humano
   avisouRecepcao?: boolean; // aluna: a recepção já foi avisada nesta conversa (SOF-17)
+  lojasRecepcao?: string[]; // SOF-21: as lojas avisadas (o link da recepção sem consultar o Fitily de novo)
   unidade?: string; // SOF-21: id da loja escolhida nesta conversa (SoFIA de duas lojas)
 }
 const conversas = new Map<string, Conversa>();
@@ -2103,7 +2106,10 @@ function contextoUnidades(conversa: Conversa | null, telefone = ""): string {
   const antes = !esc && telefone ? lista.filter((u) => tagsDoContato(telefone).includes(chaveTag(u.tag))) : [];
   // decisão do dono (19/12/2026): pergunta a unidade logo após a apresentação — só para lead nova
   // (sem unidade escolhida, sem etiqueta de loja e que não é aluna contratada)
-  const perguntarJa = !esc && !antes.length && !(telefone && temTagAluna(telefone));
+  // Só na PRIMEIRA resposta da SoFIA nesta conversa: depois, se ela não respondeu, a SoFIA pergunta
+  // na hora de agendar ou de ver a grade/preços (a linha de baixo) — não repete a pergunta a cada mensagem.
+  const primeira = !(conversa?.transcricao || []).some((m) => m && m.autor === "sofia");
+  const perguntarJa = primeira && !esc && !antes.length && !(telefone && temTagAluna(telefone));
   return `
 
 # UNIDADES (esta SoFIA atende mais de uma loja)

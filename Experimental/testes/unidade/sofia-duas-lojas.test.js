@@ -207,7 +207,7 @@ test('SOF-21 lead escolhe a loja logo após a apresentação: entra a etiqueta d
 test('SOF-21 cobrança das duas lojas (R23): a SoFIA envia a fila de cobrança de CADA loja e marca "já cobrada" e o Log na pasta daquela loja', () => {
   const li = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'ChatBot', 'sofia-listener.ts'), 'utf8');
   const f = li.slice(li.indexOf('function filasDeCobranca()'), li.indexOf('function registrarAtividadeSofia('));
-  assert.match(f, /for \(const u of sofiaUnidades\.lerUnidades\(\)\) \{\n\s*if \(u\.principal\) continue;/, 'uma fila por loja que não é a principal');
+  assert.match(f, /for \(const u of sofiaUnidades\.pastasDasOutras\(\)\) \{/, 'uma fila por loja que não é a principal — pela pasta, mesmo com o agendamento dela fora do ar');
   assert.match(f, /outbox = path\.join\(d, "cobranca-outbox\.jsonl"\)/);
   assert.match(f, /enviados: path\.join\(d, "inadimplentes-enviados\.json"\), atividade: path\.join\(d, "atividade-sofia\.jsonl"\)/, 'o "já cobrada" e o Log ficam na pasta da loja (o robô e o painel dela leem de lá)');
   assert.match(li, /setInterval\(\(\) => \{ for \(const f of filasDeCobranca\(\)\) processarCobranca\(f\)\.catch\(\(\) => \{\}\); \}, 5000\);/, 'todas as filas são lidas');
@@ -220,6 +220,28 @@ test('SOF-21 cobrança das duas lojas (R23): a SoFIA envia a fila de cobrança d
 });
 
 // (mesmo teste, loja principal) a aluna antiga da principal, de antes das duas lojas, não tem etiqueta de loja
+test('SOF-06 cobrança velha: item com mais de 24 h na fila (SoFIA fora do ar) não é enviado e fica no Log', () => {
+  const li = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'ChatBot', 'sofia-listener.ts'), 'utf8');
+  const p = li.slice(li.indexOf('async function processarCobranca('), li.indexOf('setInterval(() => { for (const f of filasDeCobranca())'));
+  assert.match(p, /if \(emMs && Date\.now\(\) - emMs > COBRANCA_VALIDADE_MS\) \{[\s\S]{0,300}registrarAtividadeCobranca\(ent, telefone, texto, false, [^\n]*fila\.atividade\);\n\s*continue;/, 'ENV-02: cobrança mais velha que 24 h na fila não sai (fica no Log)');
+  assert.match(li, /const COBRANCA_VALIDADE_MS = 24 \* 3600e3;/);
+});
+
+test('SOF-21 cobrança da outra loja: a pasta dela vem do arquivo de unidades mesmo sem o .env de agendamento (a fila não acumula calada)', () => {
+  comAmb((amb) => {
+    const su = amb.req('sofia-unidades');
+    const arq = path.join(amb.sofia, 'sofia-unidades.json');
+    fs.writeFileSync(arq, JSON.stringify({ unidades: [
+      { id: 'an1', nome: 'Asa Norte 1', principal: true },
+      { id: 'an2', nome: 'Asa Norte 2', pasta: path.join(amb.raiz, 'loja2') },
+      { id: 'x', nome: 'Sem pasta' }, { id: 'y', nome: 'Pasta relativa', pasta: 'loja3' }, { id: 'an2', nome: 'Repetida', pasta: '/outra' },
+    ] }));
+    assert.strictEqual(su.lerUnidades({ arq }).length, 0, 'sem o .env de agendamento da 2ª loja, ela não conta como unidade');
+    assert.deepStrictEqual(su.pastasDasOutras({ arq }).map((u) => [u.id, u.expDir]), [['an2', path.join(amb.raiz, 'loja2', 'Experimental')]], 'mas a fila de cobrança dela continua sendo lida');
+    assert.deepStrictEqual(su.pastasDasOutras({ arq: path.join(amb.sofia, 'nao-existe.json') }), [], 'sem o arquivo: só a fila de sempre');
+  });
+});
+
 test('SOF-21 auto-tag na principal: a aluna antiga sem etiqueta de loja que saiu vira ex-aluna; a da outra loja não', () => {
   comAmb((amb) => {
     const contatos = amb.req('contatos');
@@ -250,7 +272,7 @@ test('SOF-21 aluna: a loja dela pelo Fitily de cada loja (só leitura); erro num
   } finally { amb.limpar(); }
   const ts = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', 'ChatBot', 'sofia.ts'), 'utf8');
   const ch = ts.slice(ts.indexOf('const chamarRecepcao = tool('), ts.indexOf('const desmarcarExperimental = tool('));
-  assert.match(ch, /const lojas = await lojasDaAluna\(_telefoneDaVez \|\| ""\);/);
+  assert.match(ch, /const lojas = guardadas\.length \? guardadas : await lojasDaAluna\(_telefoneDaVez \|\| ""\);/);
   assert.match(ch, /lojas\.map\(\(u\) => avisarRecepcao\(_telefoneDaVez \|\| "", assunto, false, "", u\)\)/, 'avisa a recepção de cada loja dela');
   assert.match(ts, /return us\.length \? us : lista;/, 'sem saber a loja: as recepções das duas');
 });

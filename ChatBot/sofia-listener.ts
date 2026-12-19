@@ -2104,6 +2104,7 @@ const COBRANCA_OUTBOX = (() => {
 })();
 try { console.log(`[sofia] fila de cobrança: ${COBRANCA_OUTBOX}${fs.existsSync(COBRANCA_OUTBOX) ? " (existe)" : " (vazia/ainda não criada)"}`); } catch {}
 const COBRANCA_MAX_TENTATIVAS = 3;
+const COBRANCA_VALIDADE_MS = 24 * 3600e3; // ENV-02: cobrança velha na fila não sai
 // Marca a aluna como "avisada" só QUANDO O ENVIO É CONFIRMADO (não ao enfileirar).
 // O robô (inadimplentes.js) lê este arquivo para o anti-reenvio. Fica ao lado da
 // fila de cobrança (Experimental/data/inadimplentes-enviados.json).
@@ -2135,8 +2136,8 @@ type FilaCobranca = { nome: string; outbox: string; enviados: string; atividade:
 function filasDeCobranca(): FilaCobranca[] {
   const filas: FilaCobranca[] = [{ nome: "", outbox: COBRANCA_OUTBOX, enviados: ENVIADOS_COBRANCA, atividade: ATIVIDADE_SOFIA }];
   try {
-    for (const u of sofiaUnidades.lerUnidades()) {
-      if (u.principal) continue;
+    // pelas pastas do arquivo de unidades: a fila da outra loja é lida mesmo com o agendamento dela fora do ar
+    for (const u of sofiaUnidades.pastasDasOutras()) {
       const d = path.join(u.expDir, "data");
       const outbox = path.join(d, "cobranca-outbox.jsonl");
       if (path.resolve(outbox) === path.resolve(COBRANCA_OUTBOX)) continue;
@@ -2192,6 +2193,14 @@ async function processarCobranca(fila: FilaCobranca = filasDeCobranca()[0]) {
     const texto = String(ent?.texto || "").trim();
     const telefone = String(ent?.telefone || "").replace(/\D/g, "");
     if (!texto || !telefone) { log("cobrança sem texto/telefone — ignorada."); continue; }
+    // ENV-02: cobrança que ficou mais de 24 h na fila (SoFIA fora do ar, loja sem ler) não sai —
+    // o valor e a situação podem ter mudado; a cobrança do dia seguinte a coloca de novo.
+    const emMs = Date.parse(String(ent?.em || ""));
+    if (emMs && Date.now() - emMs > COBRANCA_VALIDADE_MS) {
+      log(`cobrança p/ ${ent?.nome || telefone} descartada: ficou mais de 24 h na fila.`);
+      registrarAtividadeCobranca(ent, telefone, texto, false, "ficou mais de 24 h na fila — não enviada", fila.atividade);
+      continue;
+    }
     const tentativas = Number(ent?.tentativas || 0);
     enfileirar(async () => {
       try {
