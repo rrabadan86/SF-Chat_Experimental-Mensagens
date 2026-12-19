@@ -204,6 +204,21 @@ test('SOF-21 lead escolhe a loja logo após a apresentação: entra a etiqueta d
   assert.match(ind, /if \(modo\.compartilhada\) for \(const l8 of \[\.\.\.escreveu\]\) \{[^\n]*if \(!su\.daLoja\(tags, modo\)\) escreveu\.delete\(l8\); \}/, 'Conversaram: só as conversas desta loja');
 });
 
+test('SOF-21 cobrança das duas lojas (R23): a SoFIA envia a fila de cobrança de CADA loja e marca "já cobrada" e o Log na pasta daquela loja', () => {
+  const li = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'ChatBot', 'sofia-listener.ts'), 'utf8');
+  const f = li.slice(li.indexOf('function filasDeCobranca()'), li.indexOf('function registrarAtividadeSofia('));
+  assert.match(f, /for \(const u of sofiaUnidades\.lerUnidades\(\)\) \{\n\s*if \(u\.principal\) continue;/, 'uma fila por loja que não é a principal');
+  assert.match(f, /outbox = path\.join\(d, "cobranca-outbox\.jsonl"\)/);
+  assert.match(f, /enviados: path\.join\(d, "inadimplentes-enviados\.json"\), atividade: path\.join\(d, "atividade-sofia\.jsonl"\)/, 'o "já cobrada" e o Log ficam na pasta da loja (o robô e o painel dela leem de lá)');
+  assert.match(li, /setInterval\(\(\) => \{ for \(const f of filasDeCobranca\(\)\) processarCobranca\(f\)\.catch\(\(\) => \{\}\); \}, 5000\);/, 'todas as filas são lidas');
+  const p = li.slice(li.indexOf('async function processarCobranca('), li.indexOf('setInterval(() => { for (const f of filasDeCobranca())'));
+  assert.ok(!/COBRANCA_OUTBOX/.test(p), 'o envio usa a fila da loja, nunca a da principal fixa');
+  assert.match(p, /marcarCobrancaEnviada\([^\n]*fila\.enviados\)/);
+  assert.match(p, /fs\.appendFileSync\(fila\.outbox, JSON\.stringify\(\{ \.\.\.ent, tentativas: tentativas \+ 1 \}\)/, 'a nova tentativa volta para a fila da mesma loja');
+  const a = li.slice(li.indexOf('function descartarCobrancasEmAquecimento('), li.indexOf('// ── Agendamento MANUAL pelo painel'));
+  assert.ok(!/COBRANCA_OUTBOX/.test(a) && /fila\.outbox/.test(a), 'aquecimento: por fila também');
+});
+
 // (mesmo teste, loja principal) a aluna antiga da principal, de antes das duas lojas, não tem etiqueta de loja
 test('SOF-21 auto-tag na principal: a aluna antiga sem etiqueta de loja que saiu vira ex-aluna; a da outra loja não', () => {
   comAmb((amb) => {

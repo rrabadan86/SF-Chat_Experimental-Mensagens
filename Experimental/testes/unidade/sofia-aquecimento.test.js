@@ -45,9 +45,9 @@ test('SOF-12 SoFIA: cobrança, follow-up e campanha passam pela trava; responder
   const corpo = (nome) => { const i = s.indexOf(`async function ${nome}(`); return s.slice(i, i + 900); };
   assert.match(s, /client\.on\("ready", \(\) => \{ pronta = true; prontaDesde = Date\.now\(\);/);
   assert.match(corpo('processarCobranca'), /bloqueioEnvioAtivo\("cobrança"\)/);
-  assert.match(corpo('processarCobranca'), /descartarCobrancasEmAquecimento\(\)/);
+  assert.match(corpo('processarCobranca'), /descartarCobrancasEmAquecimento\(fila\)/); // a fila de cada loja (SOF-21)
   assert.match(s, /aquecimento\.separarFila\(linhas\)/, 'a fila passa pelo separarFila');
-  assert.match(s, /if \(r\.guardar\.length\) \{ try \{ fs\.appendFileSync\(COBRANCA_OUTBOX, r\.guardar\.join/, 'o que é para guardar volta para a fila');
+  assert.match(s, /if \(r\.guardar\.length\) \{ try \{ fs\.appendFileSync\(fila\.outbox, r\.guardar\.join/, 'o que é para guardar volta para a fila (a da mesma loja)');
   assert.match(corpo('processarFollowups'), /bloqueioEnvioAtivo\("follow-up"\)/);
   assert.match(corpo('tickCampanha'), /bloqueioEnvioAtivo\(`campanha/);
   for (const livre of ['processarRespostas', 'processarAvisos']) assert.doesNotMatch(corpo(livre), /bloqueioEnvioAtivo/, `${livre} continua livre`);
