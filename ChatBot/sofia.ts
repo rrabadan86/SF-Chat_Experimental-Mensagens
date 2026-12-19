@@ -386,9 +386,16 @@ function unidadeDaConversa(nome?: string, sim = false, porEtiqueta = false, fixa
   if (lista.length < 2) return { u: null };
   const conv = sim ? null : _conversaDaVez;
   let u = acharUnidade(nome, lista);
+  const explicita = !!u; // a ferramenta disse a loja (não veio da escolha antiga nem da etiqueta)
   // nome que não bate com nenhuma (ou com as duas): pergunta — nunca cai na escolha antiga
   if (!u && String(nome || "").trim()) return { u: null, pedir: json({ faltando: "unidade", unidades: lista.map((x) => x.nome), nota: `Não reconheci a unidade "${String(nome).slice(0, 40)}". Pergunte qual delas ela quer (${lista.map((x) => x.nome).join(" ou ")}) e chame de novo com o nome exato.` }) };
   if (!u && conv?.unidade) u = acharUnidade(conv.unidade, lista);
+  // Agendar sem dizer a loja, depois de ela ter olhado as vagas/grade da OUTRA loja: não marca na
+  // escolhida antes (o horário pode ser da grade da outra) — pergunta.
+  if (u && !explicita && fixar && !porEtiqueta && conv?.unidadeVista && conv.unidadeVista !== u.id) {
+    const v = acharUnidade(conv.unidadeVista, lista);
+    return { u: null, pedir: json({ faltando: "unidade", unidades: lista.map((x) => x.nome), nota: `Ela tinha escolhido a ${u.nome}, mas depois olhou as vagas/grade da ${v ? v.nome : "outra unidade"}. Confirme em qual unidade ela quer a aula e chame de novo com 'unidade'.` }) };
+  }
   if (!u && !sim && porEtiqueta) { // a etiqueta da unidade entra no contato quando ele agenda (painel)
     const tags = tagsDoContato(_telefoneDaVez || "");
     const c = lista.filter((x) => tags.includes(chaveTag(x.tag)));
@@ -396,6 +403,9 @@ function unidadeDaConversa(nome?: string, sim = false, porEtiqueta = false, fixa
   }
   if (!u) return { u: null, pedir: json({ faltando: "unidade", unidades: lista.map((x) => x.nome), nota: `Pergunte qual unidade ela quer (${lista.map((x) => x.nome).join(" ou ")}) — para a aula, a grade ou os preços — e chame de novo com 'unidade'. Se ela perguntar o endereço, informe o das unidades conforme o prompt.` }) };
   if (conv && conv.unidade !== u.id && (fixar || !conv.unidade)) { conv.unidade = u.id; marcarConversas(); etiquetaDaUnidade(_telefoneDaVez || "", u); }
+  // a última loja que ela OLHOU (vagas, grade, preços) — o agendamento sem loja confere com ela
+  if (conv && !fixar && !porEtiqueta && conv.unidadeVista !== u.id) { conv.unidadeVista = u.id; marcarConversas(); }
+  if (conv && fixar && !porEtiqueta && conv.unidadeVista) { delete conv.unidadeVista; marcarConversas(); } // escolheu/agendou: resolvido
   return { u };
 }
 // SOF-21: ela escolheu (ou trocou) a loja → o painel da principal põe a etiqueta da unidade no
@@ -999,6 +1009,7 @@ interface Conversa {
   avisouRecepcao?: boolean; // aluna: a recepção já foi avisada nesta conversa (SOF-17)
   lojasRecepcao?: string[]; // SOF-21: as lojas avisadas (o link da recepção sem consultar o Fitily de novo)
   unidade?: string; // SOF-21: id da loja escolhida nesta conversa (SoFIA de duas lojas)
+  unidadeVista?: string; // SOF-21: a última loja de que ela olhou vagas/grade/preços (sem escolher)
 }
 const conversas = new Map<string, Conversa>();
 
@@ -1795,6 +1806,8 @@ async function verificarEDispararAgendamento(telefone: string, conversa: Convers
   // SOF-21: com duas lojas, só marca sozinho se a conversa já escolheu a loja.
   // _modoMulti: subiu com duas lojas e não lê as unidades agora — também não marca sozinho
   if ((lerUnidades().length >= 2 || _modoMulti) && !conversa.unidade) { console.log(`(agendamento automático) ${telefone}: sem a unidade escolhida — não marca sozinho.`); return; }
+  // olhou as vagas/grade da outra loja depois de escolher: o horário pode ser de lá — não marca sozinho
+  if (conversa.unidadeVista && conversa.unidadeVista !== conversa.unidade) { console.log(`(agendamento automático) ${telefone}: olhou a outra loja depois de escolher — não marca sozinho.`); return; }
 
   await enviarParaSeuSistema(telefone, resumo, conversa.unidade || "");
   conversa.resumoEnviado = true; marcarConversas();

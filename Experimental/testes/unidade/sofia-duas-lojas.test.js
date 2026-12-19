@@ -209,6 +209,7 @@ test('SOF-21 lead escolhe a loja logo após a apresentação: entra a etiqueta d
   const ind = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'painel-indicadores.js'), 'utf8');
   assert.match(ind, /if \(modo\.compartilhada\) for \(const l8 of \[\.\.\.escreveu\]\) \{[^\n]*if \(!su\.daLoja\(tags, modo\)\) escreveu\.delete\(l8\); \}/, 'Conversaram: só as conversas desta loja');
   assert.ok(ind.indexOf('if (modo.compartilhada) for (const l8 of [...escreveu])') < ind.indexOf('for (const l8 of [...Object.keys(agPessoas), ...semDataAg.map(x => x.l8)])'), 'o filtro da loja vem antes dos agendamentos: quem agendou aqui pela SoFIA conta em Conversaram (Agendaram nunca passa de Conversaram)');
+  assert.match(ind, /if \(soDaqui && !soDaqui\(tagsC\)\) continue; \/\/ conversa da outra loja/, '"Por que não agendaram": só as conversas desta loja');
 });
 
 test('SOF-21 cobrança das duas lojas (R23): a SoFIA envia a fila de cobrança de CADA loja e marca "já cobrada" e o Log na pasta daquela loja', () => {
@@ -652,4 +653,25 @@ test('SOF-21 painel da 2ª loja: chave da IA, conexão, aquecimento e reinício 
     assert.ok(!fs.existsSync(path.join(amb.sofia, 'sofia-aquecimento.json')), 'o aquecimento da SoFIA das duas não mudou');
     assert.ok(JSON.parse((await pedir('POST', '/sofia/parear', ck, JSON.stringify({ numero: '5561999998010' }), 'application/json')).corpo).ok === false);
   } finally { if (painel) painel.kill(); amb.limpar(); }
+});
+
+test('SOF-21 juntar contatos repetidos: a marca de aluna de cada loja e o código de cada sistema não se perdem; grava com a trava', () => {
+  comAmb((amb) => {
+    amb.gravarData('contatos.json', {
+      '5561955551234': { nome: 'Maria Teste', tags: ['0. Aluna', 'AN1'], alunaUn: { an1: 1 }, idEvoUn: { an1: '10' }, idEvo: '10' },
+      '556155551234': { nome: 'Contato', tags: ['AN2'], alunaUn: { an2: 2 }, idEvoUn: { an2: '77' } },
+    });
+    const r = amb.req('dedup-contatos').rodar({ dry: false });
+    assert.strictEqual(r.removidos, 1);
+    const fs2 = require('fs'), arq = amb.req('contatos').ARQUIVO;
+    const m = JSON.parse(fs2.readFileSync(arq, 'utf8'));
+    assert.deepStrictEqual(Object.keys(m), ['5561955551234']);
+    const c = m['5561955551234'];
+    assert.deepStrictEqual(c.alunaUn, { an2: 2, an1: 1 }, 'aluna das duas lojas continua marcada nas duas');
+    assert.deepStrictEqual(c.idEvoUn, { an2: '77', an1: '10' }, 'o código de cada loja fica');
+    assert.deepStrictEqual(c.tags.slice().sort(), ['0. Aluna', 'AN1', 'AN2']);
+    assert.ok(!fs2.existsSync(arq + '.lock'), 'a trava é desfeita no fim');
+    const src = fs2.readFileSync(path.join(amb.exp, 'src', 'dedup-contatos.js'), 'utf8');
+    assert.match(src, /return dry \? _rodar\(\{ dry \}\) : contatos\.travado\(\(\) => _rodar\(\{ dry \}\)\);/, 'aplicando: com a trava dos contatos');
+  });
 });

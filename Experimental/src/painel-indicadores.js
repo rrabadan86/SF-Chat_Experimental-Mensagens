@@ -1132,6 +1132,8 @@ function paginaSofiaFunil(params) {
   if (canalSel === 'todos' || canalSel === 'sofia') {
     const MOTIVOS = [['preco', '💰 Preço / valor'], ['horario', '🕐 Horário não serve'], ['distancia', '📍 Distância / localização'], ['pensando', '🤔 Vai pensar'], ['saude', '🩹 Saúde / liberação médica'], ['sumiu', '👻 Parou de responder'], ['outro', '❔ Outro']];
     let hist = {}; try { hist = sofia.historico() || {}; } catch (_) {}
+    // SOF-21: SoFIA de duas lojas — só as conversas desta loja (como em "Conversaram")
+    let soDaqui = null; try { const su = require('./sofia-unidades'), md = su.modoPainel(); if (md.compartilhada) soDaqui = (t) => su.daLoja(t, md); } catch (_) {}
     const porMot = {}; let nMot = 0, semMot = 0;
     const dm = (ms) => { try { return new Date(ms).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' }); } catch (_) { return ''; } };
     for (const k in hist) {
@@ -1145,6 +1147,7 @@ function paginaSofiaFunil(params) {
       if (agendouDepois) continue;
       let tagsC = []; try { const r = contatos.acharPorTel(k, contatosMap); tagsC = (r && r.contato && r.contato.tags) || []; } catch (_) {}
       if (tAluna && tagsC.includes(tAluna)) continue; // já é aluna
+      if (soDaqui && !soDaqui(tagsC)) continue; // conversa da outra loja
       const mo = String(alvo.motivo || '');
       if (!mo) { if (alvo.resumoPronto) semMot++; continue; }
       if (mo === 'agendou' || mo === 'aluna' || mo === 'nao_lead') continue;
