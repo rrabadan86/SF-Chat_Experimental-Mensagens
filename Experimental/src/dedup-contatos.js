@@ -34,7 +34,10 @@ function analisar() {
   return { map, dups };
 }
 
-function rodar({ dry = true } = {}) {
+// Aplicando: tudo (ler → juntar → gravar) com a trava dos contatos — o painel e o robô (das duas
+// lojas, na SoFIA de duas lojas) gravam o mesmo arquivo; sem a trava, a mudança deles sumia.
+function rodar({ dry = true } = {}) { return dry ? _rodar({ dry }) : contatos.travado(() => _rodar({ dry })); }
+function _rodar({ dry = true } = {}) {
   const { map, dups } = analisar();
   const resumo = { grupos: dups.length, removidos: 0, exemplos: [], dry: !!dry };
   for (const keys of dups) {
@@ -50,6 +53,10 @@ function rodar({ dry = true } = {}) {
       for (const t of (dup.tags || [])) if (!alvo.tags.includes(t)) alvo.tags.push(t); // mescla tags
       if (ehGenerico(alvo.nome) && !ehGenerico(dup.nome)) alvo.nome = dup.nome;         // fica com o nome real
       if (!alvo.instrucoes && dup.instrucoes) alvo.instrucoes = dup.instrucoes;
+      // SOF-21: as marcas de cada loja (de qual loja é aluna; o código da aluna em cada sistema)
+      for (const campo of ['alunaUn', 'idEvoUn']) if (dup[campo] && typeof dup[campo] === 'object') alvo[campo] = { ...dup[campo], ...(alvo[campo] && typeof alvo[campo] === 'object' ? alvo[campo] : {}) };
+      if (!alvo.idEvo && dup.idEvo) alvo.idEvo = dup.idEvo;
+      for (const sb of Object.getOwnPropertySymbols(dup)) if (alvo[sb] == null && dup[sb] != null) alvo[sb] = dup[sb]; // o código da principal (loja 2)
       if (!dry) delete map[k];
       resumo.removidos++;
     }

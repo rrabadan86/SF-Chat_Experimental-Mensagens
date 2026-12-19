@@ -671,4 +671,5 @@ module.exports = {
   tagConfig, definirTagConfig: comTrava(definirTagConfig), tagsPorGatilho, criarTag: comTrava(criarTag), adicionarTag: comTrava(adicionarTag), removerTag: comTrava(removerTag), tirarAlunaDe: comTrava(tirarAlunaDe), lerTagsConfig, salvarTagsConfig, GATILHOS,
   aplicarTagLote: comTrava(aplicarTagLote), contarFiltrados,
   nomeDoAgendamento: comTrava(nomeDoAgendamento), marcarNomeManual: comTrava(marcarNomeManual),
+  travado: (fn) => comTrava(fn)(), // ler → mudar → gravar o arquivo inteiro com a trava (ex.: dedup-contatos)
 };

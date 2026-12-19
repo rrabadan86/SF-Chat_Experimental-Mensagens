@@ -80,6 +80,10 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   assert.match(ts, /motivo: "unidade", extra: u\.id/);
   // só consultar (vagas, grade, preços) da outra loja não troca a loja escolhida nem a etiqueta
   assert.match(ts, /if \(conv && conv\.unidade !== u\.id && \(fixar \|\| !conv\.unidade\)\)/, 'consulta só grava a loja quando ainda não havia uma');
+  // olhou a outra loja depois de escolher: agendar sem dizer a loja pergunta (nunca marca na escolhida antes)
+  assert.match(ts, /if \(u && !explicita && fixar && !porEtiqueta && conv\?\.unidadeVista && conv\.unidadeVista !== u\.id\) \{[\s\S]{0,200}return \{ u: null, pedir: json\(\{ faltando: "unidade"/, 'agendamento sem loja depois de olhar a outra: pergunta');
+  assert.match(ts, /if \(conv && !fixar && !porEtiqueta && conv\.unidadeVista !== u\.id\) \{ conv\.unidadeVista = u\.id;/, 'guarda a última loja olhada');
+  assert.match(ts, /if \(conversa\.unidadeVista && conversa\.unidadeVista !== conversa\.unidade\) \{[^\n]*return; \}/, 'agendamento automático: não marca sozinho');
   for (const [f, chamada] of [['enviar_midia', 'unidadeDaConversa(unidade, false, false, false)'], ['verificar_disponibilidade', 'unidadeDaConversa(unidade, !!__sim, false, false)'], ['consultar_vaga', 'unidadeDaConversa(unidade, !!__sim, false, false)']]) {
     const i = ts.indexOf(`"${f}",`); assert.ok(i > 0 && ts.indexOf(chamada, i) > i && ts.indexOf(chamada, i) < ts.indexOf('= tool(', i + 10), `${f} só consulta: não troca a loja da conversa`);
   }
