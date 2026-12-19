@@ -186,6 +186,24 @@ test('SOF-21 arquivo de unidades feito à mão sem "desde": a principal não per
   });
 });
 
+test('SOF-21 lead escolhe a loja logo após a apresentação: entra a etiqueta da loja e sai a da outra (menos se ela é aluna de lá); o Funil conta a conversa na loja dela', () => {
+  comAmb((amb) => {
+    const contatos = amb.req('contatos'), auto = amb.req('painel-automacao');
+    contatos.adicionarTag('5561955550101', 'Lead', 'AN1');
+    auto.etiquetaDaUnidade('5561955550101', 'AN2', 'an2');
+    assert.deepStrictEqual(contatos.acharPorTel('5561955550101').contato.tags, ['AN2'], 'trocou de loja: fica só a nova');
+    contatos.adicionarTag('5561955550102', 'Aluna de Lá', '0. Aluna', { unidadeAluna: 'an1' }); contatos.adicionarTag('5561955550102', 'Aluna de Lá', 'AN1');
+    auto.etiquetaDaUnidade('5561955550102', 'AN2', 'an2');
+    assert.deepStrictEqual(contatos.acharPorTel('5561955550102').contato.tags.slice().sort(), ['0. Aluna', 'AN1', 'AN2'], 'aluna da outra loja continua com a etiqueta de lá');
+    auto.etiquetaDaUnidade('5561955550103', 'AN1', 'an1');
+    assert.deepStrictEqual(contatos.acharPorTel('5561955550103').contato.tags, ['AN1'], 'lead nova: cadastra com a etiqueta');
+  });
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'painel-automacao.js'), 'utf8');
+  assert.match(src, /if \(ev\.motivo === 'unidade'\) \{ try \{ etiquetaDaUnidade\(tel, ev\.tag, String\(ev\.extra \|\| ''\)\); \} catch \(_\) \{\} continue; \}/, 'o evento da SoFIA vira a etiqueta');
+  const ind = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'painel-indicadores.js'), 'utf8');
+  assert.match(ind, /if \(modo\.compartilhada\) for \(const l8 of \[\.\.\.escreveu\]\) \{[^\n]*if \(!su\.daLoja\(tags, modo\)\) escreveu\.delete\(l8\); \}/, 'Conversaram: só as conversas desta loja');
+});
+
 // (mesmo teste, loja principal) a aluna antiga da principal, de antes das duas lojas, não tem etiqueta de loja
 test('SOF-21 auto-tag na principal: a aluna antiga sem etiqueta de loja que saiu vira ex-aluna; a da outra loja não', () => {
   comAmb((amb) => {
