@@ -90,6 +90,24 @@ function lerUnidades(opc = {}) {
   return out;
 }
 
+/** As pastas das OUTRAS lojas (não a principal), só pelo arquivo de unidades — sem exigir o
+ *  .env de agendamento de cada uma. A fila de cobrança de uma loja é lida mesmo quando o
+ *  agendamento dela está fora do ar (senão a fila acumulava calada e saía tudo dias depois). */
+function pastasDasOutras(opc = {}) {
+  let bruto;
+  try { bruto = JSON.parse(fs.readFileSync(opc.arq || arquivo(), 'utf8')); } catch (_) { return []; }
+  const lista = Array.isArray(bruto && bruto.unidades) ? bruto.unidades : [];
+  const idPrincipal = idDaPrincipal(lista), out = [], vistos = new Set();
+  for (const u of lista) {
+    const id = normNome(u && u.id).replace(/ /g, '');
+    const pasta = String((u && u.pasta) || '').trim();
+    if (!id || id === idPrincipal || vistos.has(id) || !pasta || !path.isAbsolute(pasta)) continue;
+    vistos.add(id);
+    out.push({ id, nome: String((u && u.nome) || id).trim().slice(0, 40), pasta, expDir: path.join(pasta, 'Experimental') });
+  }
+  return out;
+}
+
 /** Acha a unidade pelo id, nome ou etiqueta ("asa norte 2", "Asa Norte 2", "an2"). */
 function acharUnidade(nome, lista) {
   const n = normNome(nome);
@@ -265,4 +283,4 @@ function paraEdicao(opc = {}) {
     .map((u) => ({ id: normNome(u.id).replace(/ /g, ''), nome: String(u.nome), tag: String(u.tag || u.nome), recepcao: soDig(u.recepcao), principal: normNome(u.id).replace(/ /g, '') === idP, pasta: String(u.pasta || ''), midias: (u.midias && typeof u.midias === 'object') ? u.midias : {} }));
 }
 
-module.exports = { chaveTag, idDaPrincipal, midiaSegura, NOME_ARQ, arquivo, lerUnidades, acharUnidade, normNome, semSegredo, modoPainel, daLoja, eventoDaLoja, destinoAviso, lojasDaAlunaNoFitily, salvarEdicao, paraEdicao };
+module.exports = { chaveTag, idDaPrincipal, midiaSegura, NOME_ARQ, arquivo, lerUnidades, pastasDasOutras, acharUnidade, normNome, semSegredo, modoPainel, daLoja, eventoDaLoja, destinoAviso, lojasDaAlunaNoFitily, salvarEdicao, paraEdicao };

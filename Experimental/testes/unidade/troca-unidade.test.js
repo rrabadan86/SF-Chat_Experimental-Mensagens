@@ -65,9 +65,9 @@ test('PAI-17 trocar de unidade: o admin vê todas as outras; os outros só as ma
   } finally { amb.limpar(); }
 });
 
-const pedir = (porta, metodo, url, cookie, corpo = '') => new Promise((ok) => {
+const pedir = (porta, metodo, url, cookie, corpo = '', extra = {}) => new Promise((ok) => {
   const req = http.request({ host: '127.0.0.1', port: porta, path: url, method: metodo, timeout: 8000,
-    headers: { cookie: cookie || '', 'content-type': 'application/x-www-form-urlencoded', 'content-length': Buffer.byteLength(corpo) } },
+    headers: { cookie: cookie || '', 'content-type': 'application/x-www-form-urlencoded', 'content-length': Buffer.byteLength(corpo), ...extra } },
   (r) => { let b = ''; r.on('data', d => { b += d; }); r.on('end', () => ok({ st: r.statusCode, loc: r.headers.location || '', cookie: r.headers['set-cookie'], corpo: b })); });
   req.on('timeout', () => { req.destroy(); ok({ st: 0 }); });
   req.on('error', () => ok({ st: 0 }));
@@ -114,6 +114,8 @@ test('PAI-17 painel: menu e tela só com as unidades liberadas; a outra unidade 
     const ir = await pedir(porta, 'POST', '/trocar-unidade/ir', gestor, 'url=' + encodeURIComponent(B));
     assert.strictEqual(ir.st, 200);
     const bil = /name="t" value="([^"]+)"/.exec(ir.corpo)[1];
+    // o bilhete sai em nome do endereço do login: trocar o Host do pedido não faz o bilhete sair "de" outra unidade
+    assert.strictEqual((await pedir(porta, 'POST', '/trocar-unidade/ir', gestor, 'url=' + encodeURIComponent(B), { host: 'estranha.exemplo' })).st, 403, 'Host trocado: não gera bilhete em nome de outra unidade');
     assert.ok(ir.corpo.includes(`action="${B}/entrar-rede"`));
     const t = amb.req('troca-unidade');
     assert.strictEqual(t.conferirBilhete(bil, { aqui: B, conhecidas: [AQUI], k: K, usados: new Map() }).usuario, 'gestor', 'o bilhete gerado aqui vale na outra unidade');
@@ -125,6 +127,9 @@ test('PAI-17 painel: menu e tela só com as unidades liberadas; a outra unidade 
     assert.strictEqual(e1.st, 303); assert.ok(/^sf_sess=./.test(ck(e1)), 'entrou sem senha'); assert.ok(!/login/.test(e1.loc));
     assert.strictEqual((await pedir(porta, 'GET', '/sofia?view=conversas', ck(e1))).st, 200, 'com as permissões de AQUI');
     assert.ok(/\/login\?e=rede/.test((await entrar(b1)).loc), 'o mesmo bilhete não entra de novo');
+    // voltar/recarregar a página de troca reenvia o bilhete: não trava o login da loja pelo IP
+    for (let i = 0; i < 11; i++) await entrar(b1);
+    assert.ok(!/e=limite/.test((await pedir(porta, 'POST', '/login', '', 'usuario=gestor&senha=exemplo-1234')).loc || ''), 'bilhete repetido não bloqueia o login');
     assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'naoexiste', de: B, para: AQUI, k: K }))).loc), 'usuário que não existe aqui não entra');
     // liberado nos DOIS lados (decisão do dono, 18/12/2026): o "recepcao" daqui não pode trocar para B → é outra pessoa
     assert.ok(/\/login\?e=rede/.test((await entrar(t.criarBilhete({ usuario: 'recepcao', de: B, para: AQUI, k: K }))).loc), 'mesmo nome, mas aqui não está liberado para B: não entra');

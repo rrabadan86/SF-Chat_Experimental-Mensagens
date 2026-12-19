@@ -65,7 +65,15 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   assert.match(ts, /if \(u && !u\.principal\) return \{ grade_imagem: u\.midias\.grade_imagem \|\| ""/, 'nunca a grade de outra loja');
   assert.match(ts, /if \(\(lerUnidades\(\)\.length >= 2 \|\| _modoMulti\) && !conversa\.unidade\)/, 'agendamento automático só com a loja escolhida (também quando não lê as unidades agora)');
   assert.match(ts, /Na sua PRIMEIRA resposta, logo depois da apresentação \(no fim da mesma mensagem\), pergunte em qual unidade ela gostaria de ser atendida/, 'pergunta a unidade logo após a apresentação (decisão do dono, 19/12/2026)');
-  assert.match(ts, /const perguntarJa = !esc && !antes\.length && !\(telefone && temTagAluna\(telefone\)\);/, 'só para lead nova: sem loja escolhida, sem etiqueta de loja e que não é aluna');
+  assert.match(ts, /const perguntarJa = primeira && !esc && !antes\.length && !\(telefone && temTagAluna\(telefone\)\);/, 'só para lead nova: sem loja escolhida, sem etiqueta de loja e que não é aluna');
+  assert.match(ts, /const primeira = !\(conversa\?\.transcricao \|\| \[\]\)\.some\(\(m\) => m && m\.autor === "sofia"\);/, 'a pergunta logo após a apresentação é só na 1ª resposta — não repete a cada mensagem');
+  for (const arq of ['painel-sofia.js', 'painel-nova-loja.js']) {
+    const tx = fs.readFileSync(path.join(__dirname, '..', '..', 'src', arq), 'utf8');
+    assert.ok(!/pergunta a unidade (<b>)?na hora de agendar/.test(tx) && /pergunta a unidade (<b>)?logo depois de se apresentar/.test(tx), `${arq}: o texto da tela segue a decisão de 19/12/2026`);
+  }
+  assert.ok(!/ao agendar ou quando pedir grade, horários ou preços/.test(ts), 'a descrição do campo unidade segue a decisão de 19/12/2026');
+  assert.match(ts, /const lojas = guardadas\.length \? guardadas : await lojasDaAluna\(_telefoneDaVez \|\| ""\);/, 'recepção já avisada: usa as lojas do 1º aviso, sem consultar o Fitily de cada loja de novo');
+  assert.match(ts, /conv\.avisouRecepcao = true; if \(lojas\.length\) conv\.lojasRecepcao = lojas\.map\(\(u\) => u\.id\);/);
   assert.match(ts, /pergunte de novo na hora de agendar ou de ver a grade, os horários ou a tabela de preços/, 'sem resposta: pergunta na hora de agendar ou da grade');
   assert.match(ts, /\.\.\.\(UNIDADES_INICIO\.length >= 2 \? \[escolherUnidade\] : \[\]\)/, 'escolher_unidade só com duas lojas');
   assert.match(ts, /"mcp__slimfit__escolher_unidade"/);

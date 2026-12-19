@@ -98,7 +98,7 @@ function cardUnidadesSofia() {
   return `<details class="acc-sec">
       <summary class="sec-t" style="cursor:pointer;padding:4px 0">🏬 Unidades desta SoFIA <small style="font-weight:400;color:var(--cinza)">— uma SoFIA para ${lista.length} lojas</small></summary>
       <div class="card">
-        <p class="quando" style="margin:0 0 12px">A SoFIA pergunta a unidade <b>na hora de agendar</b> e marca no formulário da loja escolhida — a confirmação, o aviso à recepção e o robô seguem por aquela loja. Os painéis das lojas veem as mesmas conversas.</p>
+        <p class="quando" style="margin:0 0 12px">A SoFIA pergunta a unidade <b>logo depois de se apresentar</b> (a resposta vira a etiqueta da unidade) e marca no formulário da loja escolhida — a confirmação, o aviso à recepção e o robô seguem por aquela loja. Os painéis das lojas veem as mesmas conversas.</p>
         <form id="unSofForm" method="POST" action="/sofia/unidades" onsubmit="return unSofSalvar(event)">${blocos}
           <div class="acts"><button type="submit" class="save">Salvar unidades</button></div>
         </form>
