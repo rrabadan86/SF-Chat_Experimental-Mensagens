@@ -85,8 +85,8 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   }
   assert.ok(ts.slice(ts.indexOf('"solicitar_agendamento",'), ts.indexOf('"solicitar_agendamento",') + 4000).includes('unidadeDaConversa(unidade);'), 'agendar grava a loja');
   { const i = ts.indexOf('"desmarcar_experimental",'); assert.ok(ts.indexOf('unidadeDaConversa(unidade, false, true, false)', i) > i && ts.indexOf('unidadeDaConversa(unidade, false, true, false)', i) < ts.indexOf('= tool(', i + 10), 'desmarcar uma aula da outra loja não troca a loja da conversa'); }
-  assert.match(ts, /const primeira = !\(conversa\?\.transcricao \|\| \[\]\)\.some\(\(m\) => m && m\.autor === "sofia" && m\.ia\);/, 'campanha, follow-up e recepção não contam como a 1ª resposta da SoFIA');
-  assert.match(ts, /conversa\.transcricao\.push\(\{ autor: "sofia", texto: resposta, ia: true \}\);/);
+  assert.match(ts, /const primeira = !\(conversa\?\.transcricao \|\| \[\]\)\.some\(\(m\) => m && m\.autor === "sofia" && !m\.ext\);/, 'campanha, follow-up e recepção não contam como a 1ª resposta da SoFIA; conversa antiga (sem marca) conta como respondida');
+  assert.match(ts, /conversa\.transcricao\.push\(\{ autor: autor === "aluna" \? "aluna" : "sofia", texto, pend, \.\.\.\(autor === "aluna" \? \{\} : \{ ext: true \}\) \}\);/, 'o que não é resposta da SoFIA sai marcado');
   // a etiqueta de uma aula antiga não escolhe a loja sozinha para ver grade/vagas ou agendar
   assert.match(ts, /if \(!u && !sim && porEtiqueta\)/, 'só remarcar/desmarcar usam a etiqueta');
   assert.match(ts, /if \(!u && String\(nome \|\| ""\)\.trim\(\)\) return \{ u: null, pedir:/, 'nome que não bate: pergunta, não usa a escolha antiga');

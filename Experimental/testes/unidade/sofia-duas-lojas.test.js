@@ -616,3 +616,40 @@ for(let i=0;i<150;i++)comTrava(a,()=>{const o=JSON.parse(fs.readFileSync(a,'utf8
     assert.match(li, /function gravarAgendarResult\(novos: Record<string, any>\) \{ travaArquivo\.comTrava\(AGENDAR_RESULT,/);
   } finally { amb.limpar(); }
 });
+
+test('SOF-21 painel da 2ª loja: chave da IA, conexão, aquecimento e reinício ficam no painel da principal (não derruba a SoFIA das duas)', { timeout: 60000 }, async () => {
+  const http = require('http');
+  const { spawn } = require('child_process');
+  const { portaLivre } = require('../ajuda');
+  const amb = ambienteIsolado();
+  const porta = await portaLivre();
+  let painel;
+  const pedir = (metodo, url, cookie, corpo = '', tipo = 'application/x-www-form-urlencoded') => new Promise((ok) => {
+    const req = http.request({ host: '127.0.0.1', port: porta, path: url, method: metodo, timeout: 8000, headers: { cookie: cookie || '', 'content-type': tipo, 'content-length': Buffer.byteLength(corpo) } },
+      (r) => { let b = ''; r.on('data', (d) => { b += d; }); r.on('end', () => ok({ st: r.statusCode, loc: r.headers.location || '', cookie: r.headers['set-cookie'], corpo: b })); });
+    req.on('timeout', () => { req.destroy(); ok({ st: 0 }); }); req.on('error', () => ok({ st: 0 })); req.end(corpo);
+  });
+  try {
+    const contatosPrincipal = path.join(amb.raiz, 'principal-data'); fs.mkdirSync(contatosPrincipal, { recursive: true });
+    fs.writeFileSync(path.join(amb.sofia, 'sofia-unidades.json'), JSON.stringify(UNIDADES));
+    fs.writeFileSync(path.join(amb.exp, '.env'), `PAINEL_PORT=${porta}\nPAINEL_HOST=127.0.0.1\nPAINEL_USER=dono\nPAINEL_SENHA=senha-do-teste-123\nSOFIA_DIR=${amb.sofia}\nCONTATOS_DIR=${contatosPrincipal}\nSOFIA_UNIDADE=an2\n`);
+    const cbEnv = path.join(amb.raiz, 'ChatBot', '.env'); fs.mkdirSync(path.dirname(cbEnv), { recursive: true }); fs.writeFileSync(cbEnv, 'SOFIA_COMPARTILHADA=1\n');
+    const env = { ...process.env }; for (const k of ['PAINEL_DEMO', 'PAINEL_PORT', 'PAINEL_USER', 'PAINEL_SENHA', 'SOFIA_DIR', 'CONTATOS_DIR', 'SOFIA_UNIDADE']) delete env[k];
+    painel = spawn(process.execPath, ['-r', path.resolve(__dirname, '..', 'bloqueios.js'), 'src/painel-mensagens.js'], { cwd: amb.exp, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let log = ''; painel.stdout.on('data', (d) => { log += d; }); painel.stderr.on('data', (d) => { log += d; });
+    for (let i = 0; i < 60; i++) { const r = await pedir('GET', '/login'); if (r.st) break; await new Promise((r) => setTimeout(r, 300)); }
+    const ck = String(((await pedir('POST', '/login', '', 'usuario=dono&senha=senha-do-teste-123')).cookie || [])[0] || '').split(';')[0];
+    assert.ok(/^sf_sess=./.test(ck), 'login: ' + log.slice(-500));
+    const k = await pedir('POST', '/sofia/api-key', ck, '{}', 'application/json'); // sem chave: a recusa vem antes de qualquer gravação
+    assert.strictEqual(JSON.parse(k.corpo).ok, false, 'a chave não é gravada no .env desta pasta (a SoFIA não lê)');
+    assert.match(JSON.parse(k.corpo).erro, /painel da Asa Norte 1/);
+    assert.ok(!/ANTHROPIC/.test(fs.readFileSync(cbEnv, 'utf8')), 'nada gravado');
+    for (const rota of ['/sofia/desconectar', '/sofia/aquecimento', '/sofia/reiniciar']) {
+      const r = await pedir('POST', rota, ck, 'dias=7');
+      assert.ok(/soprincipal=1/.test(r.loc), `${rota}: recusado com o aviso`);
+    }
+    assert.ok(!fs.existsSync(path.join(amb.sofia, 'sofia-comando.json')), 'nenhum comando chegou à SoFIA das duas lojas');
+    assert.ok(!fs.existsSync(path.join(amb.sofia, 'sofia-aquecimento.json')), 'o aquecimento da SoFIA das duas não mudou');
+    assert.ok(JSON.parse((await pedir('POST', '/sofia/parear', ck, JSON.stringify({ numero: '5561999998010' }), 'application/json')).corpo).ok === false);
+  } finally { if (painel) painel.kill(); amb.limpar(); }
+});

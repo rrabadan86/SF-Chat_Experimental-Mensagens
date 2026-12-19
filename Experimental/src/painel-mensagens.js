@@ -298,6 +298,7 @@ function setCookieSessao(req, res, valor, maxAgeSec) {
 }
 function baseUrl(req) { return (ehHttps(req) ? 'https' : 'http') + '://' + (req.headers.host || ''); }
 // O endereço desta unidade na forma da lista de Unidades (minúsculo, sem porta padrão) — PAI-17.
+const SO_NA_PRINCIPAL = new Set(['/sofia/api-key', '/sofia/transcricao-key', '/sofia/parear', '/sofia/reconectar', '/sofia/desconectar', '/sofia/aquecimento', '/sofia/reiniciar']); // SOF-21
 function origemAqui(req) { const b = baseUrl(req); try { return new URL(b).origin; } catch (_) { return b; } }
 function redirectUri(req) { return baseUrl(req) + '/auth/google/callback'; }
 // Resolve o e-mail do Google → {usuario, admin} apenas se estiver AUTORIZADO.
@@ -618,7 +619,8 @@ const server = http.createServer(protegido((req, res) => {
       const r = troca.conferirBilhete(new URLSearchParams(corpo).get('t'), { aqui: origemAqui(req), conhecidas: unidadesRede.ler().map(u => u.url), k: troca.chave() });
       if (!r.ok) return recusar(r.motivo);
       let usuario = '', admin = false;
-      if (usuarios.normU(r.usuario) === usuarios.normU(USER)) { if (!r.admin) return recusar('admin'); usuario = USER; admin = true; }
+      // o login principal daqui só para o login principal de lá (um admin criado lá com o mesmo nome não vira o dono daqui)
+      if (usuarios.normU(r.usuario) === usuarios.normU(USER)) { if (!r.admin || !r.dono) return recusar('admin'); usuario = USER; admin = true; }
       else {
         const u = usuarios.obter(r.usuario);
         if (!u) return recusar('usuario');
@@ -756,7 +758,9 @@ const server = http.createServer(protegido((req, res) => {
         // Host deste pedido (que o navegador da pessoa pode trocar para se passar por outra unidade)
         const s0 = (sess.sid && E._sessoes[sess.sid]) || {};
         if (s0.origem && s0.origem !== aqui) return negarAcesso(res, sess);
-        const bilhete = troca.criarBilhete({ usuario: sess.usuario, admin: !!sess.admin, de: aqui, para: d.url, k: troca.chave() });
+        // sessão de antes desta versão (sem a origem gravada): troca pelo login normal da outra unidade
+        if (!s0.origem && !require('./demo-guard').ativo) { res.writeHead(303, { Location: d.url + '/login' }); return res.end(); }
+        const bilhete = troca.criarBilhete({ usuario: sess.usuario, admin: !!sess.admin, dono: usuarios.normU(sess.usuario) === usuarios.normU(USER), de: aqui, para: d.url, k: troca.chave() });
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
         return res.end(troca.paginaIr(d.url, bilhete, esc));
       });
@@ -2034,6 +2038,7 @@ const server = http.createServer(protegido((req, res) => {
     else if (/(?:^|&)okaq=0/.test(q)) aviso = 'Aquecimento desligado: a SoFIA volta a enviar cobranças, campanhas e follow-ups (30 min depois de conectar).';
     else if (/(?:^|&)oksof=1/.test(q)) aviso = '🔄 SoFIA reiniciando… ela volta ao ar em ~1 minuto (o selo do WhatsApp acima mostra quando reconectar). Modelo e transcrição já valem.';
     else if (/(?:^|&)errsof=1/.test(q)) { aviso = '⚠️ Não consegui reiniciar a SoFIA pelo painel. Rode no servidor: pm2 restart ' + PM2_SOFIA; erro = true; }
+    else if (/(?:^|&)soprincipal=1/.test(q)) { aviso = '🤝 Isto fica no painel da loja principal — é lá que a SoFIA das duas lojas roda. Nada foi mudado.'; erro = true; }
     else if (/(?:^|&)okc=criada/.test(q)) aviso = '📣 Campanha criada! A IA está gerando as variações. Quando ficar “pronta”, clique em ▶️ Iniciar para começar o envio.';
     else if (/(?:^|&)okah=1/.test(q)) aviso = 'Aviso "precisa de humano" salvo.';
     else if (/(?:^|&)okrodar=1/.test(q)) aviso = '▶️ Pedido enviado ao robô: ele vai ler as alunas ativas no EVO e atualizar as tags Aluna/Ex-aluna. Leva alguns minutos — recarregue esta tela para ver o resultado.';
@@ -2474,6 +2479,19 @@ const server = http.createServer(protegido((req, res) => {
   }
   // Troca da chave da IA (ANTHROPIC_API_KEY) — só admin. Grava no ChatBot/.env;
   // vale após reiniciar a SoFIA (pm2 restart <sofia> --update-env).
+  // SOF-21: painel da loja que NÃO é a principal — a SoFIA roda na outra loja. A chave da IA, a
+  // transcrição, a conexão (QR/código), o aquecimento e o reinício ficam no painel da principal:
+  // aqui a chave iria para o .env desta pasta (que a SoFIA não lê) e "Desconectar" derrubaria o
+  // WhatsApp da SoFIA das duas lojas.
+  if (req.method === 'POST' && SO_NA_PRINCIPAL.has(url)) {
+    let m = null; try { m = require('./sofia-unidades').modoPainel(); } catch (_) {}
+    if (m && m.compartilhada && !m.principal) {
+      const p0 = (m.lista || []).find((u) => u.principal);
+      const msg = `Isto fica no painel da ${(p0 && p0.nome) || 'loja principal'} (é lá que a SoFIA das duas lojas roda).`;
+      if (['/sofia/api-key', '/sofia/transcricao-key', '/sofia/parear', '/sofia/reconectar'].includes(url)) { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ ok: false, erro: msg })); }
+      res.writeHead(303, { Location: '/sofia?view=config&soprincipal=1' }); return res.end();
+    }
+  }
   if (req.method === 'POST' && url === '/sofia/api-key') {
     if (!sess.admin) return negarAcesso(res, sess);
     return lerCorpo(req, 1e5, corpo => {
