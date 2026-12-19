@@ -183,7 +183,10 @@ function sincronizarTags(ativas, { dry = false } = {}) {
       if (!ehDaLoja(v.c)) continue;                                  // aluna de outra loja: não é daqui
       const alunaUn = (v.c.alunaUn && typeof v.c.alunaUn === 'object') ? v.c.alunaUn : {};
       if (segueNaOutra(v.c, alunaUn)) { // segue aluna na outra loja (a etiqueta de lá não basta: entra também em quem só agendou lá)
-        if (!dry) { try { contatos.removerTag(v.key, tagLoja); } catch (_) {} try { contatos.tirarAlunaDe(v.key, modo.unidade.id); } catch (_) {} }
+        // a etiqueta desta loja só sai de quem foi aluna AQUI (marca desta loja; sem marca nenhuma
+        // ainda, como antes) — a aluna de lá que só agendou a experimental aqui fica com ela (Funil, retomada)
+        const foiAlunaAqui = !!alunaUn[modo.unidade.id] || !lojasQueMarcam.has(modo.unidade.id);
+        if (!dry) { if (foiAlunaAqui) { try { contatos.removerTag(v.key, tagLoja); } catch (_) {} } try { contatos.tirarAlunaDe(v.key, modo.unidade.id); } catch (_) {} }
         continue;
       }
     }

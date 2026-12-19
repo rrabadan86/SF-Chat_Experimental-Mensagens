@@ -746,7 +746,9 @@ function estaBloqueado(tel) {
   const d = String(tel || '').replace(/\D/g, '');
   return !!d && lerBloqueios().indexOf(d) >= 0;
 }
-function setBloqueio(tel, ativo) {
+// SOF-21: os painéis das duas lojas gravam este arquivo — com a trava, um não apaga a mudança do outro
+function setBloqueio(tel, ativo) { return require('./trava-arquivo').comTrava(F.bloqueios, () => _setBloqueio(tel, ativo)); }
+function _setBloqueio(tel, ativo) {
   const d = String(tel || '').replace(/\D/g, '');
   if (!d) return false;
   let a = lerBloqueios().filter(x => x !== d);
@@ -874,7 +876,9 @@ function encerradaInfo(chave) {
 }
 // Marca (ou desmarca) o encerramento manual de UMA conversa, guardando quem
 // encerrou. Poda registros com mais de 45 dias para o arquivo não crescer à toa.
-function setEncerrada(chave, ativo, por) {
+// SOF-21: os painéis das duas lojas gravam este arquivo — com a trava, um não apaga a mudança do outro
+function setEncerrada(chave, ativo, por) { return require('./trava-arquivo').comTrava(F.encerradas, () => _setEncerrada(chave, ativo, por)); }
+function _setEncerrada(chave, ativo, por) {
   chave = String(chave || '').trim();
   if (!chave) return false;
   const o = lerEncerradas();
@@ -1146,7 +1150,9 @@ function lerAtencao() {
   try { const o = JSON.parse(ler(F.atencao)); return (o && typeof o === 'object') ? o : {}; }
   catch (_) { return {}; }
 }
-function setAtencao(chave, ativo) {
+// SOF-21: os painéis das duas lojas gravam este arquivo — com a trava, um não apaga a mudança do outro
+function setAtencao(chave, ativo) { return require('./trava-arquivo').comTrava(F.atencao, () => _setAtencao(chave, ativo)); }
+function _setAtencao(chave, ativo) {
   chave = String(chave || '').trim(); if (!chave) return false;
   const o = lerAtencao();
   const corte = Date.now() - 45 * 24 * 3600 * 1000;

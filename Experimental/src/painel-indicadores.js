@@ -890,6 +890,14 @@ function paginaSofiaFunil(params) {
   // na lista de quem agendou, mas não há registro de quando) — num período com data
   // de início não dá para saber se cabem.
   const semDataAg = (!custom && per === '0') ? agReg.semData : [];
+  // SOF-21: SoFIA de duas lojas — "Conversaram" conta só as conversas desta loja (etiqueta da
+  // unidade, que entra quando ela escolhe a loja logo após a apresentação ou ao agendar); quem
+  // ainda não escolheu conta na principal. Antes dos agendamentos: quem agendou NESTA loja pela SoFIA
+  // conta em "Conversaram" daqui mesmo sem a etiqueta (ela pode ter escolhido a outra depois).
+  try {
+    const su = require('./sofia-unidades'), modo = su.modoPainel();
+    if (modo.compartilhada) for (const l8 of [...escreveu]) { const tel = cont8[l8]; const tags = (tel && contatosMap[tel] && contatosMap[tel].tags) || []; if (!su.daLoja(tags, modo)) escreveu.delete(l8); }
+  } catch (_) {}
   for (const l8 of [...Object.keys(agPessoas), ...semDataAg.map(x => x.l8)]) {
     const ag = agPessoas[l8] ? agendouEmNoPeriodo(l8) : { em: 0, canal: (semDataAg.find(x => x.l8 === l8) || {}).canal || '', por: '', ultimo: true, when: '', semData: true };
     if (!ag) continue;
@@ -904,13 +912,6 @@ function paginaSofiaFunil(params) {
   }
   // Quem foi excluído de Contatos (testes) também sai das conversas.
   if (temCrm) for (const l8 of [...escreveu]) if (!cont8[l8]) escreveu.delete(l8);
-  // SOF-21: SoFIA de duas lojas — "Conversaram" conta só as conversas desta loja (etiqueta da
-  // unidade, que entra quando ela escolhe a loja logo após a apresentação ou ao agendar); quem
-  // ainda não escolheu conta na principal.
-  try {
-    const su = require('./sofia-unidades'), modo = su.modoPainel();
-    if (modo.compartilhada) for (const l8 of [...escreveu]) { const tel = cont8[l8]; const tags = (tel && contatosMap[tel] && contatosMap[tel].tags) || []; if (!su.daLoja(tags, modo)) escreveu.delete(l8); }
-  } catch (_) {}
   const convs = escreveu.size;
   const porCanal = { sofia: 0, formulario: 0, express: 0, manual: 0, outro: 0 };
   for (const d of todosAg) porCanal[porCanal[d.canal] != null ? d.canal : 'outro']++;
