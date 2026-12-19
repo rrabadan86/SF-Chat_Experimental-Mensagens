@@ -27,6 +27,7 @@ import QRCode from "qrcode";
 import qrcodeTerminal from "qrcode-terminal";
 import qrTela from "../Experimental/src/wa-qr-tela.js";
 import cacheNavegador from "../Experimental/src/wa-cache-navegador.js";
+import sofiaUnidades from "../Experimental/src/sofia-unidades.js"; // SOF-21: a fila de cobrança de cada loja
 import aquecimento from "../Experimental/src/sofia-aquecimento.js"; // SOF-12: número em aquecimento + calma depois de conectar // SOF-08: QR pela tela nova de entrada do WhatsApp Web
 import { responderComMemoria, assumirConversa, registrarNaMemoria, drenarMidias, gerarVariacoes, gerarTextoCampanha, deveResponder, janelaSessaoMs, resumirEClassificar, fichaDaLead, simularResposta, pareceMensagemAutomatica, pareceMensagemDoSistema, gerarFollowup, classificarIntencaoTags, agendarManual, temTagSemInteresse, definirAvisoContaIA } from "./sofia";
 
@@ -1659,7 +1660,9 @@ function textosDeCampanha(): Set<string> {
 function lerAtividadeSofia(): Map<string, Array<{ em: number; preview: string }>> {
   const mapa = new Map<string, Array<{ em: number; preview: string }>>();
   try {
-    let linhas = fs.readFileSync(ATIVIDADE_SOFIA, "utf8").split("\n");
+    // SOF-21: o Log de cada loja (a cobrança da loja 2 fica no Log da pasta dela)
+    let linhas: string[] = [];
+    for (const arq of Array.from(new Set(filasDeCobranca().map((f) => f.atividade)))) { try { linhas = linhas.concat(fs.readFileSync(arq, "utf8").split("\n")); } catch { /* sem Log ainda */ } }
     if (linhas.length > 30000) linhas = linhas.slice(-30000);
     for (const l of linhas) {
       const x = l.trim(); if (!x) continue;
@@ -2105,13 +2108,13 @@ const COBRANCA_MAX_TENTATIVAS = 3;
 // O robô (inadimplentes.js) lê este arquivo para o anti-reenvio. Fica ao lado da
 // fila de cobrança (Experimental/data/inadimplentes-enviados.json).
 const ENVIADOS_COBRANCA = COBRANCA_OUTBOX.replace(/cobranca-outbox\.jsonl.*$/, "inadimplentes-enviados.json");
-function marcarCobrancaEnviada(idCliente: any, nome: string, tipo: string) {
+function marcarCobrancaEnviada(idCliente: any, nome: string, tipo: string, arq = ENVIADOS_COBRANCA) {
   if (!idCliente) return;
   try {
     let o: any = {};
-    try { o = JSON.parse(fs.readFileSync(ENVIADOS_COBRANCA, "utf8")) || {}; } catch {}
+    try { o = JSON.parse(fs.readFileSync(arq, "utf8")) || {}; } catch {}
     o[String(idCliente)] = { em: new Date().toISOString(), nome, tipo, por: "sofia" };
-    fs.writeFileSync(ENVIADOS_COBRANCA, JSON.stringify(o, null, 2), "utf8");
+    fs.writeFileSync(arq, JSON.stringify(o, null, 2), "utf8");
   } catch {}
 }
 // Registra a cobrança no Log do painel (💬 WhatsApp → Log). O robô grava o dele
@@ -2122,13 +2125,30 @@ const CONTEXTO_COBRANCA: Record<string, string> = {
   recorrente: "Cobrança — recorrente", boleto: "Cobrança — boleto", saldo: "Cobrança — saldo devedor", teste: "Cobrança — teste",
   app: "App — acesso reativado",
 };
-function registrarAtividadeCobranca(ent: any, telefone: string, texto: string, ok: boolean, erro?: string) {
-  registrarAtividadeSofia(CONTEXTO_COBRANCA[String(ent?.tipo || "")] || "Cobrança", telefone, texto, ok, erro);
+function registrarAtividadeCobranca(ent: any, telefone: string, texto: string, ok: boolean, erro?: string, arq = ATIVIDADE_SOFIA) {
+  registrarAtividadeSofia(CONTEXTO_COBRANCA[String(ent?.tipo || "")] || "Cobrança", telefone, texto, ok, erro, undefined, arq);
+}
+// SOF-21 (R23): SoFIA de duas lojas — cada robô põe as cobranças da loja dele na fila da pasta
+// DELA (Experimental/data). A SoFIA lê a fila de cada loja e grava o "já cobrada" e o Log na pasta
+// daquela loja (o robô e o painel de cada loja leem de lá). Sem o arquivo de unidades: só a de sempre.
+type FilaCobranca = { nome: string; outbox: string; enviados: string; atividade: string };
+function filasDeCobranca(): FilaCobranca[] {
+  const filas: FilaCobranca[] = [{ nome: "", outbox: COBRANCA_OUTBOX, enviados: ENVIADOS_COBRANCA, atividade: ATIVIDADE_SOFIA }];
+  try {
+    for (const u of sofiaUnidades.lerUnidades()) {
+      if (u.principal) continue;
+      const d = path.join(u.expDir, "data");
+      const outbox = path.join(d, "cobranca-outbox.jsonl");
+      if (path.resolve(outbox) === path.resolve(COBRANCA_OUTBOX)) continue;
+      filas.push({ nome: u.nome, outbox, enviados: path.join(d, "inadimplentes-enviados.json"), atividade: path.join(d, "atividade-sofia.jsonl") });
+    }
+  } catch { /* uma loja só */ }
+  return filas;
 }
 // Uma linha no Log do painel (data/atividade-sofia.jsonl) para cada envio da
 // SoFIA que não é conversa: cobranças e avisos para a recepção. `extra` vai junto
 // (ex.: sobre = de qual aluna era o aviso, para marcar na conversa dela).
-function registrarAtividadeSofia(contexto: string, telefone: string, texto: string, ok: boolean, erro?: string, extra?: Record<string, any>) {
+function registrarAtividadeSofia(contexto: string, telefone: string, texto: string, ok: boolean, erro?: string, extra?: Record<string, any>, arq = ATIVIDADE_SOFIA) {
   try {
     const agora = new Date();
     const linha = {
@@ -2142,31 +2162,31 @@ function registrarAtividadeSofia(contexto: string, telefone: string, texto: stri
       texto: texto.trim().slice(0, 2000),
       ...(extra || {}),
     };
-    fs.appendFileSync(ATIVIDADE_SOFIA, JSON.stringify(linha) + "\n", "utf8");
+    fs.appendFileSync(arq, JSON.stringify(linha) + "\n", "utf8");
     // não deixa o arquivo crescer para sempre: guarda as últimas ~1000 linhas
-    if (fs.statSync(ATIVIDADE_SOFIA).size > 1_500_000) {
-      const ult = fs.readFileSync(ATIVIDADE_SOFIA, "utf8").split("\n").filter(Boolean).slice(-1000);
-      fs.writeFileSync(ATIVIDADE_SOFIA, ult.join("\n") + "\n", "utf8");
+    if (fs.statSync(arq).size > 1_500_000) {
+      const ult = fs.readFileSync(arq, "utf8").split("\n").filter(Boolean).slice(-1000);
+      fs.writeFileSync(arq, ult.join("\n") + "\n", "utf8");
     }
   } catch {}
 }
-let processandoCobranca = false;
-async function processarCobranca() {
-  if (processandoCobranca || !pronta) return;
+const processandoCobranca = new Set<string>(); // por fila (cada loja tem a sua)
+async function processarCobranca(fila: FilaCobranca = filasDeCobranca()[0]) {
+  if (processandoCobranca.has(fila.outbox) || !pronta) return;
   let tamanho = 0;
-  try { tamanho = fs.statSync(COBRANCA_OUTBOX).size; } catch { return; } // sem fila
+  try { tamanho = fs.statSync(fila.outbox).size; } catch { return; } // sem fila
   if (!tamanho) return;
   const trava = bloqueioEnvioAtivo("cobrança");
   if (trava === "acabou-de-conectar") return; // a fila espera
-  if (trava === "aquecimento") { descartarCobrancasEmAquecimento(); return; }
-  processandoCobranca = true;
-  const tmp = COBRANCA_OUTBOX + "." + process.pid + "." + Date.now() + ".proc";
+  if (trava === "aquecimento") { descartarCobrancasEmAquecimento(fila); return; }
+  processandoCobranca.add(fila.outbox);
+  const tmp = fila.outbox + "." + process.pid + "." + Date.now() + ".proc";
   let linhas: string[] = [];
   try {
-    fs.renameSync(COBRANCA_OUTBOX, tmp);           // atômico: novas gravações vão p/ arquivo novo
+    fs.renameSync(fila.outbox, tmp);           // atômico: novas gravações vão p/ arquivo novo
     linhas = fs.readFileSync(tmp, "utf8").split("\n").map((l) => l.trim()).filter(Boolean);
     fs.rmSync(tmp, { force: true });
-  } catch (e: any) { log("erro lendo fila de cobrança: " + (e?.message || e)); processandoCobranca = false; return; }
+  } catch (e: any) { log("erro lendo fila de cobrança: " + (e?.message || e)); processandoCobranca.delete(fila.outbox); return; }
   for (const linha of linhas) {
     let ent: any; try { ent = JSON.parse(linha); } catch { continue; }
     const texto = String(ent?.texto || "").trim();
@@ -2179,42 +2199,42 @@ async function processarCobranca() {
         const chaveInbox = alvo.endsWith("@c.us") ? jidParaTel(alvo) : (telefone.startsWith("55") ? telefone : "55" + telefone);
         await enviar(alvo, texto);
         registrarInbox(chaveInbox, alvo, String(ent?.nome || ""), "sofia", texto); // cai na conversa da aluna
-        marcarCobrancaEnviada(ent?.idCliente, String(ent?.nome || ""), String(ent?.tipo || "")); // só marca "avisada" após confirmar
-        registrarAtividadeCobranca(ent, telefone, texto, true);
-        log(`cobrança enviada para ${ent?.nome || telefone}.`);
+        marcarCobrancaEnviada(ent?.idCliente, String(ent?.nome || ""), String(ent?.tipo || ""), fila.enviados); // só marca "avisada" após confirmar
+        registrarAtividadeCobranca(ent, telefone, texto, true, undefined, fila.atividade);
+        log(`cobrança enviada para ${ent?.nome || telefone}${fila.nome ? ` (${fila.nome})` : ""}.`);
         await new Promise((r) => setTimeout(r, 10000 + Math.floor(Math.random() * 3000))); // 10-13s entre cobranças
       } catch (e: any) {
         log("falha ao enviar cobrança p/ " + (ent?.nome || telefone) + ": " + (e?.message || e));
         if (tentativas + 1 < COBRANCA_MAX_TENTATIVAS) {
-          try { fs.appendFileSync(COBRANCA_OUTBOX, JSON.stringify({ ...ent, tentativas: tentativas + 1 }) + "\n", "utf8"); } catch {}
+          try { fs.appendFileSync(fila.outbox, JSON.stringify({ ...ent, tentativas: tentativas + 1 }) + "\n", "utf8"); } catch {}
         } else {
           log(`cobrança p/ ${ent?.nome || telefone} descartada após ${COBRANCA_MAX_TENTATIVAS} tentativas.`);
-          registrarAtividadeCobranca(ent, telefone, texto, false, e?.message || String(e));
+          registrarAtividadeCobranca(ent, telefone, texto, false, e?.message || String(e), fila.atividade);
         }
       }
     });
   }
-  processandoCobranca = false;
+  processandoCobranca.delete(fila.outbox);
 }
-setInterval(() => { processarCobranca().catch(() => {}); }, 5000);
+setInterval(() => { for (const f of filasDeCobranca()) processarCobranca(f).catch(() => {}); }, 5000);
 // SOF-12: em aquecimento a cobrança da fila não sai e não fica acumulando (senão sairia
 // tudo de uma vez no fim). Fica no Log como não enviada; o robô põe de novo na fila no
 // próximo dia de cobrança (só marca "avisada" quem recebeu de verdade).
 // O aviso de "acesso ao app reativado" (tipo "app") é gravado UMA vez pelo robô e ninguém
 // repõe: esse fica guardado na fila e sai quando o aquecimento acabar.
-function descartarCobrancasEmAquecimento() {
+function descartarCobrancasEmAquecimento(fila: FilaCobranca = filasDeCobranca()[0]) {
   let atuais: string[] = [];
-  try { atuais = fs.readFileSync(COBRANCA_OUTBOX, "utf8").split("\n").map((l) => l.trim()).filter(Boolean); } catch { return; }
+  try { atuais = fs.readFileSync(fila.outbox, "utf8").split("\n").map((l) => l.trim()).filter(Boolean); } catch { return; }
   const r0 = aquecimento.separarFila(atuais);
   if (!r0.descartar.length) return; // só há avisos guardados: nada a fazer (não regrava o arquivo à toa)
-  const tmp = COBRANCA_OUTBOX + "." + Date.now() + ".aquec";
+  const tmp = fila.outbox + "." + Date.now() + ".aquec";
   let linhas: string[] = [];
-  try { fs.renameSync(COBRANCA_OUTBOX, tmp); linhas = fs.readFileSync(tmp, "utf8").split("\n").map((l) => l.trim()).filter(Boolean); fs.rmSync(tmp, { force: true }); } catch { return; }
+  try { fs.renameSync(fila.outbox, tmp); linhas = fs.readFileSync(tmp, "utf8").split("\n").map((l) => l.trim()).filter(Boolean); fs.rmSync(tmp, { force: true }); } catch { return; }
   const r = aquecimento.separarFila(linhas);
-  if (r.guardar.length) { try { fs.appendFileSync(COBRANCA_OUTBOX, r.guardar.join("\n") + "\n", "utf8"); } catch (e: any) { log("erro ao guardar avisos do app na fila: " + (e?.message || e)); } }
+  if (r.guardar.length) { try { fs.appendFileSync(fila.outbox, r.guardar.join("\n") + "\n", "utf8"); } catch (e: any) { log("erro ao guardar avisos do app na fila: " + (e?.message || e)); } }
   for (const ent of r.descartar) {
     const tel = String(ent?.telefone || "").replace(/\D/g, "");
-    try { registrarAtividadeCobranca(ent, tel, String(ent?.texto || ""), false, "não enviada: número da SoFIA em aquecimento"); } catch {}
+    try { registrarAtividadeCobranca(ent, tel, String(ent?.texto || ""), false, "não enviada: número da SoFIA em aquecimento", fila.atividade); } catch {}
   }
   log(`cobrança: ${r.descartar.length} item(ns) não enviado(s) — número em aquecimento (o robô repõe na fila depois)${r.guardar.length ? `; ${r.guardar.length} aviso(s) de app reativado guardado(s) para depois` : ""}.`);
 }
