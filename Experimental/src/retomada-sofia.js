@@ -52,6 +52,27 @@ function telefoneDe(chave) {
 }
 
 // Lista de quem está no ponto da retomada (sem conferir o WhatsApp do Studio).
+// SOF-21 / ENV-01: com duas lojas, só UMA manda a retomada. A lead com a etiqueta das duas lojas
+// (agendou nas duas) fica com a loja do agendamento mais recente dela; sem registro, a principal.
+// Cada robô guarda só o que ELE mandou: sem isto, as duas mandariam a mesma retomada.
+function donoDaRetomada(tags, l8, modo) {
+  const su = require('./sofia-unidades');
+  if (!modo.compartilhada) return true;
+  const t = new Set((tags || []).map(su.normNome));
+  const minhas = modo.lista.filter((u) => t.has(su.normNome(u.tag)));
+  if (minhas.length <= 1) return su.daLoja(tags, modo);
+  let dono = '';
+  try {
+    for (const o of require('./agendou-registro').lerRegistro()) {
+      if (String(o.tel || '').replace(/\D/g, '').slice(-8) !== l8) continue;
+      const id = su.normNome(o.unidade).replace(/ /g, '');
+      if (minhas.some((u) => u.id === id)) dono = id; // o registro está em ordem: fica o último
+    }
+  } catch (_) {}
+  if (!dono) dono = (minhas.find((u) => u.principal) || minhas[0]).id;
+  return !!modo.unidade && modo.unidade.id === dono;
+}
+
 function candidatas(agora = Date.now()) {
   const sofia = require('./sofia-editor');
   const fe = require('./followup-encerramento');
@@ -79,7 +100,7 @@ function candidatas(agora = Date.now()) {
     const tags = ((ct && ct.contato && ct.contato.tags) || []).map(semAcento);
     if (!tel) item.motivo = 'sem telefone (conversa só com LID)';
     else if (reg[l8] && reg[l8].ultimaContato === ult) item.motivo = 'já recebeu a retomada neste período';
-    else if (!require('./sofia-unidades').daLoja(tags, modo)) item.motivo = 'é de outra unidade (SoFIA de duas lojas)';
+    else if (!donoDaRetomada(tags, l8, modo)) item.motivo = 'é de outra unidade (SoFIA de duas lojas)';
     else if (tags.includes(tagAluna) || fe.virouAluna(tel)) item.motivo = 'é aluna';
     else if (tags.some(t => /sem interesse/.test(t))) item.motivo = 'tag "sem interesse"';
     else if (soTags.length && !tags.some(t => soTags.includes(t.trim()))) item.motivo = 'não tem a tag escolhida';
@@ -132,4 +153,4 @@ async function runRetomada({ log = console.log, dry = false } = {}) {
   return res;
 }
 
-module.exports = { candidatas, runRetomada, ler, lerCfg, salvarCfg, CONTEXTO };
+module.exports = { donoDaRetomada, candidatas, runRetomada, ler, lerCfg, salvarCfg, CONTEXTO };

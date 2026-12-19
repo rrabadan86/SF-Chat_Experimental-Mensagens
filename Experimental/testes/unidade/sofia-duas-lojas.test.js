@@ -163,6 +163,29 @@ test('SOF-21 Funil depois das duas lojas: a etiqueta de "agendou" posta à mão 
   }, { unidade: 'an2' });
 });
 
+test('SOF-21 retomada da lead com as etiquetas das duas lojas: só UMA loja manda (a do agendamento mais recente; sem registro, a principal)', () => {
+  comAmb((amb) => {
+    const r = amb.req('retomada-sofia'), su = amb.req('sofia-unidades');
+    const mA = su.modoPainel({ minha: 'an1' }), mB = su.modoPainel({ minha: 'an2' });
+    assert.deepStrictEqual([r.donoDaRetomada(['AN1', 'AN2'], '77770001', mA), r.donoDaRetomada(['AN1', 'AN2'], '77770001', mB)], [true, false], 'sem registro: só a principal');
+    amb.req('agendou-registro').registrar([{ telefone: '5561977770001', canal: 'sofia', em: Date.now(), unidade: 'an2' }]);
+    assert.deepStrictEqual([r.donoDaRetomada(['AN1', 'AN2'], '77770001', mA), r.donoDaRetomada(['AN1', 'AN2'], '77770001', mB)], [false, true], 'o último agendamento foi na loja 2: só ela');
+    assert.deepStrictEqual([r.donoDaRetomada(['AN2'], '77770009', mA), r.donoDaRetomada(['AN2'], '77770009', mB)], [false, true], 'uma etiqueta só: como antes');
+  });
+});
+
+test('SOF-21 arquivo de unidades feito à mão sem "desde": a principal não perde o histórico (vale a data do arquivo) e salvar grava o "desde"', () => {
+  comAmb((amb) => {
+    const su = amb.req('sofia-unidades');
+    const m = su.modoPainel();
+    assert.ok(m.desde > 0, 'desde = a data do arquivo');
+    assert.strictEqual(su.salvarEdicao({ an2: { nome: 'Asa Norte 2', recepcao: '61999990002' } }).ok, true);
+    const gravado = JSON.parse(fs.readFileSync(path.join(amb.sofia, 'sofia-unidades.json'), 'utf8'));
+    assert.ok(gravado.desde > 0, 'salvar grava o desde');
+    assert.strictEqual(su.modoPainel().desde, gravado.desde, 'e ele não anda a cada salvamento');
+  });
+});
+
 // (mesmo teste, loja principal) a aluna antiga da principal, de antes das duas lojas, não tem etiqueta de loja
 test('SOF-21 auto-tag na principal: a aluna antiga sem etiqueta de loja que saiu vira ex-aluna; a da outra loja não', () => {
   comAmb((amb) => {
@@ -465,7 +488,8 @@ test('SOF-21 conferência da etiqueta de aluna e relatório da presença: cada l
 test('SOF-21 etiqueta da unidade renomeada no painel: os contatos passam para a nova', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'painel-mensagens.js'), 'utf8');
   const ini = src.indexOf("url === '/sofia/unidades') {"), trecho = src.slice(ini, ini + 1500);
-  assert.match(trecho, /a\.tag !== d\.tag\) contatos\.renomearTag\(a\.tag, d\.tag\)/);
+  assert.match(trecho, /a\.tag !== d\.tag\) trocas\.push/);
+  assert.ok(trecho.indexOf('contatos.renomearTag(x.de, x.tmp)') > 0 && trecho.indexOf('contatos.renomearTag(x.de, x.tmp)') < trecho.indexOf('contatos.renomearTag(x.tmp, x.para)'), 'em duas etapas: trocar as etiquetas das duas lojas entre si não junta os contatos numa só');
 });
 
 test('SOF-21 filas divididas (dois painéis e a SoFIA pegam da mesma fila): o arquivo temporário de cada um tem o número do processo', () => {

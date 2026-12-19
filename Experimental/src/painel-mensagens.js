@@ -2783,7 +2783,14 @@ const server = http.createServer(protegido((req, res) => {
       if (r.ok) {
         // etiqueta da unidade trocada → troca também nos contatos (senão as alunas e leads
         // daquela loja deixariam de ser reconhecidas como dela)
-        try { const depois = su.paraEdicao(); for (const a of antes) { const d = depois.find((x) => x.id === a.id); if (d && a.tag && d.tag && a.tag !== d.tag) contatos.renomearTag(a.tag, d.tag); } } catch (_) {}
+        // em duas etapas (antiga → temporária → nova): trocar as etiquetas de duas lojas entre si no
+        // mesmo salvamento juntaria os contatos das duas numa etiqueta só
+        try {
+          const depois = su.paraEdicao(), trocas = [];
+          for (const a of antes) { const d = depois.find((x) => x.id === a.id); if (d && a.tag && d.tag && a.tag !== d.tag) trocas.push({ de: a.tag, para: d.tag, tmp: `__troca-unidade-${a.id}-${Date.now()}` }); }
+          for (const x of trocas) contatos.renomearTag(x.de, x.tmp);
+          for (const x of trocas) contatos.renomearTag(x.tmp, x.para);
+        } catch (_) {}
         try { auditoria.registrar(sess.usuario, 'sofia.unidades', '', Object.keys(ed).join(', ')); } catch (_) {}
       }
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(r));

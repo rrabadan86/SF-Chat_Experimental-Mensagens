@@ -5,7 +5,8 @@
  * Liga só com o arquivo sofia-unidades.json no SOFIA_DIR com 2+ unidades válidas; sem
  * ele (todas as lojas de hoje) nada muda.
  *
- *   { "unidades": [
+ *   { "desde": 1765000000000,   (quando a SoFIA passou a atender as duas — o instalador grava)
+ *     "unidades": [
  *       { "id": "an1", "nome": "Asa Norte 1", "principal": true, "tag": "Asa Norte 1", "recepcao": "5561..." },
  *       { "id": "an2", "nome": "Asa Norte 2", "pasta": "/root/slimfit-an2", "tag": "Asa Norte 2", "recepcao": "5561...",
  *         "midias": { "grade_imagem": "...", "grade_link": "...", "precos_imagem": "...", "precos_link": "..." } } ] }
@@ -126,7 +127,11 @@ function modoPainel(opc = {}) {
   const pedida = normNome(opc.minha !== undefined ? opc.minha : process.env.SOFIA_UNIDADE).replace(/ /g, '');
   // Sem SOFIA_UNIDADE = a loja principal (a que já existia; a outra é instalada com ela).
   const unidade = pedida ? (lista.find((u) => u.id === pedida) || null) : lista.find((u) => u.principal);
-  return { compartilhada: true, principal: !!(unidade && unidade.principal), minha: unidade ? unidade.id : pedida, unidade, lista, desde: Number(bruto.desde) || 0 };
+  // desde: quando a SoFIA passou a ser das duas (o histórico de antes conta só na principal).
+  // Arquivo feito à mão sem "desde": a data do arquivo — com 0, a principal perderia todo o histórico.
+  let desde = Number(bruto.desde) || 0;
+  if (!desde) { try { desde = Math.floor(fs.statSync(arquivo(opc.dir)).mtimeMs); } catch (_) {} }
+  return { compartilhada: true, principal: !!(unidade && unidade.principal), minha: unidade ? unidade.id : pedida, unidade, lista, desde };
 }
 
 /** O contato é desta loja? Pela etiqueta da unidade; sem nenhuma, fica com a principal. */
@@ -245,7 +250,10 @@ function salvarEdicao(edicao, opc = {}) {
     if (vistos.tag.has(kt)) return { ok: false, erro: `As unidades ${vistos.tag.get(kt)} e ${u.nome} estão com a mesma etiqueta. Cada loja precisa da sua.`, campo: `un_${id}_tag` };
     vistos.nome.set(kn, u.nome); vistos.tag.set(kt, u.nome);
   }
-  fs.writeFileSync(arq + '.tmp', JSON.stringify({ ...atual, unidades: lista }, null, 2));
+  // guarda o "desde" se o arquivo veio sem ele (feito à mão): a data do arquivo antes desta gravação
+  let desde = Number(atual.desde) || 0;
+  if (!desde) { try { desde = Math.floor(fs.statSync(arq).mtimeMs); } catch (_) { desde = Date.now(); } }
+  fs.writeFileSync(arq + '.tmp', JSON.stringify({ ...atual, desde, unidades: lista }, null, 2));
   fs.renameSync(arq + '.tmp', arq);
   return { ok: true };
 }
