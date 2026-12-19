@@ -559,7 +559,9 @@ function consumirAgendarInbox() {
 }
 // Grava o resultado do agendamento por id (o painel consulta via lerAgendamentoResult).
 // Mantém só os ~200 mais recentes para o arquivo não crescer.
-function gravarAgendarResultId(id, res) {
+// SOF-21: os painéis das duas lojas (e a SoFIA) gravam este arquivo — com a trava, um não apaga a mudança do outro
+function gravarAgendarResultId(id, res) { return require('./trava-arquivo').comTrava(F.agendarResult, () => _gravarAgendarResultId(id, res)); }
+function _gravarAgendarResultId(id, res) {
   let mapa = {};
   try { const o = JSON.parse(fs.readFileSync(F.agendarResult, 'utf8')); if (o && typeof o === 'object') mapa = o; } catch (_) {}
   mapa[String(id)] = Object.assign({}, res, { em: Date.now() });
@@ -966,7 +968,9 @@ function enfileirarFollowup(tel, instrucao) {
 // Assume (ativo=true, guardando quem e o instante — usado também para RENOVAR a
 // trava a cada mensagem do dono) ou devolve à Sofia (ativo=false). Poda registros
 // já expirados para o arquivo não crescer.
-function setControleHumano(chave, ativo, por) {
+// SOF-21: os painéis das duas lojas (e a SoFIA) gravam este arquivo — com a trava, um não apaga a mudança do outro
+function setControleHumano(chave, ativo, por) { return require('./trava-arquivo').comTrava(F.humano, () => _setControleHumano(chave, ativo, por)); }
+function _setControleHumano(chave, ativo, por) {
   const o = lerHumano();
   const corteMs = _humLockMs();
   const agora = Date.now();

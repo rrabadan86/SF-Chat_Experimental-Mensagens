@@ -220,11 +220,12 @@ test('SOF-21 cobrança das duas lojas (R23): a SoFIA envia a fila de cobrança d
 });
 
 // (mesmo teste, loja principal) a aluna antiga da principal, de antes das duas lojas, não tem etiqueta de loja
-test('SOF-06 cobrança velha: item com mais de 24 h na fila (SoFIA fora do ar) não é enviado e fica no Log', () => {
+test('SOF-06 cobrança velha: item com mais de 24 h na fila (SoFIA fora do ar) não é enviado e fica no Log; o aviso de app reativado não vence', () => {
   const li = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'ChatBot', 'sofia-listener.ts'), 'utf8');
   const p = li.slice(li.indexOf('async function processarCobranca('), li.indexOf('setInterval(() => { for (const f of filasDeCobranca())'));
-  assert.match(p, /if \(emMs && Date\.now\(\) - emMs > COBRANCA_VALIDADE_MS\) \{[\s\S]{0,300}registrarAtividadeCobranca\(ent, telefone, texto, false, [^\n]*fila\.atividade\);\n\s*continue;/, 'ENV-02: cobrança mais velha que 24 h na fila não sai (fica no Log)');
+  assert.match(p, /if \(emMs && String\(ent\?\.tipo \|\| ""\) !== "app" && Date\.now\(\) - emMs > COBRANCA_VALIDADE_MS\) \{[\s\S]{0,300}registrarAtividadeCobranca\(ent, telefone, texto, false, [^\n]*fila\.atividade\);\n\s*continue;/, 'ENV-02: cobrança mais velha que 24 h na fila não sai (fica no Log)');
   assert.match(li, /const COBRANCA_VALIDADE_MS = 24 \* 3600e3;/);
+  assert.match(p, /if \(emMs && String\(ent\?\.tipo \|\| ""\) !== "app" && Date\.now\(\) - emMs > COBRANCA_VALIDADE_MS\)/, 'o aviso de app reativado guardado no aquecimento (SOF-12) não vence');
 });
 
 test('SOF-21 cobrança da outra loja: a pasta dela vem do arquivo de unidades mesmo sem o .env de agendamento (a fila não acumula calada)', () => {
@@ -297,7 +298,7 @@ test('NOV-04 instalação: a 2ª loja é ligada à SoFIA da 1ª (unidades, .env 
     const A = path.join(amb.raiz, 'lojaA'), B = path.join(amb.raiz, 'lojaB'), sofiaA = path.join(amb.raiz, 'sofia-a');
     for (const d of [A, B]) { fs.mkdirSync(path.join(d, 'Experimental'), { recursive: true }); fs.mkdirSync(path.join(d, 'ChatBot'), { recursive: true }); }
     fs.writeFileSync(path.join(A, 'Experimental', '.env'), `PM2_SLUG=asanorte1\nSTUDIO_NOME=Studio SlimFit Asa Norte 1\nSOFIA_DIR=${sofiaA}\n`);
-    fs.writeFileSync(path.join(B, 'Experimental', '.env'), `PM2_SLUG=asanorte2\nSTUDIO_NOME=Studio SlimFit Asa Norte 2\nSOFIA_DIR=/root/sofia-data-asanorte2\n`);
+    fs.writeFileSync(path.join(B, 'Experimental', '.env'), `PM2_SLUG=asanorte2\nSTUDIO_NOME=Studio SlimFit Asa Norte 2\nSOFIA_DIR=/root/sofia-data-asanorte2\nWATCHDOG_PROCS=asanorte2-exp,asanorte2-painel,asanorte2-sofia,asanorte2-form\n`);
     fs.writeFileSync(path.join(B, 'ChatBot', '.env'), 'SOFIA_DIR=/root/sofia-data-asanorte2\nSOFIA_TOKEN=token-de-exemplo-b\nSOFIA_BOOK_URL=http://127.0.0.1:8091/api/book-sofia\n');
     const { juntar } = amb.req('sofia-juntar-loja');
     assert.strictEqual(juntar({ principal: A, nova: A }).ok, false);
@@ -311,6 +312,7 @@ test('NOV-04 instalação: a 2ª loja é ligada à SoFIA da 1ª (unidades, .env 
     assert.ok(!JSON.stringify(un).includes('token-de-exemplo'), 'o token do formulário não é copiado');
     const envB = require('dotenv').parse(fs.readFileSync(path.join(B, 'Experimental', '.env')));
     assert.deepStrictEqual([envB.SOFIA_DIR, envB.CONTATOS_DIR, envB.SOFIA_UNIDADE, envB.PM2_APP_SOFIA], [sofiaA, path.join(A, 'Experimental', 'data'), 'asanorte2', 'asanorte1-sofia']);
+    assert.strictEqual(envB.WATCHDOG_PROCS, 'asanorte2-exp,asanorte2-painel,asanorte2-form', 'o vigia da loja nova não procura a SoFIA dela (que não sobe) — sem alerta falso');
     const cbB = require('dotenv').parse(fs.readFileSync(path.join(B, 'ChatBot', '.env')));
     assert.deepStrictEqual([cbB.SOFIA_DIR, cbB.SOFIA_COMPARTILHADA], [sofiaA, '1'], 'a SoFIA da pasta nova fica marcada para nunca subir');
     const txtJ = fs.readFileSync(path.join(amb.exp, 'src', 'sofia-juntar-loja.js'), 'utf8');
@@ -379,7 +381,7 @@ test('NOV-04 conferência da loja com a SoFIA da outra: não liga o aquecimento 
 
 test('SOF-21 simulador do painel: as ferramentas não leem nem gravam a unidade na conversa de uma lead de verdade', () => {
   const ts = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', 'ChatBot', 'sofia.ts'), 'utf8');
-  assert.match(ts, /function unidadeDaConversa\(nome\?: string, sim = false, porEtiqueta = false\)/);
+  assert.match(ts, /function unidadeDaConversa\(nome\?: string, sim = false, porEtiqueta = false, fixar = true\)/);
   assert.match(ts, /const conv = sim \? null : _conversaDaVez;/);
   assert.match(ts, /return t\.handler\(\{ \.\.\.\(a \|\| \{\}\), __sim: true \}, x\)/, 'simReal marca a simulação');
   assert.match(ts, /unidadeDaConversa\(unidade, !!__sim\)/);
@@ -581,4 +583,27 @@ test('SOF-21 "agendou de novo" do encerramento e da retomada: vale o agendamento
     assert.strictEqual(reg.agendouDesde('5561977770002', agora - 1000), false);
     assert.strictEqual(amb.req('followup-encerramento').agendouDepois('5561977770001', agora - 1000), true);
   });
+});
+
+test('SOF-21 trava entre processos: os painéis das duas lojas e a SoFIA gravam os mesmos arquivos sem um apagar a mudança do outro', async () => {
+  const amb = ambienteIsolado();
+  try {
+    const arq = path.join(amb.sofia, 'contador.json');
+    fs.writeFileSync(arq, '{"n":0}');
+    const trava = path.join(amb.exp, 'src', 'trava-arquivo.js');
+    const prog = `const fs=require('fs');const {comTrava}=require(${JSON.stringify(trava)});const a=${JSON.stringify(arq)};
+for(let i=0;i<150;i++)comTrava(a,()=>{const o=JSON.parse(fs.readFileSync(a,'utf8'));o.n++;const t=a+'.'+process.pid+'.tmp';fs.writeFileSync(t,JSON.stringify(o));fs.renameSync(t,a);});`;
+    const { spawn } = require('child_process');
+    const rodar = () => new Promise((ok) => spawn(process.execPath, ['-e', prog], { stdio: 'ignore' }).on('exit', ok));
+    await Promise.all([rodar(), rodar(), rodar()]);
+    assert.strictEqual(JSON.parse(fs.readFileSync(arq, 'utf8')).n, 450, 'nenhuma gravação perdida');
+    assert.ok(!fs.existsSync(arq + '.lock'), 'a trava é desfeita no fim');
+    const ed = fs.readFileSync(path.join(amb.exp, 'src', 'sofia-editor.js'), 'utf8');
+    const au = fs.readFileSync(path.join(amb.exp, 'src', 'painel-automacao.js'), 'utf8');
+    const li = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'ChatBot', 'sofia-listener.ts'), 'utf8');
+    assert.match(ed, /function setControleHumano\(chave, ativo, por\) \{ return require\('\.\/trava-arquivo'\)\.comTrava\(F\.humano,/, 'a recepção assumir a conversa não se perde (SOF-01)');
+    assert.match(ed, /function gravarAgendarResultId\(id, res\) \{ return require\('\.\/trava-arquivo'\)\.comTrava\(F\.agendarResult,/);
+    for (const [f, a] of [['fuMarcarAgendou', 'FU_AGENDOU_FILE'], ['fuMarcarCanal', 'FU_AGENDOU_CANAL_FILE'], ['fuMarcarAula', 'FU_AGENDOU_AULA_FILE']]) assert.match(au, new RegExp(`function ${f}\\([a-z]+\\) \\{ return require\\('\\./trava-arquivo'\\)\\.comTrava\\(${a},`), f);
+    assert.match(li, /function gravarAgendarResult\(novos: Record<string, any>\) \{ travaArquivo\.comTrava\(AGENDAR_RESULT,/);
+  } finally { amb.limpar(); }
 });

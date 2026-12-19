@@ -68,6 +68,11 @@ function juntar({ principal, nova, recepcao = '', pm2Sofia = '' }) {
     g('CONTATOS_DIR', path.join(principal, 'Experimental', 'data'), expN);
     g('SOFIA_UNIDADE', idN, expN);
     if (pm2Sofia) g('PM2_APP_SOFIA', pm2Sofia, expN);
+    // o vigia (watchdog) desta loja não procura mais a SoFIA dela (ela não sobe): sem isso, alerta
+    // urgente de "SoFIA fora do PM2" a cada 5 min, e o conselho do alerta (pm2 start) não resolve
+    const procs = String(eN.WATCHDOG_PROCS || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const semSofia = procs.filter((x) => x !== `${eN.PM2_SLUG}-sofia`);
+    if (procs.length && semSofia.length !== procs.length) g('WATCHDOG_PROCS', semSofia.join(','), expN);
     const cbN = path.join(nova, 'ChatBot', '.env');
     if (fs.existsSync(cbN)) {
       // a trava PRIMEIRO: se parar no meio, a pasta nunca fica apontando para a sessão do WhatsApp
