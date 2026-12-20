@@ -76,10 +76,14 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   assert.match(ts, /pergunte de novo na hora de agendar ou de ver a grade, os horários ou a tabela de preços/, 'sem resposta: pergunta na hora de agendar ou da grade');
   assert.match(ts, /\.\.\.\(UNIDADES_INICIO\.length >= 2 \? \[escolherUnidade\] : \[\]\)/, 'escolher_unidade só com duas lojas');
   assert.match(ts, /"mcp__slimfit__escolher_unidade"/);
-  assert.match(ts, /if \(conv && conv\.unidade !== u\.id && \(fixar \|\| !conv\.unidade\)\) \{ conv\.unidade = u\.id; marcarConversas\(\); etiquetaDaUnidade\(_telefoneDaVez \|\| "", u\); \}/, 'escolheu a loja: a etiqueta vai para o painel');
+  assert.match(ts, /if \(conv && fixar && conv\.unidade !== u\.id\) \{ conv\.unidade = u\.id; marcarConversas\(\); etiquetaDaUnidade\(_telefoneDaVez \|\| "", u\); \}/, 'escolheu a loja: a etiqueta vai para o painel');
   assert.match(ts, /motivo: "unidade", extra: u\.id/);
   // só consultar (vagas, grade, preços) da outra loja não troca a loja escolhida nem a etiqueta
-  assert.match(ts, /if \(conv && conv\.unidade !== u\.id && \(fixar \|\| !conv\.unidade\)\)/, 'consulta só grava a loja quando ainda não havia uma');
+  assert.ok(!/fixar \|\| !conv\.unidade/.test(ts), 'consulta (vagas, grade, preços, desmarcar) nunca grava a loja nem mexe na etiqueta — só escolher ou agendar');
+  // sem o WhatsApp da recepção da loja: a conversa fica vermelha no painel mesmo assim
+  assert.match(ts, /if \(!numero\) \{ marcarAtencao\(telefone\); conversa\.avisouHumano = true; marcarConversas\(\);/, 'pedido de humano sem recepção cadastrada: marca no painel');
+  // o simulador do painel ouve as unidades como a SoFIA de verdade (a pergunta só na 1ª resposta)
+  assert.match(ts, /systemPrompt: base \+ contextoUnidades\(est\.sessionId \? \(\{ transcricao: \[\{ autor: "sofia", texto: "" \}\] \} as any\) : null\) \+ contextoData\(base\)/, 'simulador com o contexto das unidades');
   // olhou a outra loja depois de escolher: agendar sem dizer a loja pergunta (nunca marca na escolhida antes)
   assert.match(ts, /if \(u && !explicita && fixar && !porEtiqueta && conv\?\.unidadeVista && conv\.unidadeVista !== u\.id\) \{[\s\S]{0,200}return \{ u: null, pedir: json\(\{ faltando: "unidade"/, 'agendamento sem loja depois de olhar a outra: pergunta');
   assert.match(ts, /if \(conv && !fixar && !porEtiqueta && conv\.unidadeVista !== u\.id\) \{ conv\.unidadeVista = u\.id;/, 'guarda a última loja olhada');
