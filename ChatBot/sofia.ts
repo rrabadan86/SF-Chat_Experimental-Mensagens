@@ -99,7 +99,8 @@ function avisarPrecisaHumano(telefone: string, conversa: Conversa, texto: string
     const u = unidadeDoContato(telefone, conversa);
     // a principal segue com o número do "aviso de humano"; só a outra loja vai para a recepção dela
     const numero = u && u.principal ? cfg.numero : recepcaoDaLoja(u, cfg.numero);
-    if (!numero) return;
+    // sem o WhatsApp da recepção desta loja: não manda para a outra, mas a conversa fica vermelha no painel
+    if (!numero) { marcarAtencao(telefone); conversa.avisouHumano = true; marcarConversas(); console.log(`🙋 pedido de humano de ${tel}: loja sem WhatsApp da recepção — só marquei no painel.`); return; }
     const aviso = `🙋 *Possível pedido de atendimento humano*\n\nContato: ${tel}\nÚltima mensagem: "${String(texto || "").slice(0, 180)}"\n\nAbra o painel (SoFIA → Conversas) e clique em "assumir" para atender.${u ? `\n\n🏠 Unidade: *${u.nome}*` : ""}`;
     fs.appendFileSync(AVISOS_OUT_FILE, JSON.stringify({ numero, texto: aviso, em: Date.now() }) + "\n");
     marcarAtencao(telefone); // pinta a conversa de vermelho no painel até a recepção assumir
@@ -376,8 +377,9 @@ function unidadeDoContato(telefone: string, conv?: Conversa | null): Unidade | n
 // porEtiqueta: só remarcar/desmarcar (a aula que já existe é da loja da etiqueta). Para ver a
 // grade, as vagas ou AGENDAR, a etiqueta de uma aula antiga NÃO escolhe a loja sozinha — ela
 // pode querer a outra agora; a SoFIA confirma (contextoUnidades avisa qual foi a última).
-// fixar=false: só consulta (vagas, grade, preços) — usa a loja pedida, mas só grava na conversa (e na etiqueta)
-// se ainda não havia loja escolhida: olhar a grade da outra loja não troca a loja dela.
+// fixar=false: só consulta (vagas, grade, preços, desmarcar) — usa a loja pedida, mas NÃO grava na conversa
+// nem na etiqueta: olhar a grade de uma loja não é escolher a loja (só escolher_unidade e o agendamento
+// escolhem). Senão, quem agendou numa loja e só perguntou o preço da outra perdia a etiqueta da dela.
 function unidadeDaConversa(nome?: string, sim = false, porEtiqueta = false, fixar = true): { u: Unidade | null; pedir?: ReturnType<typeof json> } {
   const lista = lerUnidades();
   // A SoFIA subiu com duas lojas, mas agora não consegue ler as unidades (arquivo editado à mão,
@@ -402,7 +404,7 @@ function unidadeDaConversa(nome?: string, sim = false, porEtiqueta = false, fixa
     if (c.length === 1) u = c[0];
   }
   if (!u) return { u: null, pedir: json({ faltando: "unidade", unidades: lista.map((x) => x.nome), nota: `Pergunte qual unidade ela quer (${lista.map((x) => x.nome).join(" ou ")}) — para a aula, a grade ou os preços — e chame de novo com 'unidade'. Se ela perguntar o endereço, informe o das unidades conforme o prompt.` }) };
-  if (conv && conv.unidade !== u.id && (fixar || !conv.unidade)) { conv.unidade = u.id; marcarConversas(); etiquetaDaUnidade(_telefoneDaVez || "", u); }
+  if (conv && fixar && conv.unidade !== u.id) { conv.unidade = u.id; marcarConversas(); etiquetaDaUnidade(_telefoneDaVez || "", u); }
   // a última loja que ela OLHOU (vagas, grade, preços) — o agendamento sem loja confere com ela
   if (conv && !fixar && !porEtiqueta && conv.unidadeVista !== u.id) { conv.unidadeVista = u.id; marcarConversas(); }
   if (conv && fixar && !porEtiqueta && conv.unidadeVista) { delete conv.unidadeVista; marcarConversas(); } // escolheu/agendou: resolvido
@@ -973,7 +975,7 @@ export async function simularResposta(sessao: string, mensagem: string, promptRa
   for (const [k, v] of simSessoes) if (Date.now() - v.em > 6 * 3600e3) simSessoes.delete(k); // limpa testes velhos
   const est = simSessoes.get(sessao) || { em: Date.now() };
   const base = (promptRascunho && promptRascunho.trim()) ? promptRascunho : carregarPrompt();
-  const opc: ClaudeAgentOptions = { ...options, mcpServers: { slimfit: servidorSim }, systemPrompt: base + contextoData(base), ...(est.sessionId ? { resume: est.sessionId } : {}) };
+  const opc: ClaudeAgentOptions = { ...options, mcpServers: { slimfit: servidorSim }, systemPrompt: base + contextoUnidades(est.sessionId ? ({ transcricao: [{ autor: "sofia", texto: "" }] } as any) : null) + contextoData(base), ...(est.sessionId ? { resume: est.sessionId } : {}) }; // SOF-21: o simulador também ouve as unidades (a pergunta da unidade só na 1ª resposta)
   _simFerramentas = [];
   let resposta = "", sessionId: string | undefined;
   await comRetry(async () => {
