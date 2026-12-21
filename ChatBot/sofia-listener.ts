@@ -30,7 +30,7 @@ import cacheNavegador from "../Experimental/src/wa-cache-navegador.js";
 import travaArquivo from "../Experimental/src/trava-arquivo.js"; // SOF-21: arquivos que os painéis das lojas também gravam
 import sofiaUnidades from "../Experimental/src/sofia-unidades.js"; // SOF-21: a fila de cobrança de cada loja
 import aquecimento from "../Experimental/src/sofia-aquecimento.js"; // SOF-12: número em aquecimento + calma depois de conectar // SOF-08: QR pela tela nova de entrada do WhatsApp Web
-import { responderComMemoria, assumirConversa, registrarNaMemoria, drenarMidias, gerarVariacoes, gerarTextoCampanha, deveResponder, janelaSessaoMs, resumirEClassificar, fichaDaLead, simularResposta, pareceMensagemAutomatica, pareceMensagemDoSistema, gerarFollowup, classificarIntencaoTags, agendarManual, temTagSemInteresse, definirAvisoContaIA } from "./sofia";
+import { semMarcadorDeNome, primeiroNomeDoContato, responderComMemoria, assumirConversa, registrarNaMemoria, drenarMidias, gerarVariacoes, gerarTextoCampanha, deveResponder, janelaSessaoMs, resumirEClassificar, fichaDaLead, simularResposta, pareceMensagemAutomatica, pareceMensagemDoSistema, gerarFollowup, classificarIntencaoTags, agendarManual, temTagSemInteresse, definirAvisoContaIA } from "./sofia";
 
 // SOF-21 / NOV-04: pasta de uma loja que usa a SoFIA de OUTRA loja deste servidor
 // (SOFIA_COMPARTILHADA=1 no ChatBot/.env, gravado na instalação). Esta SoFIA NÃO pode
@@ -98,11 +98,11 @@ async function alertarQuedaQR() {
 // marcador de forma limpa (", {nome}" ou "{nome}" viram vazio).
 function aplicarNome(texto: string, nome?: string): string {
   const primeiro = String(nome || "").trim().split(/\s+/)[0] || "";
-  if (primeiro) return texto.replace(/\{nome\}/gi, primeiro);
+  if (primeiro) return semMarcadorDeNome(texto.replace(/\{nome\}/gi, primeiro), primeiro); // e "[Nome]" que a IA tenha escrito
   // Sem nome: remove o {nome} E a pontuação/espaço grudada nele, dos dois lados
   // ("Oi, {nome}!" → "Oi!"; "{nome}, tudo bem?" → "tudo bem?"), depois limpa
   // espaços dobrados, espaço antes de pontuação e vírgula/pontuação sobrando no início.
-  return texto
+  return semMarcadorDeNome(texto, "") // e "[Nome]"/"<nome>" que a IA tenha escrito
     .replace(/\s*,\s*\{nome\}/gi, "")   // vírgula ANTES: "Oi, {nome}" → "Oi"
     .replace(/\{nome\}\s*,\s*/gi, "")   // vírgula DEPOIS: "{nome}, tudo" → "tudo"
     .replace(/\{nome\}/gi, "")          // qualquer resto do marcador
@@ -2544,7 +2544,7 @@ async function processarFollowups() {
         // Contexto: as últimas mensagens dessa conversa no inbox.
         const c = inbox.get(tel);
         const linhasConv = c ? c.msgs.slice(-14).map((m) => ({ autor: m.autor, texto: m.texto, tipo: m.tipo })) : [];
-        const nomeLead = c ? c.nome || "" : "";
+        const nomeLead = (c && c.nome) || primeiroNomeDoContato(tel); // sem nome no WhatsApp: o dos Contatos do painel
         const msg = (await gerarFollowup(linhasConv, String(ent?.instrucao || ""), { nome: nomeLead })).trim();
         if (!msg) { log(`follow-up de ${tel}: IA não gerou mensagem — pulado.`); return; }
         // A IA leu a conversa e viu que a lead encerrou (recusou, adiou, se despediu…):
