@@ -21,6 +21,7 @@ import "dotenv/config";
 import { query, tool, createSdkMcpServer, type ClaudeAgentOptions } from "@anthropic-ai/claude-agent-sdk";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import marcadorNome from "../Experimental/src/marcador-nome.js"; // "[Nome]" que a IA copia dos exemplos nunca vai para a lead
 import sofiaUnidades from "../Experimental/src/sofia-unidades.js"; // SOF-21: uma SoFIA para duas ou mais lojas (fonte única com o painel)
 type Unidade = { id: string; nome: string; principal: boolean; bookUrl: string; slotsUrl: string; token: string; recepcao: string; tag: string; pasta: string; expDir: string; midias: Record<string, string> };
 // O modo (uma loja × duas) é o do INÍCIO: as ferramentas ganham o campo "unidade" só quando a
@@ -1374,6 +1375,8 @@ export async function responderComMemoria(telefone: string, mensagem: string, te
     resposta = garantirAbertura(resposta, cumprimentoDoPeriodo().cumprimento, promptBase);
     if (resposta !== antes) console.log(`(abertura) ${telefone}: a IA pulou a abertura — coloquei o cumprimento e as boas-vindas na frente.`);
   }
+  // A IA às vezes copia o "[nome]" dos exemplos do prompt: nunca vai para a lead (vira o nome ou sai)
+  { const antesNome = resposta; resposta = semMarcadorDeNome(resposta, primeiroNomeDoContato(telefone)); if (resposta !== antesNome) console.log(`(nome) ${telefone}: a IA escreveu um marcador de nome — troquei pelo nome ou tirei.`); }
   if (sessionId) conversa.sessionId = sessionId;
   conversa.ultimaMensagemEm = agora;
   conversa.transcricao.push({ autor: "aluna", texto: mensagem });
@@ -1729,7 +1732,9 @@ export async function gerarFollowup(
           "Uma lead conversou com você e parou de responder SEM agendar a aula experimental. " +
           "Escreva UMA única mensagem de WhatsApp para retomar a conversa, curta (2 a 3 frases, " +
           "no máximo 3 linhas), elegante e acolhedora — madura, nunca robótica nem infantil. " +
-          "COMECE com uma saudação cordial pelo primeiro nome dela, adequada ao período de agora " +
+          (primeiroNome
+            ? "COMECE com uma saudação cordial pelo primeiro nome dela, adequada ao período de agora "
+            : "COMECE com uma saudação cordial adequada ao período de agora, SEM nome (você não sabe o nome dela; nunca escreva marcadores como [Nome]) ") +
           `(ex.: "${exemploSaud}"), porque pode ter se passado um tempo desde a última conversa. ` +
           "Depois retome o ponto onde a conversa parou. EVITE formalidade e frases longas: nada de " +
           "'estou à disposição', 'ficarei feliz em' ou 'assim que tiver um dia e horário de sua " +
@@ -1753,7 +1758,8 @@ export async function gerarFollowup(
       }),
     );
     registrarUso("followup", MODELO_CONVERSA, resp); // mensagem de retomada
-    return resp.content.filter((b) => b.type === "text").map((b) => (b as Anthropic.TextBlock).text).join("").trim();
+    // nunca sai "[Nome]" para a lead (vira o nome ou sai)
+    return semMarcadorDeNome(resp.content.filter((b) => b.type === "text").map((b) => (b as Anthropic.TextBlock).text).join("").trim(), primeiroNome);
   } catch (e: any) {
     console.log("⚠️  gerarFollowup falhou:", e?.message ?? e);
     return "";
@@ -1935,6 +1941,16 @@ function temTagAluna(telefone: string): boolean {
 // "Ex Aluna" e "Fez aula Experimental" — comparados por chaveTag ("0. Ex Aluna",
 // "FX 5. Fez experimental" etc. caem na mesma chave). Lista vazia = desligado.
 // O contato (como está no contatos.json) pelos últimos 8 dígitos — null se não houver.
+// Marcador de nome que a IA copia dos exemplos ("[Nome]"): nunca vai para a lead — Experimental/src/marcador-nome.js
+export const semMarcadorDeNome: (texto: string, nome?: string) => string = marcadorNome.semMarcadorDeNome;
+// Primeiro nome da lead nos Contatos do painel ("" se não houver ou for genérico, como "Contato 12").
+// Nome todo em maiúsculas (vindo do EVO) fica só com a primeira maiúscula.
+export function primeiroNomeDoContato(telefone: string): string {
+  const n = String(contatoDoTelefone(telefone)?.nome || "").trim();
+  if (!n || /^contato\s*\d*$/i.test(n)) return "";
+  const p = n.split(/\s+/)[0] || "";
+  return p && p === p.toUpperCase() ? p.charAt(0) + p.slice(1).toLowerCase() : p;
+}
 function contatoDoTelefone(telefone: string): any {
   try {
     const ult8 = String(telefone || "").replace(/\D/g, "").slice(-8);
