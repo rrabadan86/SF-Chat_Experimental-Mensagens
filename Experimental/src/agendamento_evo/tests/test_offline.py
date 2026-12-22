@@ -1057,6 +1057,51 @@ def test_fit08_lead_que_ja_existe_no_fitily_sem_nascimento():
     print("test_fit08_lead_que_ja_existe_no_fitily_sem_nascimento OK")
 
 
+def test_tag05_comprou_contrato_para_depois():
+    """TAG-05 (decisão do dono, 22/12/2026): quem COMPROU um contrato que ainda vai começar já
+    pagou — entra na lista "compradas" da foto (com nome e celular) e recebe a tag de aluna."""
+    from datetime import date, timedelta
+    import run_ativas_foto as foto
+    hoje = date(2026, 12, 22)
+    jan, fev = (hoje + timedelta(days=14)).isoformat(), (hoje + timedelta(days=400)).isoformat()
+    nova = {"idMember": 701, "membershipStatus": "inactive", "memberships": [
+        {"name": "SLIMFIT 3X ANUAL", "startDate": jan, "endDate": fev, "membershipStatus": "active"}]}
+    assert foto.comprou_para_depois(nova, hoje) == ["SLIMFIT 3X ANUAL", jan]
+    cancelada = {"idMember": 702, "memberships": [
+        {"name": "SLIMFIT 2X", "startDate": jan, "endDate": fev, "cancelDate": hoje.isoformat()}]}
+    assert foto.comprou_para_depois(cancelada, hoje) is None, "comprou e cancelou: não é aluna"
+    circuito = {"idMember": 703, "memberships": [{"name": "CIRCUITO SLIM", "startDate": jan, "endDate": fev}]}
+    assert foto.comprou_para_depois(circuito, hoje) is None, "só Circuito não é aluna (TAG-03)"
+    antiga = {"idMember": 704, "memberships": [{"name": "SLIMFIT 2X", "startDate": "2025-01-01", "endDate": "2025-06-30"}]}
+    assert foto.comprou_para_depois(antiga, hoje) is None, "ex-aluna sem contrato novo"
+    # a foto inteira (dados do Fitily no formato do EVO, num arquivo à parte): a que comprou para
+    # janeiro entra em "compradas" e nas pessoas com o celular — é por ele que a tag casa
+    import sys, tempfile, shutil, json as _json
+    from evo_agendamento import fitily
+    hj = date.today()
+    ini, fim = hj.replace(day=1).isoformat(), date(hj.year + 1, 12, 31).isoformat()
+    depois = (hj + timedelta(days=20)).isoformat()
+    itens = [{"id": "F1", "evoId": 501, "name": "Ana Lima", "phoneE164": "+5561999990001", "personStatus": "ativa",
+              "contracts": [{"planName": "SLIMFIT 3X", "startDate": ini, "endDate": fim}]},
+             {"id": "F9", "evoId": 509, "name": "Clara Comprou", "phoneE164": "+5562982942222", "personStatus": "ativa",
+              "contracts": [{"planName": "SLIMFIT 2X", "startDate": depois, "endDate": fim}]}]
+    arq_real, argv, alunas = foto.ARQ, sys.argv, fitily.alunas
+    pasta = tempfile.mkdtemp(prefix="sf-")
+    try:
+        fitily.alunas = lambda *_a, **_k: itens
+        saida = os.path.join(pasta, "foto.json")
+        sys.argv = ["run_ativas_foto.py", "--fitily", "--saida", saida]
+        foto.main()
+        h = _json.load(open(saida, encoding="utf-8"))
+        assert h["ultimo"]["ids"] == ["501"], "quem comprou para depois não entra nas ativas do relatório"
+        assert h["compradas"] == {"509": ["SLIMFIT 2X", depois]}, h.get("compradas")
+        assert h["pessoas"]["509"]["tel"] == "5562982942222", h["pessoas"].get("509")
+    finally:
+        foto.ARQ, sys.argv, fitily.alunas = arq_real, argv, alunas
+        shutil.rmtree(pasta, ignore_errors=True)
+    print("test_tag05_comprou_contrato_para_depois OK")
+
+
 if __name__ == "__main__":
     test_util()
     test_parse_when_ptbr()
@@ -1087,4 +1132,5 @@ if __name__ == "__main__":
     test_fit07_ensaio_foto_do_fitily_so_no_arquivo_a_parte()
     test_fit08_migracao_das_experimentais_futuras()
     test_fit08_lead_que_ja_existe_no_fitily_sem_nascimento()
+    test_tag05_comprou_contrato_para_depois()
     print("\nTodos os testes offline passaram. ✅")

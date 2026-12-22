@@ -56,7 +56,9 @@ function conferir({ hist, mapa, tagAluna = '0. Aluna' }) {
     }
     const ide = x.c.idEvo ? String(x.c.idEvo) : '';
     let motivo = 'não está entre as ativas do relatório — confira o contrato no EVO';
-    if (ide && fora[ide]) {
+    const cp = ide && hist.compradas && hist.compradas[ide];
+    if (cp) motivo = `comprou o contrato ${cp[0] || ''} que começa em ${fmtD(cp[1]) || 'breve'} — já tem a tag (TAG-05); o relatório conta quando começar`.replace('contrato  que', 'contrato que');
+    else if (ide && fora[ide]) {
       const [m, contrato] = fora[ide];
       if (m === 'ignorado') motivo = /(^|[^a-z0-9])vip/.test(semAcento(contrato)) ? `contrato VIP (${contrato}) — o relatório não conta VIP; a tag conta` : `contrato ${contrato || 'fora do método'} — o relatório não conta`;
       else if (m === 'fila') motivo = `só tem renovação na fila (${contrato || 'começa depois'}) — o relatório ainda não conta`;

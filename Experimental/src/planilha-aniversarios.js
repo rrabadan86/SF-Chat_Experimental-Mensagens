@@ -447,6 +447,35 @@ async function lerTabelaDom(page) {
   });
 }
 
+// TAG-05: antes de etiquetar, relê a lista do EVO (API, poucas chamadas) para pegar quem COMPROU hoje
+// um contrato que ainda vai começar — a foto da madrugada não tem quem comprou de manhã. Falhou?
+// Fica a foto da madrugada (best-effort, nunca derruba a leitura).
+function atualizarFotoAtivas() {
+  return new Promise((fim) => {
+    try {
+      const dir = path.resolve(__dirname, 'agendamento_evo');
+      const venv = path.join(dir, '.venv', 'bin', 'python');
+      let py = process.env.PYTHON_BIN || 'python3';
+      try { if (fs.existsSync(venv)) py = venv; } catch (_) {}
+      require('child_process').execFile(py, [path.join(dir, 'run_ativas_foto.py'), '--nomes', '40', '--tempo', '120'], { cwd: dir, timeout: 300000 }, (err, stdout, stderr) => {
+        const out = String(stdout || stderr || '').trim().split('\n').pop();
+        console.log(err ? `   ⚠️  Não reli as alunas ativas agora (fica a leitura da madrugada): ${out || (err && err.message)}` : `   👥 ${out}`);
+        fim();
+      });
+    } catch (e) { console.log('   ⚠️  Não reli as alunas ativas agora:', e && e.message); fim(); }
+  });
+}
+// As ativas + quem comprou para começar depois (só para as etiquetas — a planilha segue só com as ativas).
+function comCompradas(alunas) {
+  let extra = [];
+  try { extra = require('./auto-tag-alunas').compradasDaFoto(); } catch (_) {}
+  const ids = new Set((alunas || []).map((a) => String(a.id)));
+  const l8 = new Set((alunas || []).map((a) => String(a.telefone || '').replace(/\D/g, '').slice(-8)).filter(Boolean));
+  const novas = extra.filter((x) => !ids.has(String(x.id)) && !(x.telefone && l8.has(x.telefone.slice(-8))));
+  if (novas.length) console.log(`   🛒 ${novas.length} comprou contrato que ainda vai começar — também recebe a tag de aluna (TAG-05): ${novas.map((x) => x.nome || x.id).slice(0, 10).join(', ')}`);
+  return (alunas || []).concat(novas);
+}
+
 async function runPlanilhaAniversarios() {
   console.log('\n╔═══════════════════════════════════════════════════╗');
   console.log('║   PLANILHA — Alunas ativas & aniversários         ║');
@@ -468,7 +497,7 @@ async function runPlanilhaAniversarios() {
 
   if (DRY) {
     console.log('\n🧪 Modo --dry: NADA foi escrito na planilha.');
-    try { _logAutoTag(require('./auto-tag-alunas').sincronizarTags(alunas, { dry: true })); }
+    try { _logAutoTag(require('./auto-tag-alunas').sincronizarTags(comCompradas(alunas), { dry: true })); }
     catch (e) { console.log('   ⚠️ auto-tag (dry) pulada:', e && e.message); }
     return { alunas: alunas.length };
   }
@@ -486,7 +515,8 @@ async function runPlanilhaAniversarios() {
   catch (e) { erroPlanilha = e; console.log('\n⚠️  Planilha do Google não foi atualizada:', e && e.message); }
   // Auto-tag "0. Aluna" / "0. Ex Aluna" no CRM da SoFIA (só se ligado no painel).
   let at = null;
-  try { at = require('./auto-tag-alunas').sincronizarTags(alunas, { dry: false }); _logAutoTag(at); if (res && typeof res === 'object') res.autoTag = at; }
+  await atualizarFotoAtivas(); // TAG-05: quem comprou hoje para começar depois
+  try { at = require('./auto-tag-alunas').sincronizarTags(comCompradas(alunas), { dry: false }); _logAutoTag(at); if (res && typeof res === 'object') res.autoTag = at; }
   catch (e) { console.log('   ⚠️ auto-tag pulada:', e && e.message); }
   if (erroPlanilha) {
     if (at && !at.desligado) erroPlanilha.message = `${erroPlanilha.message} (as tags Aluna/Ex-aluna foram atualizadas mesmo assim)`;
