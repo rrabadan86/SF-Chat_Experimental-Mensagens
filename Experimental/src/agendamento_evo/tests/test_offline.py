@@ -1083,7 +1083,7 @@ def test_tag05_comprou_contrato_para_depois():
     depois = (hj + timedelta(days=20)).isoformat()
     itens = [{"id": "F1", "evoId": 501, "name": "Ana Lima", "phoneE164": "+5561999990001", "personStatus": "ativa",
               "contracts": [{"planName": "SLIMFIT 3X", "startDate": ini, "endDate": fim}]},
-             {"id": "F9", "evoId": 509, "name": "Clara Comprou", "phoneE164": "+5562982942222", "personStatus": "ativa",
+             {"id": "F9", "evoId": 509, "name": "Clara Comprou", "phoneE164": "+5562999990009", "personStatus": "ativa",
               "contracts": [{"planName": "SLIMFIT 2X", "startDate": depois, "endDate": fim}]}]
     arq_real, argv, alunas = foto.ARQ, sys.argv, fitily.alunas
     pasta = tempfile.mkdtemp(prefix="sf-")
@@ -1095,7 +1095,7 @@ def test_tag05_comprou_contrato_para_depois():
         h = _json.load(open(saida, encoding="utf-8"))
         assert h["ultimo"]["ids"] == ["501"], "quem comprou para depois não entra nas ativas do relatório"
         assert h["compradas"] == {"509": ["SLIMFIT 2X", depois]}, h.get("compradas")
-        assert h["pessoas"]["509"]["tel"] == "5562982942222", h["pessoas"].get("509")
+        assert h["pessoas"]["509"]["tel"] == "5562999990009", h["pessoas"].get("509")
     finally:
         foto.ARQ, sys.argv, fitily.alunas = arq_real, argv, alunas
         shutil.rmtree(pasta, ignore_errors=True)
