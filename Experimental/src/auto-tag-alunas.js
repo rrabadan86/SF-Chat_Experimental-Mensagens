@@ -60,6 +60,24 @@ function lerAtivasHistorico() {
   try { return JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'data', 'alunas-ativas-historico.json'), 'utf8')) || {}; } catch (_) { return {}; }
 }
 
+// TAG-05 (decisão do dono, 22/12/2026): quem COMPROU um contrato que ainda vai começar já pagou —
+// já é aluna. A leitura das ativas do EVO (run_ativas_foto.py) separa essas pessoas em "compradas",
+// com nome e celular. Devolve [{ id, nome, telefone, comprada: [contrato, início] }] — só com a foto
+// de hoje ou de ontem (foto velha não diz quem comprou agora; sem ela, nada a somar).
+function compradasDaFoto({ foto = null, hoje = require('./relogio').hojeSP() } = {}) {
+  const h = foto || lerAtivasHistorico();
+  const dia = (h.ultimo && h.ultimo.dia) || '';
+  const d = new Date(hoje + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1);
+  if (!dia || dia < d.toISOString().slice(0, 10)) return [];
+  const pes = h.pessoas || {}, tels = h.tels || {}, out = [];
+  for (const [id, cp] of Object.entries(h.compradas || {})) {
+    const p = pes[id] || {};
+    const telefone = String(p.tel || tels[id] || '').replace(/\D/g, '');
+    out.push({ id, nome: String(p.n || ''), telefone, comprada: Array.isArray(cp) ? cp : [] });
+  }
+  return out;
+}
+
 function ler() {
   let o = {};
   try { const p = JSON.parse(fs.readFileSync(ARQ, 'utf8')); if (p && typeof p === 'object') o = p; } catch (_) {}
@@ -246,7 +264,7 @@ function limparDuplicatas({ dry = true } = {}) {
   return acoes;
 }
 
-module.exports = { soCircuito, lerAtivasHistorico, ler, gravar, sincronizarTags, limparDuplicatas, ultimaSincronizacao, ultimoResultado, PADRAO };
+module.exports = { soCircuito, lerAtivasHistorico, compradasDaFoto, ler, gravar, sincronizarTags, limparDuplicatas, ultimaSincronizacao, ultimoResultado, PADRAO };
 
 // CLI de limpeza de duplicatas: node src/auto-tag-alunas.js --limpar [--run]
 if (require.main === module) {

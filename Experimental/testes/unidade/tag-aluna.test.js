@@ -74,3 +74,36 @@ test('TAG-04 loja nova: o instalador liga as Alunas/Ex-alunas automáticas (0. A
     assert.deepStrictEqual(amb.req('auto-tag-alunas').ler(), { on: true, tagAluna: '0. Aluna', tagExAluna: '0. Ex Aluna' });
   } finally { amb.limpar(); }
 });
+
+test('TAG-05 comprou contrato que ainda vai começar: recebe "0. Aluna" no dia da compra (já pagou); foto velha não soma ninguém', () => {
+  const fs = require('fs');
+  const { ambienteIsolado } = require('../ajuda');
+  const amb = ambienteIsolado();
+  try {
+    const hoje = '2026-12-22';
+    const foto = { ultimo: { dia: hoje, ids: ['1'] }, compradas: { 709: ['SLIMFIT 2X', '2027-01-05'] },
+      pessoas: { 1: { n: 'Bia Ativa', tel: '5562999990001' }, 709: { n: 'Carla Teste Exemplo', tel: '5562999990009' } } };
+    const at = amb.req('auto-tag-alunas');
+    assert.deepStrictEqual(at.compradasDaFoto({ foto, hoje }), [{ id: '709', nome: 'Carla Teste Exemplo', telefone: '5562999990009', comprada: ['SLIMFIT 2X', '2027-01-05'] }]);
+    assert.deepStrictEqual(at.compradasDaFoto({ foto: { ...foto, ultimo: { dia: '2026-12-10', ids: [] } }, hoje }), [], 'foto antiga: não diz quem comprou agora');
+    // a sincronização dá a tag a quem comprou (o contato está sem o 9)
+    amb.gravarData('auto-tag-alunas.json', { on: true, tagAluna: '0. Aluna', tagExAluna: '0. Ex Aluna' });
+    const contatos = amb.req('contatos');
+    contatos.adicionarTag('556299990009', 'Carla Teste Exemplo', 'FX - 5. Fez Aula Experimental');
+    contatos.adicionarTag('5562999990001', 'Bia Ativa', '0. Aluna');
+    const r = at.sincronizarTags([{ id: '1', nome: 'Bia Ativa', telefone: '5562999990001' }].concat(at.compradasDaFoto({ foto, hoje })));
+    assert.ok(!r.erro && !r.abortado, JSON.stringify(r));
+    assert.ok(contatos.acharPorTel('556299990009').contato.tags.includes('0. Aluna'), 'comprou para janeiro: já é aluna');
+    // a leitura das 14h relê a foto antes de etiquetar e soma quem comprou (só nas etiquetas, não na planilha)
+    const src = fs.readFileSync(path.join(SRC, 'planilha-aniversarios.js'), 'utf8');
+    assert.match(src, /await atualizarFotoAtivas\(\); \/\/ TAG-05[^\n]*\n\s*try \{ at = require\('\.\/auto-tag-alunas'\)\.sincronizarTags\(comCompradas\(alunas\), \{ dry: false \}\);/);
+    assert.match(src, /'run_ativas_foto\.py'\), '--nomes', '40', '--tempo', '120'\]/);
+    assert.match(src, /sincronizarTags\(comCompradas\(alunas\), \{ dry: true \}\)/);
+  } finally { amb.limpar(); }
+});
+
+test('TAG-05 conferência: quem comprou para começar depois aparece com o motivo (tem a tag, o relatório ainda não conta)', () => {
+  const hist = { ultimo: { dia: '2026-12-22', ids: [] }, compradas: { 709: ['SLIMFIT 2X', '2027-01-05'] }, pessoas: {} };
+  const r = conferir({ hist, mapa: { 556299990009: { nome: 'Carla', tags: ['0. Aluna'], idEvo: '709' } }, tagAluna: '0. Aluna' });
+  assert.match(r.soTag[0].motivo, /comprou o contrato SLIMFIT 2X que começa em 05\/01 — já tem a tag \(TAG-05\)/);
+});

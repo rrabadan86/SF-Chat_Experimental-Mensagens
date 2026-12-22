@@ -26,16 +26,16 @@ o teste que a garante e a cobertura.
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
 | SoFIA | 22 | 2 | 18 | 2 | 0 |
 | EVO e aula experimental | 24 | 14 | 3 | 7 | 0 |
-| Indicadores e tags | 12 | 11 | 0 | 1 | 0 |
+| Indicadores e tags | 13 | 12 | 0 | 1 | 0 |
 | Dados e segredos | 8 | 5 | 1 | 0 | 2 |
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 13 | 3 | 6 | 1 | 3 |
 | Testes | 10 | 6 | 0 | 0 | 4 |
-| **Total** | 149 | 72 | 43 | 21 | 13 |
+| **Total** | 150 | 73 | 43 | 21 | 13 |
 
-Regras de código (sem as de processo): **115 de 136** com teste (72 inteiras, 43 em parte); **21** sem teste.
+Regras de código (sem as de processo): **116 de 137** com teste (73 inteiras, 43 em parte); **21** sem teste.
 
-Testes: 319 no total, 278 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
+Testes: 322 no total, 281 ligados a uma regra. Os outros 41 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (13).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -181,6 +181,7 @@ Testes: 319 no total, 278 ligados a uma regra. Os outros 41 conferem funções q
 | TAG-02 | Presença semanal: "Fez aula" / "sem presença" | `comparecimento.js` | — | ❌ |
 | TAG-03 | Tag "0. Aluna" tira quem é só de Circuito (VIP fica); conferência tag × relatório | `auto-tag-alunas.js`, `planilha-aniversarios.js`, `conferencia-tag-aluna.js`, `painel-indicadores.js`, `agendamento_evo/run_ativas_foto.py` | `tag-aluna.test.js` › TAG-03 tag 0. Aluna<br>`tag-aluna.test.js` › TAG-03 conferência | ✅ |
 | TAG-04 | Loja nova sai com Alunas/Ex-alunas automáticas ligada | `setup-novo-studio.sh`, `auto-tag-alunas.js` | `tag-aluna.test.js` › TAG-04 loja nova | ✅ |
+| TAG-05 | Comprou contrato que ainda vai começar = "0. Aluna" no dia da compra | `agendamento_evo/run_ativas_foto.py`, `auto-tag-alunas.js`, `planilha-aniversarios.js`, `conferencia-tag-aluna.js` | `tag-aluna.test.js` › TAG-05 comprou contrato<br>`tag-aluna.test.js` › TAG-05 conferência<br>`test_offline.py` › test_tag05_comprou_contrato_para_depois | ✅ |
 
 ## Dados e segredos (`dados-e-segredos.md`)
 

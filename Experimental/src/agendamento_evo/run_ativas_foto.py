@@ -80,6 +80,18 @@ def _st(x):
     return str((x or {}).get("membershipStatus") or "").strip().lower()
 
 
+def comprou_para_depois(m, hoje):
+    """TAG-05 (decisão do dono, 22/12/2026): (contrato, início) do contrato que ela COMPROU e
+    ainda não começou — já pagou, então já é aluna. None se não houver (ou se foi cancelado)."""
+    fut = [x for x in (m.get("memberships") or [])
+           if not ignorado(x) and _d(x.get("startDate")) and _d(x.get("startDate")) > hoje
+           and not _d(x.get("cancelDate")) and _st(x) not in ("canceled", "cancelled")]
+    if not fut:
+        return None
+    fut.sort(key=lambda x: str(x.get("startDate")))
+    return [(fut[0].get("name") or "").strip(), str(fut[0].get("startDate"))[:10]]
+
+
 def contrato_vigente(m, hoje):
     """(motivo, contrato, trancada, fila) de uma cliente com status ativo/trancado.
     motivo: "conta" | "ignorado" (só circuito) | "fila" (só contrato que ainda não
@@ -295,6 +307,17 @@ def main():
     dias[dia] = {"ativas": len(ativas), "trancadas": len(trancadas), "entraram": entraram, "sairam": sairam}
     h["dias"] = dict(sorted(dias.items()))
     h["ultimo"] = {"dia": dia, "ids": sorted(ativas)}
+    # TAG-05: quem comprou um contrato que ainda vai começar (sem nenhum vigente) — a tag "0. Aluna"
+    # entra já (a lista sai daqui, com nome e celular, para a leitura das alunas ativas)
+    compradas = {}
+    for m in todos:
+        idm = m.get("idMember")
+        if idm is None or str(idm) in ativas:
+            continue
+        cp = comprou_para_depois(m, hoje)
+        if cp:
+            compradas[str(idm)] = cp
+    h["compradas"] = compradas
     h["ignorados"] = {"regra": IGNORAR, "so_ignorado": so_ignorado, "so_fila": fora["fila"], "sem_vigente": fora["sem"], "ids": fora_ids}
     por_id = {}
     try:
@@ -319,7 +342,7 @@ def main():
                 continue
             k = str(idm)
             iv, cs = por_id.get(k) or ([], [])
-            if not iv and k not in ativas:
+            if not iv and k not in ativas and k not in compradas:
                 continue
             p = {"n": nomes.get(k) or str(m.get("firstName") or "").strip() or f"id {k}", "iv": iv, "cs": cs}
             if k in nomes:
@@ -364,7 +387,7 @@ def main():
     # ativas, depois as ex-alunas que saíram mais recentemente — até --nomes ou --tempo.
     pes = h["pessoas"]
     fila = [k for k in pes if k not in nomes]
-    fila = [k for k in fila if k in ativas] + sorted((k for k in fila if k not in ativas),
+    fila = [k for k in fila if k in ativas or k in compradas] + sorted((k for k in fila if k not in ativas and k not in compradas),
                                                      key=lambda k: pes[k]["iv"][-1][1] if pes[k]["iv"] else "", reverse=True)
     buscados, falhas, t0 = 0, 0, datetime.now()
     for idm in fila:
@@ -392,7 +415,8 @@ def main():
     pes = h["pessoas"]
     # … e de quem está ATIVA com o contrato vencendo nos próximos 3 dias (aviso "vence hoje").
     ate3 = (hoje + timedelta(days=3)).isoformat()
-    sem_tel = [k for k in pes if k not in tels and pes[k]["iv"] and (
+    # (e de quem comprou um contrato que ainda vai começar: a tag "0. Aluna" casa pelo celular — TAG-05)
+    sem_tel = [k for k in pes if k not in tels and k in compradas] + [k for k in pes if k not in tels and k not in compradas and pes[k]["iv"] and (
         (k not in ativas and pes[k]["iv"][-1][1] >= corte) or
         (k in ativas and any(c[3:4] and c[3] and hoje.isoformat() <= c[3] <= ate3 for c in pes[k].get("cs") or [])))]
     falhas_t = 0
@@ -418,6 +442,8 @@ def main():
     ign = f" · {ign} ignorada(s) por só ter contrato {' ou '.join(IGNORAR)}" if ign else ""
     if fora["fila"]:
         ign += f" · {fora['fila']} fora por só ter contrato na fila (ainda não começou)"
+    if compradas:
+        ign += f" · {len(compradas)} comprou contrato que ainda vai começar (já recebem a tag de aluna)"
     nm = (f" · faltam {sem_nome} nomes completos de ativas" if sem_nome else "") + \
          (f" · {sem_nome_total} nomes de ex-alunas ainda por buscar (vêm aos poucos, de madrugada)" if sem_nome_total > sem_nome else "")
     print(f"foto de alunas ativas {dia}: {len(ativas)} ativas ({len(trancadas)} trancadas){ign}{extra}{hist}{nm}")

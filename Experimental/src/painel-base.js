@@ -1267,7 +1267,11 @@ ${corpo}
           var marcaI=function(){ var lim=160, atual=secsI[0]; secsI.forEach(function(d){ if(d.getBoundingClientRect().top<=lim) atual=d; });
             secsI.forEach(function(d){ d.__ind.classList.toggle('on', d===atual); }); };
           marcaI(); window.addEventListener('scroll',marcaI,{passive:true});
-          secsI.forEach(function(d){ d.addEventListener('toggle',function(){ posI();
+          // As seções que já vêm abertas ao carregar disparam um "toggle" logo depois: esse primeiro
+          // aviso não fecha as outras. Sem isto, no celular elas se fechavam sozinhas ao abrir a tela e a
+          // tela gravava "fechada" (na visita seguinte a seção aparecia fechada sem ninguém ter clicado).
+          secsI.forEach(function(d){ d.__iniAberta=d.open; d.addEventListener('toggle',function(){ posI();
+            if(d.__iniAberta){ d.__iniAberta=false; if(d.open) return; }
             if(d.open && window.matchMedia('(max-width:760px)').matches) secsI.forEach(function(o){ if(o!==d && o.open) o.open=false; }); }); });
         }
       }
