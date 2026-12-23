@@ -505,6 +505,10 @@ def _compute_slots(days):
     # ~15s (em vez de segurar 30s), então a grade degrada rápido em vez de
     # empurrar o cálculo para além do timeout do gunicorn. FORM_EVO_TIMEOUT=0
     # usa o padrão global (EVO_TIMEOUT).
+    # Unidade no Fitily (FIT-02): a grade vem de lá. Não abrir o EVO — loja que já
+    # nasceu no Fitily não tem EVO_DNS/EVO_TOKEN e a tela ficava em "Preparando…".
+    if fitily.ativo():
+        return available_slots(days=days, max_ocupacao=FORM_MAX_OCUPACAO)
     _to = int(os.getenv("FORM_EVO_TIMEOUT", "15") or 0) or None
     return available_slots(days=days, max_ocupacao=FORM_MAX_OCUPACAO,
                            evo=EvoClient(timeout=_to))
