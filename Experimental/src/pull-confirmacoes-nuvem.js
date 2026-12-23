@@ -36,7 +36,7 @@ function _loadState() {
   catch { return new Set(); }
 }
 function _saveState(set) {
-  try { fs.writeFileSync(STATE_FILE, JSON.stringify([...set]), 'utf8'); }
+  try { require('./gravar-inteiro').gravarInteiro(STATE_FILE, JSON.stringify([...set])); }
   catch (e) { console.log('[bridge] aviso: não consegui salvar estado:', e.message); }
 }
 

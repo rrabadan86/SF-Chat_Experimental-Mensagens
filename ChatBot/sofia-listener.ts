@@ -27,6 +27,7 @@ import QRCode from "qrcode";
 import qrcodeTerminal from "qrcode-terminal";
 import qrTela from "../Experimental/src/wa-qr-tela.js";
 import cacheNavegador from "../Experimental/src/wa-cache-navegador.js";
+import gravacao from "../Experimental/src/gravar-inteiro.js"; // DAD-06: arquivo de estado nunca pela metade
 import travaArquivo from "../Experimental/src/trava-arquivo.js"; // SOF-21: arquivos que os painéis das lojas também gravam
 import sofiaUnidades from "../Experimental/src/sofia-unidades.js"; // SOF-21: a fila de cobrança de cada loja
 import aquecimento from "../Experimental/src/sofia-aquecimento.js"; // SOF-12: número em aquecimento + calma depois de conectar // SOF-08: QR pela tela nova de entrada do WhatsApp Web
@@ -57,12 +58,13 @@ const HEADLESS = process.env.SOFIA_HEADLESS !== "false";
 // Web e o Client.inject estoura em 30s — o processo morre e o pm2 entra em laço
 // de reinício. Por isso conferimos a URL antes de usar (ver versaoFixaUsavel).
 // WA_WEB_VERSION_URL=off desliga o travamento de versão de vez.
+const { gravarInteiro } = gravacao as { gravarInteiro: (arquivo: string, conteudo: string) => void };
 const WEB_VERSION_URL = process.env.WA_WEB_VERSION_URL
   || "https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/2.3000.1046618780-alpha.html";
 const VERSAO_FIXA_DESLIGADA = /^(off|none|nao|não|0)$/i.test(String(WEB_VERSION_URL).trim());
 
 function setStatus(estado: string, qr = "", codigo = "", erro = "") {
-  try { fs.writeFileSync(STATUS_FILE, JSON.stringify({ estado, qr, codigo, ...(erro ? { erro } : {}), atualizadoEm: new Date().toISOString() }), "utf8"); } catch {}
+  try { gravarInteiro(STATUS_FILE, JSON.stringify({ estado, qr, codigo, ...(erro ? { erro } : {}), atualizadoEm: new Date().toISOString() })); } catch {}
 }
 const log = (m: string) => console.log(`[sofia] ${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} ${m}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -447,8 +449,8 @@ function persistirLid() {
   if (lidSalvarTimer) return;
   lidSalvarTimer = setTimeout(() => {
     lidSalvarTimer = null;
-    try { const m: Record<string, { tel: string; em: number }> = {}; for (const [k, v] of lidMap) m[k] = { tel: v, em: Date.now() }; fs.writeFileSync(LID_MAP_FILE, JSON.stringify(m)); } catch {}
-    try { fs.writeFileSync(LID_STATS_FILE, JSON.stringify({ mapeados: lidMap.size, semTel: lidSemTel.size, ultimoSemTelEm, semTelLista: [...lidSemTel].slice(-500), em: Date.now() })); } catch {}
+    try { const m: Record<string, { tel: string; em: number }> = {}; for (const [k, v] of lidMap) m[k] = { tel: v, em: Date.now() }; gravarInteiro(LID_MAP_FILE, JSON.stringify(m)); } catch {}
+    try { gravarInteiro(LID_STATS_FILE, JSON.stringify({ mapeados: lidMap.size, semTel: lidSemTel.size, ultimoSemTelEm, semTelLista: [...lidSemTel].slice(-500), em: Date.now() })); } catch {}
   }, 2000);
 }
 function lembrarLid(lid: string, tel: string) {
@@ -982,7 +984,7 @@ function salvarInbox() {
       }
     } catch { /* arquivo inexistente/ilegível → pode gravar (nada a perder) */ }
   }
-  try { fs.writeFileSync(CONVERSAS_FILE, JSON.stringify(obj), "utf8"); } catch {}
+  try { gravarInteiro(CONVERSAS_FILE, JSON.stringify(obj)); } catch {}
 }
 function agendarSalvarInbox() { if (inboxTimer) return; inboxTimer = setTimeout(() => { inboxTimer = null; salvarInbox(); }, 1500); }
 function registrarInbox(chave: string, jid: string, nome: string, autor: InboxMsg["autor"], texto: string, foto?: string, porNome?: string, tipo?: InboxMsg["tipo"], citacao?: string) {
@@ -1529,7 +1531,7 @@ function salvarHistorico() {
   for (const [k, h] of historico) {
     obj[k] = { nome: h.nome, sessoes: h.sessoes.map((s) => ({ id: s.id, inicioEm: s.inicioEm, fimEm: s.fimEm, nMsgs: s.nMsgs, status: s.status, resumo: s.resumo, resumoPronto: s.resumoPronto })) };
   }
-  try { fs.writeFileSync(HISTORICO_FILE, JSON.stringify(obj), "utf8"); } catch {}
+  try { gravarInteiro(HISTORICO_FILE, JSON.stringify(obj)); } catch {}
 }
 function agendarSalvarHistorico() { if (histTimer) return; histTimer = setTimeout(() => { histTimer = null; salvarHistorico(); }, 1500); }
 
@@ -2116,7 +2118,7 @@ function marcarCobrancaEnviada(idCliente: any, nome: string, tipo: string, arq =
     let o: any = {};
     try { o = JSON.parse(fs.readFileSync(arq, "utf8")) || {}; } catch {}
     o[String(idCliente)] = { em: new Date().toISOString(), nome, tipo, por: "sofia" };
-    fs.writeFileSync(arq, JSON.stringify(o, null, 2), "utf8");
+    gravarInteiro(arq, JSON.stringify(o, null, 2));
   } catch {}
 }
 // Registra a cobrança no Log do painel (💬 WhatsApp → Log). O robô grava o dele
@@ -2673,7 +2675,7 @@ function escreverRascunho(id: string, payload: { texto?: string; variacoes?: str
   const recentes = Object.keys(m).sort((a, b) => (m[b].em - m[a].em)).slice(0, 20);
   const novo: Record<string, RascunhoVal> = {};
   for (const k of recentes) novo[k] = m[k];
-  try { fs.writeFileSync(CAMP_RASCUNHOS, JSON.stringify(novo), "utf8"); } catch {}
+  try { gravarInteiro(CAMP_RASCUNHOS, JSON.stringify(novo)); } catch {}
 }
 let campanhas: Campanha[] = [];
 let campSalvarTimer: ReturnType<typeof setTimeout> | null = null;
@@ -2691,7 +2693,7 @@ function carregarCampanhas() {
     }
   }
 }
-function salvarCampanhas() { try { fs.writeFileSync(CAMP_FILE, JSON.stringify(campanhas), "utf8"); } catch {} }
+function salvarCampanhas() { try { gravarInteiro(CAMP_FILE, JSON.stringify(campanhas)); } catch {} }
 function agendarSalvarCampanhas() { if (campSalvarTimer) return; campSalvarTimer = setTimeout(() => { campSalvarTimer = null; salvarCampanhas(); }, 800); }
 function hojeSP(): string { return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }); }
 // Dia da semana atual no fuso de São Paulo (0=Dom … 6=Sáb).
@@ -2943,6 +2945,7 @@ async function tickCampanha() {
     c.enviados.push({ tel: alvoDest.tel, nome: alvoDest.nome, em: Date.now() });
     c.enviadosHoje++;
     c.falhasSeguidas = 0; // deu certo → zera o contador de falhas seguidas
+    salvarCampanhas(); // ENV-01: anota NA HORA — reiniciar logo depois não manda de novo para ela
     registrarInbox(chaveDoEnvio(alvo, alvoDest.tel), alvo, alvoDest.nome || "", "sofia", (c.fotoArquivo ? "📷 " : "") + variacao); // chave canônica → cai na MESMA conversa da resposta dela
     registrarNaMemoria(chaveDoEnvio(alvo, alvoDest.tel), "sofia", (c.fotoArquivo ? "(com foto) " : "") + variacao, `campanha "${c.nome}"`); // a SoFIA sabe o que ela está respondendo
     log(`campanha "${c.nome}": enviada ${c.enviados.length}/${c.enviados.length + c.pendentes.length} (${alvoDest.tel}).`);

@@ -322,7 +322,7 @@ function salvarOverride(chave, texto) {
   } else {
     atual[chave] = t;
   }
-  fs.writeFileSync(ARQUIVO, JSON.stringify(atual, null, 2), 'utf8');
+  require('./gravar-inteiro').gravarInteiro(ARQUIVO, JSON.stringify(atual, null, 2));
   return atual[chave] || PADROES[chave];
 }
 

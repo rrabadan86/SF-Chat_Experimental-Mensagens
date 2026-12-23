@@ -52,21 +52,21 @@ function lerEnviados() {
   catch { return new Set(); }
 }
 function salvarEnviados(set) {
-  fs.writeFileSync(SENT_DB, JSON.stringify([...set]), 'utf8');
+  require('./gravar-inteiro').gravarInteiro(SENT_DB, JSON.stringify([...set]));
 }
 function lerFalhas() {
   try { return JSON.parse(fs.readFileSync(FAIL_DB, 'utf8')) || {}; }
   catch { return {}; }
 }
 function salvarFalhas(obj) {
-  try { fs.writeFileSync(FAIL_DB, JSON.stringify(obj), 'utf8'); } catch {}
+  try { require('./gravar-inteiro').gravarInteiro(FAIL_DB, JSON.stringify(obj)); } catch {}
 }
 function lerRetidos() {
   try { return JSON.parse(fs.readFileSync(RETIDOS_DB, 'utf8')) || {}; }
   catch { return {}; }
 }
 function salvarRetidos(obj) {
-  try { fs.writeFileSync(RETIDOS_DB, JSON.stringify(obj, null, 2), 'utf8'); } catch {}
+  try { require('./gravar-inteiro').gravarInteiro(RETIDOS_DB, JSON.stringify(obj, null, 2)); } catch {}
 }
 // Guarda a confirmação que falhou em definitivo (com todos os dados) para reenvio
 // posterior — em vez de deixá-la sumir. É idempotente pela chave.

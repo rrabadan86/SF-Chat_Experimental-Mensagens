@@ -16,6 +16,6 @@ paths:
 - **DAD-03** Dado pessoal (contatos, conversas, Slim Club, formulários) e marcadores de "já enviei" ficam só no servidor. Marcador no Git seria sobrescrito numa atualização e o robô reenviaria.
 - **DAD-04** Teste e experimento usam cópia temporária (`ambienteIsolado()`), nunca a `data/` do repositório nem a de um servidor.
 - **DAD-05** O painel grava o `.env` só por `env-arquivo.js` (aspas quando precisa, uma linha, troca atômica e releitura para conferir).
-- **DAD-06** Arquivo de estado novo grava de forma atômica (`.tmp` + `rename`).
+- **DAD-06** Arquivo de estado é trocado de uma vez: use `gravarInteiro(arquivo, texto)` de `Experimental/src/gravar-inteiro.js` (robô, painel e SoFIA), nunca `writeFileSync` direto. Arquivo pela metade é lido como vazio: some a campanha, volta a mandar para quem já recebeu.
 - **DAD-07** A trava `.claude/hooks/bloquear-segredos.js` barra commit/push com segredo ou arquivo proibido (arquivo apagado não conta). Não conta como segredo: valor de exemplo ("exemplo…", só zeros) e, em arquivo de código, valor sem aspas que parece código (`/regra/`, `f.campo`, `funcao(…)`) (decisão do dono, 25/11/2026). Falso alarme: mostrar ao dono e pedir confirmação — nunca contornar.
 - **DAD-08** Variável que o processo recebeu **vazia** (o pm2 guarda o ambiente do dia em que a loja foi ligada) não esconde o valor posto depois no `.env`: `env-arquivo.preencherVazios()` no início do robô (`config.js`) e do painel. Valor preenchido no processo continua valendo.

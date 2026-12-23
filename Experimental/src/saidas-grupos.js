@@ -52,7 +52,7 @@ function salvarDias(v) {
   return n;
 }
 function lerRegistro() { const o = lerJson(REG, {}); return { feitos: o.feitos || {}, ultimo: o.ultimo || null, ultimaAcao: o.ultimaAcao || null, ultimoSim: o.ultimoSim || null }; }
-function gravarRegistro(r) { try { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(REG, JSON.stringify(r, null, 2)); } catch (_) {} }
+function gravarRegistro(r) { try { require('./gravar-inteiro').gravarInteiro(REG, JSON.stringify(r, null, 2)); } catch (_) {} } // troca de uma vez: arquivo pela metade = todas receberiam de novo
 
 /**
  * Quem entra hoje (sem WhatsApp): [{ id, nome, fim, contrato, telefone, motivo }]
@@ -179,6 +179,7 @@ async function runSaidasGrupos({ dry = false, log = console.log } = {}) {
     // Registra (não repete): saiu de algum grupo, ou o Studio não é admin de nenhum.
     if (saiu.length || (naoAdmin && naoAdmin === grupos.length)) {
       reg.feitos[`${x.id}|${x.fim}`] = { em: res.em, nome: x.nome, grupos: saiu.map(g => g.name || g.id), ficou: ficou.map(g => g.name || g.id), enviou };
+      gravarRegistro(reg); // anota NA HORA (ENV-01): job interrompido não manda de novo
     }
     res.tratadas.push({ nome: x.nome, grupos: saiu.map(g => g.name || g.id), ficou: ficou.map(g => g.name || g.id), enviou });
     await sleep(5000);

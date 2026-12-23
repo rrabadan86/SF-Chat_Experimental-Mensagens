@@ -36,9 +36,7 @@ function carregar() {
 }
 function salvar(arr) {
   try {
-    const dir = path.dirname(ARQUIVO);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(ARQUIVO, JSON.stringify(arr.slice(-MAX)), 'utf8');
+    require('./gravar-inteiro').gravarInteiro(ARQUIVO, JSON.stringify(arr.slice(-MAX))); // desligar no meio não apaga o Log
   } catch (_) { /* não é crítico */ }
 }
 
