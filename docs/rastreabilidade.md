@@ -35,7 +35,7 @@ o teste que a garante e a cobertura.
 
 Regras de código (sem as de processo): **122 de 139** com teste (75 inteiras, 47 em parte); **17** sem teste.
 
-Testes: 346 no total, 302 ligados a uma regra. Os outros 44 conferem funções que ainda não têm regra com código: `backup.test.js` (1), `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (4), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (14).
+Testes: 347 no total, 303 ligados a uma regra. Os outros 44 conferem funções que ainda não têm regra com código: `backup.test.js` (1), `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (4), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (14).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -93,7 +93,7 @@ Testes: 346 no total, 302 ligados a uma regra. Os outros 44 conferem funções q
 | PAI-12 | Usuário criado/redefinido cria a própria senha no primeiro acesso | `usuarios.js`, `painel-mensagens.js`, `painel-publicas.js` | `trocar-senha.test.js` › PAI-12 primeiro acesso<br>`sessao-senha.test.js` › PAI-05 PAI-12 senha redefinida | ✅ |
 | PAI-13 | Log de envios de hoje mostra os envios automáticos com problema (mesma lista da Saúde) | `envios-auto.js`, `painel-whatsapp.js`, `painel-indicadores.js` | `envios-auto.test.js` › PAI-13 envios automáticos com problema<br>`envios-auto.test.js` › PAI-13 todo ▶️ Rodar agora | ✅ |
 | PAI-14 | Slim Club desligado na unidade (`SLIMCLUB_DESLIGADO=1`): sem aba e páginas com 404 | `slimclub.js`, `painel-mensagens.js`, `painel-base.js` | `slimclub-desligado.test.js` › PAI-14 Slim Club desligado | ✅ |
-| PAI-15 | Menu lateral (`PAINEL_MENU_LATERAL=1`): mesmas telas e permissões, grupo da tela atual aberto | `painel-base.js` | `menu-lateral.test.js` › PAI-15 menu lateral | ✅ |
+| PAI-15 | Menu lateral (`PAINEL_MENU_LATERAL=1`): mesmas telas e permissões, grupo da tela atual aberto | `painel-base.js`, `setup-novo-studio.sh` | `menu-lateral.test.js` › PAI-15 menu lateral<br>`menu-lateral.test.js` › PAI-15 loja nova já nasce com o menu lateral | ✅ |
 | PAI-16 | Log de envios: envios automáticos que rodaram no dia, com quantas mensagens saíram ou "nada a enviar" e o motivo | `jobs-resultado.js`, `scheduler.js`, `painel-whatsapp.js` | `jobs-resultado.test.js` › PAI-16 envios que rodaram: anota<br>`jobs-resultado.test.js` › PAI-16 envios que rodaram: o scheduler | ✅ |
 | PAI-17 | Trocar de unidade: só as unidades liberadas no cadastro; entrada sem senha por bilhete assinado com a chave da rede | `troca-unidade.js`, `painel-troca-unidade.js`, `painel-mensagens.js`, `painel-perfis.js`, `usuarios.js`, `painel-base.js` | `troca-unidade.test.js` › PAI-17 bilhete<br>`troca-unidade.test.js` › PAI-17 trocar de unidade<br>`troca-unidade.test.js` › PAI-17 painel | ✅ |
 

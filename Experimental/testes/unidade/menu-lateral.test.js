@@ -74,3 +74,9 @@ test('PAI-15 menu lateral: mesmas telas e permissões do menu de abas, grupo da 
     assert.deepStrictEqual(falhas, [], falhas.join('\n') + '\n' + log.slice(-800));
   } finally { if (painel) painel.kill(); amb.limpar(); }
 });
+
+test('PAI-15 loja nova já nasce com o menu lateral ligado (instalador)', () => {
+  const sh = fs.readFileSync(path.resolve(__dirname, '..', '..', 'setup-novo-studio.sh'), 'utf8');
+  const modelo = sh.slice(sh.indexOf('cat > "$EXP_DIR/.env" <<EOF'));
+  assert.match(modelo.slice(0, modelo.indexOf('\nEOF\n')), /^PAINEL_MENU_LATERAL=1$/m);
+});

@@ -864,6 +864,8 @@ PAINEL_HOST=127.0.0.1
 PAINEL_USER=admin
 PAINEL_SENHA=$SENHA_SUGERIDA
 PAINEL_SESSAO_SEGREDO=$SEG_PAINEL
+# Visual com o menu à esquerda (PAI-15). Apague a linha e reinicie o painel para voltar ao menu de abas:
+PAINEL_MENU_LATERAL=1
 # Duração da sessão de login, em dias (padrão 30):
 # PAINEL_SESSAO_DIAS=30
 
