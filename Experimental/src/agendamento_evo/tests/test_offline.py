@@ -807,6 +807,39 @@ def test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada():
     print("test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada OK")
 
 
+def test_fit06_grade_do_formulario_em_loja_que_nasceu_no_fitily():
+    """FIT-06: loja sem EVO (nem EVO_DNS/EVO_TOKEN) calcula a grade do formulário pelo Fitily, sem abrir o EVO."""
+    try:
+        import flask  # noqa: F401
+    except ImportError:
+        print("test_fit06_grade_do_formulario_em_loja_que_nasceu_no_fitily PULADO (sem flask)")
+        return
+    import importlib
+    os.environ["FORM_WARMER"] = "0"
+    app = importlib.import_module("formulario_web.app")
+    from evo_agendamento import fitily
+    ant = fitily.ativo, fitily.slots, app.EvoClient
+    chamou_evo = []
+
+    def _evo(*a, **k):
+        chamou_evo.append(1)
+        raise RuntimeError("EVO_DNS e EVO_TOKEN são obrigatórios (Basic auth).")
+    try:
+        app.EvoClient = _evo
+        fitily.slots = lambda **k: [{"date": "2026-12-28", "time": "07:00", "disponivel": True}]
+        fitily.ativo = lambda: True
+        assert app._compute_slots(4)[0]["time"] == "07:00" and not chamou_evo
+        fitily.ativo = lambda: False              # loja no EVO: continua abrindo o EVO
+        try:
+            app._compute_slots(4)
+            raise AssertionError("devia ter usado o EVO")
+        except RuntimeError:
+            assert chamou_evo == [1]
+    finally:
+        fitily.ativo, fitily.slots, app.EvoClient = ant
+    print("test_fit06_grade_do_formulario_em_loja_que_nasceu_no_fitily OK")
+
+
 def test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo():
     """FIT-07: as alunas do Fitily viram a lista /members do EVO e passam pelas mesmas contas
     da foto das ativas: id = número do EVO (ou o do Fitily), trancada conta, ex-aluna não,
@@ -1209,6 +1242,7 @@ if __name__ == "__main__":
     test_fit06_respostas_do_fitily()
     test_fit06_age01_no_fitily_pelo_nosso_log()
     test_fit06_orquestrador_usa_o_fitily_so_depois_da_virada()
+    test_fit06_grade_do_formulario_em_loja_que_nasceu_no_fitily()
     test_fit07_foto_das_ativas_pelo_fitily_no_formato_do_evo()
     test_fit07_grade_do_circuito_no_express_sem_evo()
     test_fit07_ensaio_foto_do_fitily_so_no_arquivo_a_parte()
