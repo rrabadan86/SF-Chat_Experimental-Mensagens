@@ -201,8 +201,22 @@ function gravarAgruparSeg(s) {
 }
 
 // ── mídias (URLs de imagens de preços/grade) ────────────────────────────────
+// SOF-21: no painel da loja que NÃO é a principal (SoFIA de duas lojas), as imagens e os links
+// da grade e dos preços são os DESTA loja (sofia-unidades.json). Antes o painel da 2ª loja
+// gravava nos da SoFIA principal e trocava a grade da outra loja (Asa Norte, 23/12/2026).
+// → null (loja principal ou SoFIA de uma loja) | { unidade } (unidade null = não sei qual é esta loja)
+function lojaDasMidias() {
+  try { const m = require('./sofia-unidades').modoPainel(); if (m.compartilhada && !m.principal) return m; } catch (_) {}
+  return null;
+}
 function lerMidias() {
   const d = { grade_imagem: '', grade_link: '', precos_imagem: '', precos_link: '' };
+  const loja = lojaDasMidias();
+  if (loja) {
+    const u = loja.unidade && require('./sofia-unidades').paraEdicao().find((x) => x.id === loja.unidade.id);
+    for (const k of Object.keys(d)) d[k] = String((u && u.midias && u.midias[k]) || '').trim();
+    return d;
+  }
   for (const l of ler(F.midias).split('\n')) {
     const i = l.indexOf('=');
     if (i > 0) { const k = l.slice(0, i).trim(); if (k in d) d[k] = l.slice(i + 1).trim(); }
@@ -210,6 +224,12 @@ function lerMidias() {
   return d;
 }
 function gravarMidias(m) {
+  const loja = lojaDasMidias();
+  if (loja) {
+    if (!loja.unidade) throw new Error('Não sei qual é esta loja entre as unidades da SoFIA — as imagens não foram salvas.');
+    require('./sofia-unidades').salvarMidiasDa(loja.unidade.id, m || {});
+    return;
+  }
   const txt = 'grade_imagem=' + (m.grade_imagem || '') + '\n'
     + 'grade_link=' + (m.grade_link || '') + '\n'
     + 'precos_imagem=' + (m.precos_imagem || '') + '\n'
@@ -226,7 +246,9 @@ function salvarMidiaImagem(campo, dataUrl) {
   if (!m) throw new Error('Imagem inválida (envie um arquivo de imagem).');
   let ext = (m[1].split('/')[1] || 'jpg').toLowerCase().replace('jpeg', 'jpg');
   if (!/^[a-z0-9]+$/.test(ext)) ext = 'jpg';
-  const dir = path.join(DIR, 'midias');
+  const loja = lojaDasMidias();
+  if (loja && !loja.unidade) throw new Error('Não sei qual é esta loja entre as unidades da SoFIA — a imagem não foi salva.');
+  const dir = path.join(DIR, loja ? 'midias-' + loja.unidade.id : 'midias');   // cada loja na sua pasta
   try { if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true }); } catch (_) {}
   // remove versões anteriores desse campo (qualquer extensão) → substitui de verdade
   try { for (const f of fs.readdirSync(dir)) { if (f.startsWith(campo + '.')) { try { fs.unlinkSync(path.join(dir, f)); } catch (_) {} } } } catch (_) {}
@@ -1221,5 +1243,5 @@ module.exports = {
   lerCusto, lerCustoPorConversa, lerCustoPorTipo, lerCustoLimite, gravarCustoLimite, lerAvisoHumano, gravarAvisoHumano, PALAVRAS_HUMANO_PADRAO, lerAtencao, setAtencao,
   lerPausaMin, gravarPausaMin, lerSessaoHoras, gravarSessaoHoras, lerHealthMin, gravarHealthMin, lerAgruparSeg, gravarAgruparSeg, lerQuietoCfg, gravarQuietoCfg, lerInboxDias, gravarInboxDias, lerRitmo, gravarRitmo, waStatus,
   conversas, historico, consumirAgendamentos, gravarRegras, consumirEventos, enfileirarAviso, enfileirarResposta, enfileirarAgendamento, lerAgendamentoResult, consumirAgendarInbox, gravarAgendarResultId, registrarAgendou, salvarFotoResposta, lerHumano, controleHumanoDe, humanoDono, lerHumanoLockMin, gravarHumanoLockMin, setControleHumano, lerHumanoLog, registrarTagLog, lerTagLog, lerBloqueios, estaBloqueado, setBloqueio, lerNaoResponder, gravarNaoResponder, estaNaoResponder, lerAlunas, gravarAlunas, dentroJanelaRecepcao, lerEncerradas, estaEncerrada, ultimaAlunaEm, encerradaInfo, setEncerrada, lerFollowupCfg, gravarFollowupCfg, enfileirarFollowup, lerModelos, gravarModelos, MODELOS_VALIDOS, lerTranscricaoOn, gravarTranscricaoOn, enviarComando, lerImportStatus,
-  lerCampanhas, opCampanha, lerRascunhoCampanha, lerLidStats, salvarFotoCampanha, salvarMidiaImagem, caminhoMidiaLocal, lerMsgsAnuncioTexto, gravarMsgsAnuncio, DIR, ARQUIVOS: F,
+  lerCampanhas, opCampanha, lerRascunhoCampanha, lerLidStats, salvarFotoCampanha, salvarMidiaImagem, caminhoMidiaLocal, lerMidias, gravarMidias, lerMsgsAnuncioTexto, gravarMsgsAnuncio, DIR, ARQUIVOS: F,
 };

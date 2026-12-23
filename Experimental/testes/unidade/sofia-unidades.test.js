@@ -108,3 +108,42 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   const li = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia-listener.ts'), 'utf8');
   assert.match(li, /unidade: String\(op\?\.unidade \|\| ""\) \}\)/, 'o pedido do painel diz a loja');
 });
+
+test('SOF-21 imagens da grade e dos preços: o painel da 2ª loja grava nas dela, nunca nas da principal', () => {
+  const amb = ambienteIsolado();
+  const antes = { u: process.env.SOFIA_UNIDADE, c: process.env.CONTATOS_DIR };
+  try {
+    montar(amb, (pastaB) => [
+      { id: 'an1', nome: 'Asa Norte 1', principal: true, recepcao: '5561999990001' },
+      { id: 'an2', nome: 'Asa Norte 2', pasta: pastaB, recepcao: '5561999990002' },
+    ]);
+    const PNG = 'data:image/png;base64,' + Buffer.from('imagem-de-exemplo').toString('base64');
+    // painel da principal: como sempre, em midias/ e no sofia-midias.txt
+    process.env.SOFIA_UNIDADE = 'an1'; delete process.env.CONTATOS_DIR;
+    const ed = amb.req('sofia-editor');
+    const a = ed.salvarMidiaImagem('grade_imagem', PNG);
+    assert.strictEqual(a, path.join(amb.sofia, 'midias', 'grade_imagem.png'));
+    // painel da 2ª loja: pasta própria e as mídias dela no sofia-unidades.json
+    process.env.SOFIA_UNIDADE = 'an2'; process.env.CONTATOS_DIR = amb.sofia;
+    const b = ed.salvarMidiaImagem('grade_imagem', 'data:image/png;base64,' + Buffer.from('grade-da-loja-2').toString('base64'));
+    assert.strictEqual(b, path.join(amb.sofia, 'midias-an2', 'grade_imagem.png'));
+    assert.strictEqual(fs.readFileSync(a, 'utf8'), 'imagem-de-exemplo', 'a grade da principal não foi trocada');
+    const un = JSON.parse(fs.readFileSync(path.join(amb.sofia, 'sofia-unidades.json'), 'utf8')).unidades;
+    assert.strictEqual(un[1].midias.grade_imagem, b);
+    assert.ok(!un[0].midias, 'a principal não ganhou mídias no arquivo das unidades');
+    assert.strictEqual(ed.caminhoMidiaLocal('grade_imagem'), b, 'miniatura e link público da 2ª loja mostram a dela');
+    ed.gravarMidias({ grade_imagem: b, grade_link: 'https://exemplo/grade-2', precos_imagem: '', precos_link: '' }); // o "Salvar" da Configuração
+    assert.strictEqual(ed.lerMidias().grade_link, 'https://exemplo/grade-2');
+    process.env.SOFIA_UNIDADE = 'an1'; delete process.env.CONTATOS_DIR;
+    assert.strictEqual(ed.caminhoMidiaLocal('grade_imagem'), a, 'na principal continua a dela');
+    assert.strictEqual(ed.lerMidias().grade_link, '', 'o link da 2ª loja não foi para a principal');
+    // loja que não sabe qual é: não grava em lugar nenhum
+    process.env.SOFIA_UNIDADE = 'outra'; process.env.CONTATOS_DIR = amb.sofia;
+    assert.throws(() => ed.salvarMidiaImagem('grade_imagem', PNG), /Não sei qual é esta loja/);
+    assert.strictEqual(fs.readFileSync(a, 'utf8'), 'imagem-de-exemplo');
+  } finally {
+    if (antes.u === undefined) delete process.env.SOFIA_UNIDADE; else process.env.SOFIA_UNIDADE = antes.u;
+    if (antes.c === undefined) delete process.env.CONTATOS_DIR; else process.env.CONTATOS_DIR = antes.c;
+    try { fs.rmSync(amb.raiz, { recursive: true, force: true }); } catch (_) {}
+  }
+});

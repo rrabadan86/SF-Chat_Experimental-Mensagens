@@ -275,6 +275,29 @@ function salvarEdicao(edicao, opc = {}) {
   fs.renameSync(arq + '.tmp', arq);
   return { ok: true };
 }
+/**
+ * Mídias (imagem/link da grade e dos preços) da loja `id` que não é a principal: o painel
+ * DESSA loja grava aqui o que anexou ou colou — nunca nas da SoFIA principal (as duas
+ * lojas usam a mesma pasta da SoFIA). Valor que não passa em midiaSegura é ignorado.
+ */
+function salvarMidiasDa(id, midias, opc = {}) {
+  const arq = arquivo(opc.dir);
+  let atual;
+  try { atual = JSON.parse(fs.readFileSync(arq, 'utf8')) || {}; } catch (_) { throw new Error('Esta SoFIA não atende mais de uma loja.'); }
+  const lista = (Array.isArray(atual.unidades) ? atual.unidades : []).filter((u) => u && typeof u === 'object');
+  const alvo = normNome(id).replace(/ /g, '');
+  const u = lista.find((x) => normNome(x.id).replace(/ /g, '') === alvo);
+  if (!u || alvo === idDaPrincipal(lista)) throw new Error('Loja não encontrada entre as unidades da SoFIA.');
+  const m = {};
+  for (const k of ['grade_imagem', 'grade_link', 'precos_imagem', 'precos_link']) {
+    const v = midiaSegura(k, String((midias || {})[k] || '').trim().slice(0, 500), path.dirname(arq));
+    if (v) m[k] = v;
+  }
+  u.midias = m;
+  fs.writeFileSync(arq + '.tmp', JSON.stringify({ ...atual, unidades: lista }, null, 2));
+  fs.renameSync(arq + '.tmp', arq);
+  return m;
+}
 /** O que vai para a tela de edição (sem token, sem segredo). */
 function paraEdicao(opc = {}) {
   let bruto; try { bruto = JSON.parse(fs.readFileSync(arquivo(opc.dir), 'utf8')) || {}; } catch (_) { return []; }
@@ -283,4 +306,4 @@ function paraEdicao(opc = {}) {
     .map((u) => ({ id: normNome(u.id).replace(/ /g, ''), nome: String(u.nome), tag: String(u.tag || u.nome), recepcao: soDig(u.recepcao), principal: normNome(u.id).replace(/ /g, '') === idP, pasta: String(u.pasta || ''), midias: (u.midias && typeof u.midias === 'object') ? u.midias : {} }));
 }
 
-module.exports = { chaveTag, idDaPrincipal, midiaSegura, NOME_ARQ, arquivo, lerUnidades, pastasDasOutras, acharUnidade, normNome, semSegredo, modoPainel, daLoja, eventoDaLoja, destinoAviso, lojasDaAlunaNoFitily, salvarEdicao, paraEdicao };
+module.exports = { chaveTag, idDaPrincipal, midiaSegura, NOME_ARQ, arquivo, lerUnidades, pastasDasOutras, acharUnidade, normNome, semSegredo, modoPainel, daLoja, eventoDaLoja, destinoAviso, lojasDaAlunaNoFitily, salvarEdicao, salvarMidiasDa, paraEdicao };
