@@ -35,6 +35,31 @@ test('NOV-02 duckdns: tokens só no .env (nunca para a tela), endereço apontado
   assert.strictEqual(await duck.esperarDns('x.duckdns.org', '203.0.113.10', { tempoMs: 0, resolver: async () => { throw new Error('NXDOMAIN'); }, dormir: async () => {} }), false);
 }));
 
+test('NOV-02 duckdns: até 5 contas; a tela mostra as salvas e uma linha em branco para adicionar', () => comAmb(async (amb) => {
+  const duck = amb.req('nova-loja-duckdns');
+  const chaves = [1, 2, 3, 4, 5, 6].flatMap((n) => [`DUCKDNS_TOKEN_${n}`, `DUCKDNS_NOME_${n}`]);
+  const gravados = {};
+  const gravar = (k, v) => { gravados[k] = v; return { ok: true }; };
+  try {
+    chaves.forEach((k) => delete process.env[k]);
+    process.env.DUCKDNS_TOKEN_1 = TOKEN; process.env.DUCKDNS_NOME_1 = 'Conta A';
+    process.env.DUCKDNS_TOKEN_2 = TOKEN; process.env.DUCKDNS_NOME_2 = 'Conta B';
+    assert.deepStrictEqual(duck.visiveis().map((c) => [c.n, c.nova]), [[1, false], [2, false], [3, true]], 'duas salvas + uma em branco');
+    duck.salvarConta(3, { nome: '', token: '' }, { gravar });
+    assert.deepStrictEqual(gravados, {}, 'linha em branco não cria conta vazia');
+    duck.salvarConta(3, { nome: 'Conta C', token: TOKEN }, { gravar });
+    assert.deepStrictEqual(gravados, { DUCKDNS_NOME_3: 'Conta C', DUCKDNS_TOKEN_3: TOKEN });
+    assert.strictEqual(duck.tokenDa(3), TOKEN, 'a conta 3 já serve para apontar o endereço');
+    assert.ok(!JSON.stringify(duck.visiveis()).includes(TOKEN), 'a tela nunca recebe o token');
+    for (const n of [4, 5]) duck.salvarConta(n, { nome: 'Conta ' + n, token: TOKEN }, { gravar });
+    assert.deepStrictEqual(duck.visiveis().map((c) => c.n), [1, 2, 3, 4, 5], 'com 5 contas não sobra linha em branco');
+    assert.throws(() => duck.salvarConta(6, { nome: 'x', token: TOKEN }, { gravar }), /Conta inválida/);
+    assert.strictEqual(duck.tokenDa(6), '');
+    const html = amb.req('painel-nova-loja').secaoNovaLoja({ demo: true });
+    assert.match(html, /name="nome5"/); assert.doesNotMatch(html, /name="nome6"/); assert.ok(!html.includes(TOKEN));
+  } finally { chaves.forEach((k) => delete process.env[k]); }
+}));
+
 test('NOV-01 nova loja: o formulário vira dados conferidos (chave do Fitily, endereço do DuckDNS) e aponta o campo com erro', () => comAmb(async (amb) => {
   process.env.DUCKDNS_TOKEN_1 = TOKEN;
   const nl = amb.req('nova-loja');

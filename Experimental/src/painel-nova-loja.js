@@ -26,16 +26,17 @@ function campo(nome, rotulo, { tipo = 'text', valor = '', dica = '', ph = '', ex
 
 /** Conteúdo da sub-aba (dentro de paginaPerfis). `demo`: só mostra, não instala. */
 function secaoNovaLoja({ demo = false } = {}) {
-  const contas = duck.contas();
+  const contas = duck.visiveis();
+  const salvas = contas.filter((c) => !c.nova);
   const lista = remoto.listar();
   const linhaConta = (c) => `<div class="cfg-grid" style="margin-top:10px">
-      ${campo(`nome${c.n}`, `Apelido da conta ${c.n}`, { valor: c.nome })}
+      ${campo(`nome${c.n}`, c.nova ? `Apelido da conta ${c.n} (nova)` : `Apelido da conta ${c.n}`, { valor: c.nome, ph: c.nova ? 'para adicionar outra conta, preencha aqui' : '' })}
       ${campo(`token${c.n}`, `Token da conta ${c.n}`, { tipo: 'password', ph: c.guardado ? '•••••••• (guardado)' : 'cole o token do duckdns.org', dica: 'É o código comprido que aparece no topo do site duckdns.org quando você entra, na linha "token". Fica guardado só neste servidor e nunca volta para a tela. Em branco: mantém o que já está guardado.' })}
     </div>`;
   const secDuck = `<details class="card"${contas.some((c) => c.guardado) ? '' : ' open'}>
-      <summary class="sec-t" style="cursor:pointer">🌐 Contas do DuckDNS <small style="font-weight:400;color:var(--cinza)">— ${contas.filter((c) => c.guardado).length} de 2 com token guardado</small></summary>
+      <summary class="sec-t" style="cursor:pointer">🌐 Contas do DuckDNS <small style="font-weight:400;color:var(--cinza)">— ${salvas.filter((c) => c.guardado).length} com token guardado</small></summary>
       <form method="POST" action="/perfis/novaloja/duckdns" style="margin-top:6px">
-        <p class="quando" style="margin:0">Cada conta grátis do DuckDNS aceita até 5 endereços. O endereço da loja nova você cria no site <b>duckdns.org</b> (botão "add domain"); aqui o painel aponta ele para o servidor novo.</p>
+        <p class="quando" style="margin:0">Cada conta grátis do DuckDNS aceita até 5 endereços. O endereço da loja nova você cria no site <b>duckdns.org</b> (botão "add domain"); aqui o painel aponta ele para o servidor novo. Para usar mais uma conta (até 5), preencha a linha em branco e salve.</p>
         ${contas.map(linhaConta).join('')}
         <div class="ui-linha" style="margin-top:12px"><button class="ui-btn" type="submit">Salvar contas</button></div>
       </form></details>`;
@@ -48,7 +49,7 @@ function secaoNovaLoja({ demo = false } = {}) {
         ${faseDe(e) !== 'concluida' ? `<button type="button" class="ui-btn sec" onclick='nlContinuar(${esc(JSON.stringify(e.dados || {}))})'>Continuar daqui</button>` : `<a class="ui-btn sec" href="https://${esc(e.dominio)}" target="_blank" rel="noopener">Abrir o painel da loja ↗</a>`}</div>
     </div>`).join('')}` : '';
 
-  const opcDuck = contas.map((c) => `<option value="${c.n}"${c.guardado ? '' : ' disabled'}>${esc(c.nome)}${c.guardado ? '' : ' (sem token)'}</option>`).join('') + '<option value="">Nenhuma — eu mesmo aponto o endereço</option>';
+  const opcDuck = salvas.map((c) => `<option value="${c.n}"${c.guardado ? '' : ' disabled'}>${esc(c.nome)}${c.guardado ? '' : ' (sem token)'}</option>`).join('') + '<option value="">Nenhuma — eu mesmo aponto o endereço</option>';
   const form = `<div class="sec-t">Instalar uma loja nova</div>
     <form id="nlForm" class="card" onsubmit="return nlEnviar(event)" autocomplete="off">
       ${demo ? '<p class="quando" style="margin:0 0 10px">🎭 Na demonstração esta tela só mostra como é — nada é instalado.</p>' : ''}
