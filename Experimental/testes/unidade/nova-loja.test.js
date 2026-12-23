@@ -35,7 +35,7 @@ test('NOV-02 duckdns: tokens só no .env (nunca para a tela), endereço apontado
   assert.strictEqual(await duck.esperarDns('x.duckdns.org', '203.0.113.10', { tempoMs: 0, resolver: async () => { throw new Error('NXDOMAIN'); }, dormir: async () => {} }), false);
 }));
 
-test('NOV-02 duckdns: até 5 contas; a tela mostra as salvas e uma linha em branco para adicionar', () => comAmb(async (amb) => {
+test('NOV-02 duckdns: até 5 contas; a tela mostra as salvas, uma linha em branco para adicionar e Excluir', () => comAmb(async (amb) => {
   const duck = amb.req('nova-loja-duckdns');
   const chaves = [1, 2, 3, 4, 5, 6].flatMap((n) => [`DUCKDNS_TOKEN_${n}`, `DUCKDNS_NOME_${n}`]);
   const gravados = {};
@@ -57,6 +57,18 @@ test('NOV-02 duckdns: até 5 contas; a tela mostra as salvas e uma linha em bran
     assert.strictEqual(duck.tokenDa(6), '');
     const html = amb.req('painel-nova-loja').secaoNovaLoja({ demo: true });
     assert.match(html, /name="nome5"/); assert.doesNotMatch(html, /name="nome6"/); assert.ok(!html.includes(TOKEN));
+    assert.match(html, /name="excluir" value="5"/, 'cada conta salva tem o botão Excluir');
+    // excluir: tira apelido e token do .env e libera a linha
+    const arq = path.join(amb.raiz, 'duck.env');
+    fs.writeFileSync(arq, `A=1\nDUCKDNS_NOME_4=Conta 4\nDUCKDNS_TOKEN_4=${TOKEN}\nB=2\n`);
+    duck.excluirConta(4, { arq });
+    assert.strictEqual(fs.readFileSync(arq, 'utf8'), 'A=1\nB=2\n');
+    assert.strictEqual(duck.tokenDa(4), '');
+    assert.deepStrictEqual(duck.visiveis().map((c) => [c.n, c.nova]), [[1, false], [2, false], [3, false], [5, false], [4, true]], 'a 4 volta a ser a linha em branco');
+    assert.throws(() => duck.excluirConta(9, { arq }), /Conta inválida/);
+    // apelido comprido (e-mail) não é cortado
+    duck.salvarConta(1, { nome: 'conta.de.exemplo.comprida@example.com', token: '' }, { gravar });
+    assert.strictEqual(gravados.DUCKDNS_NOME_1, 'conta.de.exemplo.comprida@example.com');
   } finally { chaves.forEach((k) => delete process.env[k]); }
 }));
 
