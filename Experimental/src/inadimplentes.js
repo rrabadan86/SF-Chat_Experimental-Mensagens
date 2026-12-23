@@ -61,10 +61,7 @@ function lerEnviados() { try { const o = JSON.parse(fs.readFileSync(ENVIADOS_FIL
 // não enfileirar de novo a mesma aluna antes de a SoFIA processar.
 function lerPendentesOutbox() {
   const set = new Set();
-  try {
-    const txt = fs.readFileSync(OUTBOX_FILE, 'utf8');
-    for (const l of txt.split('\n')) { const s = l.trim(); if (!s) continue; try { const o = JSON.parse(s); if (o && o.idCliente != null) set.add(String(o.idCliente)); } catch (_) {} }
-  } catch (_) {}
+  for (const o of require('./fila-cobranca').pendentes(OUTBOX_FILE)) if (o.idCliente != null) set.add(String(o.idCliente)); // na fila e em envio
   return set;
 }
 // O EVO costuma guardar o nome TODO EM MAIÚSCULAS ("PATRICIA E DA SILVA") → "Patricia".

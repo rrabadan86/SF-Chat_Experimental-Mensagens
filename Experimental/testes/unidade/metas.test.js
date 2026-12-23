@@ -107,3 +107,12 @@ test('IND-06 tela de Metas: tira a foto dos meses fechados e mantém depois que 
     assert.strictEqual(JSON.stringify(m.fechamentos()['2026-10']), foto);
   } finally { amb.limpar(); }
 });
+
+test('valor digitado na meta: ponto de milhar e vírgula do jeito brasileiro ("15.000" é quinze mil)', () => {
+  const amb = ambienteIsolado();
+  try {
+    const { numero } = amb.req('metas');
+    for (const [v, n] of [['15.000', 15000], ['1.234.567', 1234567], ['1.234,50', 1234.5], ['1234.5', 1234.5], ['87,5', 87.5], ['30', 30], ['', null]]) assert.strictEqual(numero(v), n, v);
+    assert.throws(() => numero('abc'));
+  } finally { amb.limpar(); }
+});

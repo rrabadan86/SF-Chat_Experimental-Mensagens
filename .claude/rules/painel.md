@@ -22,11 +22,11 @@ cada aba monta o HTML no servidor (`painel-<aba>.js`), com o kit de `painel-base
 - **PAI-02** Rota nova = regra em `telaDaUrl` e, nas abas SoFIA/WhatsApp, em `sofiaRotaPermitida` / `msgRotaPermitida`. Esconder o botão não basta. `testes/unidade/permissoes.test.js` lê as rotas do código e falha se alguma abrir sem permissão.
 - **PAI-03** Admin vê tudo. Só admin: Perfis, `/sistema/*` (atualizar), `/config-unidade/*` (copiar configuração) e salvar credenciais/`.env`.
 - **PAI-04** As permissões por tela são as de `usuarios.js` (`TELAS`); chave desconhecida é descartada ao salvar.
-- **PAI-05** Login: 10 erros em 15 min (por IP e por usuário) bloqueiam; sessão em cookie `HttpOnly` + `SameSite=Lax`, assinada; o admin pode encerrar sessões.
+- **PAI-05** Login: 10 erros em 15 min (por IP e por usuário) bloqueiam; sessão em cookie `HttpOnly` + `SameSite=Lax`, assinada; o admin pode encerrar sessões. **Redefinir a senha ou excluir o usuário encerra as sessões abertas dele**; criar a própria senha encerra as outras. O IP do limite é o último do `X-Forwarded-For` (`scIp`).
 - **PAI-06** Ação que grava registra quem fez em `auditoria.registrar(usuario, acao, alvo, detalhe)`.
 
 ## Como as telas são feitas
-- **PAI-07** Todo dado que vai para o HTML passa por `esc()`. Nada de montar HTML com texto do usuário sem escapar. Dado dentro de `<script>`: `jsonScript(dado)` (nunca `JSON.stringify` puro — um `</script>` no nome vira código); dado dentro de `confirm()` num atributo: `confirm(${esc(JSON.stringify(texto))})` (apóstrofo no nome fazia o formulário seguir sem perguntar).
+- **PAI-07** Todo dado que vai para o HTML passa por `esc()`. Nada de montar HTML com texto do usuário sem escapar. Dado dentro de `<script>`: `jsonScript(dado)` (nunca `JSON.stringify` puro — um `</script>` no nome vira código); dado dentro de `confirm()` num atributo: `confirm(${esc(JSON.stringify(texto))})` (apóstrofo no nome fazia o formulário seguir sem perguntar). Planilha exportada: `celula()` de `planilha.js` (nome que começa com `=` rodava como fórmula no Excel).
 - **PAI-08** Use as peças de `painel-base.js` (`chrome`, `uiTopo`, `uiChips`, `uiDatas`, `infoI`, subnavs) antes de criar outra. Padrão visual e peças: `visual.md`.
 - **PAI-09** Ação por `fetch` responde JSON `{ ok, erro }`; formulário clássico responde 303 de volta à tela com `?ok=` / `?erro=`.
 - **PAI-10** Demonstração: nenhum POST executa (`demoBloqueado`) — regras em `demo.md`.

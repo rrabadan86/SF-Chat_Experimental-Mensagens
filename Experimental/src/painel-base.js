@@ -1632,7 +1632,8 @@ function subnavSofia(view) {
 // Páginas PÚBLICAS: /SlimClubCadastro (a aluna empresária cadastra o negócio) e
 // /slimclub (as alunas entram com nome + telefone e veem os negócios). A aba
 // "Slim Club" do painel (/clube) é onde a recepção valida os cadastros.
-function scIp(req) { return String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || ''; }
+// O ÚLTIMO da lista é o que o nosso HTTPS (Caddy) viu; os anteriores vêm do navegador e podem ser inventados (driblavam o limite de tentativas).
+function scIp(req) { return String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || (req.socket && req.socket.remoteAddress) || ''; }
 function scBaseUrl(req) { return (ehHttps(req) ? 'https' : 'http') + '://' + String(req.headers.host || '').replace(/[^\w.:-]/g, ''); }
 function scStudio() { return config.STUDIO_NOME || process.env.STUDIO_NOME || 'Studio SlimFit'; }
 function scHtml(res, status, html) { res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(html); }

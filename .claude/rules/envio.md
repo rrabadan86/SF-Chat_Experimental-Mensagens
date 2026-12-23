@@ -64,7 +64,7 @@ no painel (`horarios.js`, `jobs-ativos.js`). Regra → código → teste: `docs/
 - **ALU-09** Aniversário: data pela coluna certa do EVO (regra EVO-02 em `evo.md`); não manda se o celular do cadastro é de outra aluna.
 
 ## Cobrança
-- **COB-01** No máximo **1 vez por dia** por pessoa; só marca como cobrada com o envio confirmado. O robô nunca recebe nem estorna no EVO (regra EVO-03).
+- **COB-01** No máximo **1 vez por dia** por pessoa; só marca como cobrada com o envio confirmado. O que a SoFIA pegou da fila e ainda não mandou fica num arquivo ao lado (`fila-cobranca.js`): volta para a fila se ela reiniciar e conta como pendente para o robô. O robô nunca recebe nem estorna no EVO (regra EVO-03).
 - **COB-02** Boleto vencido há **2+ dias** (painel / `INADIMPLENTES_DIAS`) e aviso no dia do vencimento. (decisão do dono, 23/11/2026)
 - **COB-03** Bloqueio do app com pendência há **11+ dias** (ajustável de 3 a 90); ao quitar, o login volta e a SoFIA avisa a regra da senha. (decisão do dono, 23/11/2026)
 

@@ -313,7 +313,7 @@ function csv(id) {
   if (!f) return null;
   const lista = respostas(id);
   const cols = colunas(f, lista);
-  const cel = s => { s = String(s == null ? '' : s); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const cel = s => require('./planilha').celula(s); // nome vem de fora: fórmula não roda no Excel
   const linhas = [['Data', 'Nome', 'WhatsApp', ...cols.map(c => c.rotulo)].map(cel).join(';')];
   for (const r of lista) linhas.push([fmtQuando(r.atualizadoEm || r.em), r.nome, fmtTel(r.telefone), ...cols.map(c => valorTexto(r, c.id))].map(cel).join(';'));
   return '﻿' + linhas.join('\r\n') + '\r\n';
@@ -334,7 +334,7 @@ function gravarAcessos(map, ja) {
   _acessosTimer = setTimeout(() => { _acessosTimer = null; try { gravarJson(ARQ_ACESSOS, _acessos); } catch (_) {} }, 3000);
   if (_acessosTimer.unref) _acessosTimer.unref();
 }
-const normOrigem = o => normSlug(o).slice(0, 30);
+const normOrigem = o => { const s = normSlug(o).slice(0, 30); return s in {} ? s + '-' : s; }; // "constructor" é nome interno do JavaScript
 // codigo: o código pessoal do link (?c=XXXXXX) que a SoFIA põe em cada mensagem de
 // campanha — diz QUEM abriu. Por visitante (cookie) e por código guardamos
 // { n: aberturas, p: 1ª, u: última } — dá "abriu 3 vezes" e "última às 18:40".

@@ -36,12 +36,21 @@ function carimbo() {
 // num arquivo à parte, sofia-<data>.tar.gz, só com os DADOS (sem código, sessão do
 // WhatsApp, node_modules nem .env). Restaurar: tar -xzf backups/sofia-<data>.tar.gz -C <pasta acima da SoFIA>
 const SOFIA = path.resolve(process.env.SOFIA_DIR || path.join(RAIZ, '..', 'ChatBot'));
-function comprimirSofia(destino) {
+// O tar sai com 1 quando um arquivo mudou enquanto era lido (o painel e a SoFIA gravam o tempo todo):
+// a cópia está boa. Só 2+ é falha de verdade — e aí a cópia pela metade é apagada (senão ela contava
+// na rotação e empurrava uma boa para fora).
+function tar(args, destino, timeout) {
   return new Promise((resolve, reject) => {
-    const fora = ['node_modules', '.wwebjs_auth', '.wwebjs_cache', 'edge-wa', '.git', '*.ts', '.env', '*.env', 'backup-*', 'backups', '*.log', '*.tmp'];
-    const args = ['-czf', destino, ...fora.map(f => '--exclude=' + f), '-C', path.dirname(SOFIA), path.basename(SOFIA)];
-    execFile('tar', args, { timeout: 300000 }, (err) => err ? reject(err) : resolve());
+    execFile('tar', ['-czf', destino, ...args], { timeout }, (err) => {
+      if (!err || err.code === 1) return resolve();
+      try { fs.rmSync(destino, { force: true }); } catch (_) {}
+      reject(err);
+    });
   });
+}
+function comprimirSofia(destino) {
+  const fora = ['node_modules', '.wwebjs_auth', '.wwebjs_cache', 'edge-wa', '.git', '*.ts', '.env', '*.env', 'backup-*', 'backups', '*.log', '*.tmp'];
+  return tar([...fora.map(f => '--exclude=' + f), '-C', path.dirname(SOFIA), path.basename(SOFIA)], destino, 300000);
 }
 function rotacionar(prefixo) {
   const arquivos = fs.readdirSync(BKP).filter(f => f.startsWith(prefixo + '-') && f.endsWith('.tar.gz')).sort();
@@ -50,10 +59,8 @@ function rotacionar(prefixo) {
 }
 
 function comprimir(destino) {
-  return new Promise((resolve, reject) => {
-    // -C RAIZ + "data" → o tar guarda o caminho "data/..." (restaura no lugar certo)
-    execFile('tar', ['-czf', destino, '-C', RAIZ, 'data'], { timeout: 120000 }, (err) => err ? reject(err) : resolve());
-  });
+  // -C RAIZ + "data" → o tar guarda o caminho "data/..." (restaura no lugar certo)
+  return tar(['--exclude=*.tmp', '-C', RAIZ, 'data'], destino, 120000);
 }
 
 async function main() {

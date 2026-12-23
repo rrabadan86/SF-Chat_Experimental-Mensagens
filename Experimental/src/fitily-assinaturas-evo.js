@@ -110,7 +110,7 @@ async function rodar({ evo = require('./pagamento/evo-api'), fitily = require('.
 
 /** Planilha (CSV para o Excel: ponto e vírgula e BOM) de uma lista. */
 function csv(lista, r = ultima()) {
-  const cel = (v) => { const s = String(v == null ? '' : v); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const cel = (v) => require('./planilha').celula(v);
   const br = (iso) => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '';
   const cab = ['Aluna', 'Nº no EVO', 'Plano', 'Início', 'Fim', 'Assinado no EVO', 'Aceite no EVO', 'No Fitily', 'Observação'];
   const linhas = ((r && r.itens) || []).filter(i => !lista || i.lista === lista).map(i => [i.nome, i.idEvo, i.plano, br(i.inicio), br(i.fim),

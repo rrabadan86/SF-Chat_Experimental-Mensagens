@@ -124,3 +124,21 @@ test('DAD-06 ENV-01 SOF-02 na SoFIA: campanhas, conversas e "já cobrada" são t
   const tick = ts.slice(ts.indexOf('async function tickCampanha'), ts.indexOf('carregarCampanhas();\nsetInterval'));
   assert.match(tick, /c\.enviados\.push\([\s\S]{0,200}\n\s+salvarCampanhas\(\);[\s\S]{0,40}ENV-01/, 'grava antes de qualquer outra coisa');
 });
+
+test('ENV-02 resumo do dia: parte que não deu para ler no EVO aparece como "não consegui ler", nunca como "nenhuma"', async () => {
+  const amb = ambienteIsolado(), volta = semEsperas();
+  try {
+    const wa = amb.whatsappFalso(); wa.initWhatsApp = async () => {};
+    const falha = async () => { throw new Error('Navigation timeout'); };
+    amb.req('fonte-robo').novoLeitor = () => ({ ehFitily: false, page: null, init: async () => {}, login: async () => {}, close: async () => {}, sleep: async () => {}, navigateToExperimental: async () => {}, changeDateFilter: async () => {},
+      extractClassList: async () => [{ name: 'Ana Lima', time: '07:00', status: 'Presença' }], getReposicoesGrade: async () => [], getContratosDoDia: falha, getRescisoesDoDia: falha, getAgendadasNaData: async () => [] });
+    amb.req('suspensoes').coletarTrancamentos = async () => [];
+    const r = await amb.req('resumo-dia').runResumoDia();
+    assert.strictEqual(r.enviado, true);
+    const t = wa.enviados[0].texto;
+    assert.match(t, /Fechou contrato\*\n_⚠️ não consegui ler no EVO/);
+    assert.match(t, /Rescisões\*\n_⚠️ não consegui ler no EVO/);
+    assert.match(t, /Reposições\*\n_nenhuma reposição hoje_/, 'o que leu e está vazio continua "nenhuma"');
+    assert.match(t, /Ana Lima/);
+  } finally { volta(); amb.limpar(); }
+});

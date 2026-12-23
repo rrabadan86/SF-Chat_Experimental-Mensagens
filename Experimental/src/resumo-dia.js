@@ -51,6 +51,9 @@ function linhaNomeHora(lista) {
 }
 
 function montarMensagem(cats, dataStr) {
+  // Leitura que falhou não pode virar "nenhuma hoje" (ENV-02): a equipe confiava num número que ninguém leu.
+  const naoLidas = new Set(cats.naoLidas || []);
+  const semNada = (chave, texto) => naoLidas.has(chave) ? `⚠️ não consegui ler no ${require('./fonte-robo').ehFitily() ? 'Fitily' : 'EVO'} — confira lá` : texto;
   const bloco = (titulo, linhas, vazio) =>
     `${titulo}\n` + (linhas.length ? linhas.join('\n') : `_${vazio}_`);
 
@@ -98,13 +101,13 @@ function montarMensagem(cats, dataStr) {
     + (nascConfirmar.length ? '\n\n' + bloco('🎂 *Nascimento a confirmar* (entraram com 01/01/2000)', nascConfirmar, '') : '');
 
   return `📋 *Resumo do dia — ${dataStr}*\n\n`
-    + bloco('🔁 *Reposições*', reposicoes, 'nenhuma reposição hoje') + '\n\n'
+    + bloco('🔁 *Reposições*', reposicoes, semNada('reposicoes', 'nenhuma reposição hoje')) + '\n\n'
     + bloco('✅ *Experimentais que fizeram aula*', fizeram, 'nenhuma') + '\n\n'
     + bloco('❌ *Experimentais que faltaram*', faltaram, 'nenhuma') + '\n\n'
-    + bloco('🎉 *Fechou contrato*', fecharam, 'nenhum fechamento hoje') + '\n\n'
-    + bloco('✂️ *Rescisões*', rescisoes, 'nenhuma rescisão hoje') + '\n\n'
-    + bloco(`📅 *Experimentais de amanhã${dmAmanha ? ' (' + dmAmanha + ')' : ''}*`, amanha, 'nenhuma agendada para amanhã') + '\n\n'
-    + bloco('🔒 *Trancadas hoje*', trancadas, 'nenhuma trancada hoje')
+    + bloco('🎉 *Fechou contrato*', fecharam, semNada('fecharam', 'nenhum fechamento hoje')) + '\n\n'
+    + bloco('✂️ *Rescisões*', rescisoes, semNada('rescisoes', 'nenhuma rescisão hoje')) + '\n\n'
+    + bloco(`📅 *Experimentais de amanhã${dmAmanha ? ' (' + dmAmanha + ')' : ''}*`, amanha, semNada('amanha', 'nenhuma agendada para amanhã')) + '\n\n'
+    + bloco('🔒 *Trancadas hoje*', trancadas, semNada('trancadas', 'nenhuma trancada hoje'))
     + extra;
 }
 
@@ -160,12 +163,14 @@ async function coletar(dataStr) {
     const statuses = [...new Set(todas.map(c => c.status).filter(Boolean))];
     console.log(`   🔎 Status vistos: ${statuses.join(', ') || '(nenhum)'}`);
 
+    const naoLidas = []; // partes que o sistema não devolveu
     // 2) Reposições do dia (tela Grade > Horários) → [{ nome, horario }]
     let reposicoes = [];
     try {
       const reps = await scraper.getReposicoesGrade(dataStr);
       reposicoes = reps.map(r => ({ name: r.nome, time: r.horario, status: r.status }));
     } catch (e) {
+      naoLidas.push('reposicoes');
       console.log(`   ⚠️  Falha ao ler reposições na Grade: ${e.message}`);
     }
 
@@ -175,6 +180,7 @@ async function coletar(dataStr) {
       const contratos = await scraper.getContratosDoDia(dataStr);
       fecharam = contratos.map(c => ({ name: c.nome, contrato: c.contrato }));
     } catch (e) {
+      naoLidas.push('fecharam');
       console.log(`   ⚠️  Falha ao ler contratos do dia: ${e.message}`);
     }
 
@@ -184,6 +190,7 @@ async function coletar(dataStr) {
       const rs = await scraper.getRescisoesDoDia(dataStr);
       rescisoes = rs.map(r => ({ name: r.nome, contrato: r.contrato }));
     } catch (e) {
+      naoLidas.push('rescisoes');
       console.log(`   ⚠️  Falha ao ler rescisões do dia: ${e.message}`);
     }
 
@@ -193,6 +200,7 @@ async function coletar(dataStr) {
     try {
       amanha = await scraper.getAgendadasNaData(amanhaData); // [{ name, time }]
     } catch (e) {
+      naoLidas.push('amanha');
       console.log(`   ⚠️  Falha ao ler experimentais de amanhã: ${e.message}`);
     }
 
@@ -204,6 +212,7 @@ async function coletar(dataStr) {
       const list = scraper.ehFitily ? await scraper.coletarTrancamentos(0) : await coletarTrancamentos(0, scraper.page);
       trancadas = list.map(t => ({ name: t.nome, fim: t.fim, motivo: t.motivo }));
     } catch (e) {
+      naoLidas.push('trancadas');
       console.log(`   ⚠️  Falha ao ler trancadas do dia: ${e.message}`);
     }
 
@@ -234,7 +243,7 @@ async function coletar(dataStr) {
       })(),
       amanhaData,
       trancadas: trancadas.filter(c => !ehTeste(c)),
-      semChamada, parqSemLink, nascConfirmar,
+      semChamada, parqSemLink, nascConfirmar, naoLidas,
     };
   } finally {
     await scraper.close();
@@ -272,7 +281,7 @@ async function runResumoDia() {
   console.log(msg);
   console.log('──────────────────────────────────────────────────\n');
 
-  const totalRelevante = cats.reposicoes.length + cats.fizeram.length + cats.faltaram.length + cats.fecharam.length + (cats.rescisoes || []).length + (cats.amanha || []).length + (cats.semChamada || []).length;
+  const totalRelevante = cats.reposicoes.length + cats.fizeram.length + cats.faltaram.length + cats.fecharam.length + (cats.rescisoes || []).length + (cats.amanha || []).length + (cats.semChamada || []).length + (cats.naoLidas || []).length; // leitura que falhou também é notícia
   if (totalRelevante === 0) {
     console.log('📭 Nada de experimental/reposição hoje — NÃO enviei (evita resumo vazio).\n');
     return { enviado: false, total: 0 };

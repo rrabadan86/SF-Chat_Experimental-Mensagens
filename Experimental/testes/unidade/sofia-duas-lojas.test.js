@@ -231,7 +231,7 @@ test('SOF-21 cobrança das duas lojas (R23): a SoFIA envia a fila de cobrança d
 test('SOF-06 cobrança velha: item com mais de 24 h na fila (SoFIA fora do ar) não é enviado e fica no Log; o aviso de app reativado não vence', () => {
   const li = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'ChatBot', 'sofia-listener.ts'), 'utf8');
   const p = li.slice(li.indexOf('async function processarCobranca('), li.indexOf('setInterval(() => { for (const f of filasDeCobranca())'));
-  assert.match(p, /if \(emMs && String\(ent\?\.tipo \|\| ""\) !== "app" && Date\.now\(\) - emMs > COBRANCA_VALIDADE_MS\) \{[\s\S]{0,300}registrarAtividadeCobranca\(ent, telefone, texto, false, [^\n]*fila\.atividade\);\n\s*continue;/, 'ENV-02: cobrança mais velha que 24 h na fila não sai (fica no Log)');
+  assert.match(p, /if \(emMs && String\(ent\?\.tipo \|\| ""\) !== "app" && Date\.now\(\) - emMs > COBRANCA_VALIDADE_MS\) \{[\s\S]{0,300}registrarAtividadeCobranca\(ent, telefone, texto, false, [^\n]*fila\.atividade\);\n\s*concluir\(linha\); continue;/, 'ENV-02: cobrança mais velha que 24 h na fila não sai (fica no Log)');
   assert.match(li, /const COBRANCA_VALIDADE_MS = 24 \* 3600e3;/);
   assert.match(p, /if \(emMs && String\(ent\?\.tipo \|\| ""\) !== "app" && Date\.now\(\) - emMs > COBRANCA_VALIDADE_MS\)/, 'o aviso de app reativado guardado no aquecimento (SOF-12) não vence');
 });

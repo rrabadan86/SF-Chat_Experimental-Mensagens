@@ -108,7 +108,7 @@ function formFiltroAuditoria(todos, fa, nFiltrados, nMostrados) {
 function auditoriaCsv(filtro) {
   let todos = []; try { todos = auditoria.ler(5000); } catch (_) {}
   const linhas = filtrarAuditoria(todos, filtroAudNorm(filtro || {}));
-  const cel = (v) => { const t = String(v == null ? '' : v); return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const cel = (v) => require('./planilha').celula(v);
   const quando = (ts) => { try { return new Date(ts).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }); } catch (_) { return ''; } };
   const rot = (a) => ROT_ACAO[a] || rotuloGenerico(a);
   return '\ufeff' + ['Quando;Usuário;Ação;Código da ação;Sobre;Detalhe'].concat(linhas.map(l => [quando(l.em), l.usuario, rot(l.acao), l.acao, l.alvo, l.detalhe].map(cel).join(';'))).join('\r\n');
