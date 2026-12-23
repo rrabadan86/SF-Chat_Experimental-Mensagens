@@ -1,8 +1,8 @@
 /**
  * nova-loja-duckdns.js — o endereço da loja nova no DuckDNS (assistente 🏪 Nova loja, NOV-02).
  *
- * O dono tem DUAS contas no DuckDNS (cada conta grátis aceita até 5 endereços). Os tokens
- * ficam no .env deste painel (DUCKDNS_TOKEN_1/2, com um apelido em DUCKDNS_NOME_1/2),
+ * O dono tem até CINCO contas no DuckDNS (cada conta grátis aceita até 5 endereços). Os tokens
+ * ficam no .env deste painel (DUCKDNS_TOKEN_1 a _5, com um apelido em DUCKDNS_NOME_1 a _5),
  * gravados por env-arquivo.js e nunca devolvidos para a tela (só "guardado").
  *
  * O DuckDNS não deixa CRIAR endereço pela API: o dono cria em duckdns.org ("add domain")
@@ -13,13 +13,22 @@ const dns = require('dns');
 const path = require('path');
 
 const ARQ_ENV = path.resolve(__dirname, '..', '.env');
-const CONTAS = [1, 2];
+const CONTAS = [1, 2, 3, 4, 5];
 const RX_TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RX_IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
 
 /** → [{ n, nome, guardado }] (nunca o token) */
 function contas(env = process.env) {
   return CONTAS.map((n) => ({ n, nome: String(env[`DUCKDNS_NOME_${n}`] || `DuckDNS ${n}`).trim(), guardado: RX_TOKEN.test(String(env[`DUCKDNS_TOKEN_${n}`] || '').trim()) }));
+}
+/** Contas que aparecem na tela: as já salvas (apelido ou token) e uma em branco para
+ * adicionar outra, enquanto houver lugar. → [{ n, nome, guardado, nova }] */
+function visiveis(env = process.env) {
+  const usada = (c) => c.guardado || String(env[`DUCKDNS_NOME_${c.n}`] || '').trim() !== '';
+  const todas = contas(env);
+  const salvas = todas.filter(usada).map((c) => ({ ...c, nova: false }));
+  const livre = todas.find((c) => !usada(c));
+  return livre ? [...salvas, { ...livre, nome: '', nova: true }] : salvas;
 }
 function tokenDa(n, env = process.env) {
   const t = String(env[`DUCKDNS_TOKEN_${+n}`] || '').trim();
@@ -32,6 +41,8 @@ function salvarConta(n, { nome, token } = {}, { arq = ARQ_ENV, gravar = require(
   if (!CONTAS.includes(n)) throw Object.assign(new Error('Conta inválida.'), { campo: 'conta' });
   const ap = String(nome || '').replace(/[\r\n"'`$\\]/g, '').trim().slice(0, 30) || `DuckDNS ${n}`;
   const tk = String(token || '').trim();
+  const jaUsada = RX_TOKEN.test(String(process.env[`DUCKDNS_TOKEN_${n}`] || '').trim()) || String(process.env[`DUCKDNS_NOME_${n}`] || '').trim() !== '';
+  if (!jaUsada && !tk && !String(nome || '').trim()) return contas();   // linha em branco: não cria conta vazia
   if (tk && !RX_TOKEN.test(tk)) throw Object.assign(new Error('Esse token não parece do DuckDNS (é o código comprido do topo do duckdns.org, no formato xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).'), { campo: `token${n}` });
   for (const [k, v] of [[`DUCKDNS_NOME_${n}`, ap], ...(tk ? [[`DUCKDNS_TOKEN_${n}`, tk]] : [])]) {
     const r = gravar(k, v, arq);
@@ -73,4 +84,4 @@ async function esperarDns(dominio, ip, { tempoMs = 90000, resolver = (d) => dns.
   }
 }
 
-module.exports = { contas, tokenDa, salvarConta, subdominioDe, atualizarIp, esperarDns, RX_TOKEN, RX_IPV4, ARQ_ENV };
+module.exports = { contas, visiveis, tokenDa, CONTAS, salvarConta, subdominioDe, atualizarIp, esperarDns, RX_TOKEN, RX_IPV4, ARQ_ENV };

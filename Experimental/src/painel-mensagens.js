@@ -1309,8 +1309,8 @@ const server = http.createServer(protegido((req, res) => {
         const p = new URLSearchParams(corpo);
         try {
           const duck = require('./nova-loja-duckdns');
-          for (const n of [1, 2]) duck.salvarConta(n, { nome: p.get('nome' + n) || '', token: p.get('token' + n) || '' });
-          try { auditoria.registrar(sess.usuario, 'perfil.novaloja.duckdns', '', [1, 2].filter(n => p.get('token' + n)).map(n => 'token ' + n + ' trocado').join(', ') || 'apelidos'); } catch (_) {}
+          for (const n of duck.CONTAS) if (p.has('nome' + n) || p.has('token' + n)) duck.salvarConta(n, { nome: p.get('nome' + n) || '', token: p.get('token' + n) || '' });
+          try { auditoria.registrar(sess.usuario, 'perfil.novaloja.duckdns', '', duck.CONTAS.filter(n => p.get('token' + n)).map(n => 'token ' + n + ' trocado').join(', ') || 'apelidos'); } catch (_) {}
           res.writeHead(303, { Location: '/perfis?view=novaloja&ok=duckdns' }); res.end();
         } catch (e) { res.writeHead(303, { Location: '/perfis?view=novaloja&err=' + encodeURIComponent(e.message) }); res.end(); }
       });
