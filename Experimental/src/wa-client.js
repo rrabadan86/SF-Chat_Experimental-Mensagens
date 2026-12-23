@@ -418,12 +418,12 @@ function initWhatsApp() {
       // Fallback robusto: alguns casos carregam 100% e autenticam, mas o evento
       // 'ready' não dispara. Então verificamos o estado real com getState().
       poll = setInterval(async () => {
-        if (resolvido) { clearInterval(poll); return; }
+        if (resolvido) { clearInterval(poll); poll = null; return; }
         try {
           const s = await client.getState();
           log('estado(check): ' + s);
           if (s === 'CONNECTED') {
-            clearInterval(poll);
+            clearInterval(poll); poll = null;
             // sem o 'ready', as peças da biblioteca podem não ter carregado: confere antes
             try { const g = await garantirPecas(); if (!g.ok) log('⚠️  conectado sem as peças do whatsapp-web.js: ' + g.erro); } catch (_) {}
             marcarPronto('getState CONNECTED');
@@ -439,6 +439,10 @@ function initWhatsApp() {
     client.on('ready', () => marcarPronto('evento ready'));
     client.on('disconnected', (motivo) => {
       pronto = false;
+      // Rearma o "pronto": sem isto, depois da 1ª conexão deste processo uma nova leitura do
+      // QR/código autenticava, mas o robô nunca voltava a ficar PRONTO (Vila Leopoldina, 23/12/2026).
+      resolvido = false;
+      if (poll) { clearInterval(poll); poll = null; }
       waStatus.set('desconectado', null);
       log('⚠️  Desconectado: ' + motivo);
       // LOGOUT = o WhatsApp ENCERROU a sessão (não foi só uma queda) e apagou a
