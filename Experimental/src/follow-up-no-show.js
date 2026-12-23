@@ -24,9 +24,10 @@ const DRY = process.argv.includes('--dry');
 const argPeriodo = (process.argv.find(a => a.startsWith('--periodo=')) || '').split('=')[1] || 'manha';
 const argTeste = (process.argv.find(a => a.startsWith('--teste=')) || '').split('=')[1];
 const periodo = argPeriodo === 'tarde' ? 'afternoon' : 'morning';
-const label = periodo === 'afternoon' ? 'Tarde/Noite (após 11:30)' : 'Manhã (até 11:30)';
 
 async function runNoShow(periodoFiltro) {
+  // pelo período pedido (o robô chama as duas funções no mesmo processo: o aviso da tarde saía como "Manhã")
+  const label = periodoFiltro === 'afternoon' ? 'Tarde/Noite (após 11:30)' : 'Manhã (até 11:30)';
   console.log('\n╔════════════════════════════════════════════════════╗');
   console.log('║  🚫 Follow-up de FALTAS (no-show) — SlimFit         ║');
   console.log('╚════════════════════════════════════════════════════╝');

@@ -32,7 +32,7 @@ function carregar() {
 }
 function salvar(lista) {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(ARQUIVO, JSON.stringify(lista, null, 2), 'utf8');
+  require('./gravar-inteiro').gravarInteiro(ARQUIVO, JSON.stringify(lista, null, 2));
 }
 function idNovo() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 

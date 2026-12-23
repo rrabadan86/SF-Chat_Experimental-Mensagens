@@ -166,6 +166,7 @@ async function runAssinaturas({ dry = false, log = console.log, opc = {} } = {})
   const jaHoje = new Set();
   for (const x of fila) {
     if (jaHoje.has(x.id)) continue; // duas pendências da mesma aluna: um lembrete por dia
+    if (lerCfg().excluidos[x.id]) { log(`   ⏭️  ${x.nome}: marcada para não receber agora há pouco.`); continue; } // "Não enviar" com o job rodando também vale
     const dado = porChave.get(`${x.id}|${x.contrato}`) || {};
     const nome1 = String(x.nome || '').trim().split(/\s+/)[0] || '';
     const nomeBonito = nome1 && nome1 === nome1.toUpperCase() ? nome1.charAt(0) + nome1.slice(1).toLowerCase() : nome1;
@@ -188,6 +189,7 @@ async function runAssinaturas({ dry = false, log = console.log, opc = {} } = {})
       log(`   ⚠️  ${x.nome}: não enviei — ${e.message}`);
       if (e && e.code === 'INVALIDO') reg.feitos[k] = Object.assign({}, reg.feitos[k], { invalido: true, ultimo: res.em }); // sem WhatsApp: não insiste
     }
+    if (!dry) gravarRegistro(reg); // anota NA HORA (ENV-01): job interrompido não manda de novo
     await sleep(8000 + Math.floor(Math.random() * 2000));
   }
   if (!dry) {

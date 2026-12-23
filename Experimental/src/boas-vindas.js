@@ -50,6 +50,8 @@ function lerCfg() {
   return { nova: o.nova !== false, retorno: o.retorno !== false, renovacao: o.renovacao !== false, desde: /^\d{4}-\d{2}-\d{2}$/.test(o.desde || '') ? o.desde : '' };
 }
 function salvarCfg(v) { const c = Object.assign(lerCfg(), v || {}); gravarJson(CFG, c); return c; }
+// Grava só o que mudou, sobre o arquivo de agora: o "Não enviar" marcado no painel com o job rodando não se perde.
+function anotar(parte, chave, valor) { const r = lerReg(); r[parte][chave] = valor; gravarJson(REG, r); }
 function lerReg() { const o = lerJson(REG, {}); return { feitos: o.feitos || {}, indicacao: o.indicacao || {} }; }
 
 // Telefone: Contatos (pelo código do EVO) → celular do cadastro guardado na leitura.
@@ -160,6 +162,7 @@ async function runBoasVindas({ log = console.log, dry = false } = {}) {
   const wa = require('./wa-client');
   const res = { enviadas: 0, erros: 0 };
   for (const x of fila) {
+    if (lerReg().feitos[x.chave]) { log(`   ⏭️  ${x.nome}: marcada para não receber agora há pouco.`); continue; }
     const lk = (links.get(x.id) || []).find(l => l.inicio === x.inicio) || (links.get(x.id) || [])[0];
     const link = lk ? lk.link : '';
     const texto = mensagens.render(MSG[x.tipo], {
@@ -169,13 +172,12 @@ async function runBoasVindas({ log = console.log, dry = false } = {}) {
     if (dry) { log(`   🧪 ${x.nome} (${x.tipo}, ${x.plano})${link ? ' com link de assinatura' : ''}: receberia as boas-vindas.`); res.enviadas++; continue; }
     try {
       await wa.sendTexto(x.telefone, texto, CONTEXTO[x.tipo], MSG[x.tipo]);
-      reg.feitos[`${x.id}|${x.inicio}`] = { em: new Date().toISOString(), tipo: x.tipo, nome: x.nome, plano: x.plano };
+      anotar('feitos', x.chave, { em: new Date().toISOString(), tipo: x.tipo, nome: x.nome, plano: x.plano });
       res.enviadas++; log(`   🎉 ${x.nome}: boas-vindas (${x.tipo}) enviada.`);
     } catch (e) {
       res.erros++; log(`   ⚠️  ${x.nome}: não enviei — ${e.message}`);
-      if (e && e.code === 'INVALIDO') reg.feitos[`${x.id}|${x.inicio}`] = { em: new Date().toISOString(), tipo: x.tipo, nome: x.nome, invalido: true };
+      if (e && e.code === 'INVALIDO') anotar('feitos', x.chave, { em: new Date().toISOString(), tipo: x.tipo, nome: x.nome, invalido: true });
     }
-    gravarJson(REG, reg);
     await sleep(8000 + Math.floor(Math.random() * 2000));
   }
   log(`🎉 Boas-vindas: ${res.enviadas} ${dry ? 'simulada(s)' : 'enviada(s)'}, ${res.erros} erro(s).`);
@@ -195,10 +197,9 @@ async function runIndicacao({ log = console.log, dry = false } = {}) {
     try {
       const chave = x.tipo === 'nova' ? 'indicacao_30d' : 'indicacao_30d_ja_aluna';
       await wa.sendTexto(x.telefone, mensagens.render(chave, { nome: primeiro(x.nome) }), CONTEXTO.indicacao, chave);
-      reg.indicacao[`${x.id}|${x.inicio}`] = { em: new Date().toISOString(), nome: x.nome, tipo: x.tipo };
+      anotar('indicacao', `${x.id}|${x.inicio}`, { em: new Date().toISOString(), nome: x.nome, tipo: x.tipo });
       res.enviadas++; log(`   💌 ${x.nome}: convite enviado.`);
-    } catch (e) { res.erros++; log(`   ⚠️  ${x.nome}: não enviei — ${e.message}`); if (e && e.code === 'INVALIDO') reg.indicacao[`${x.id}|${x.inicio}`] = { em: new Date().toISOString(), invalido: true }; }
-    gravarJson(REG, reg);
+    } catch (e) { res.erros++; log(`   ⚠️  ${x.nome}: não enviei — ${e.message}`); if (e && e.code === 'INVALIDO') anotar('indicacao', `${x.id}|${x.inicio}`, { em: new Date().toISOString(), invalido: true }); }
     await sleep(8000 + Math.floor(Math.random() * 2000));
   }
   log(`💌 Indicação: ${res.enviadas} ${dry ? 'simulada(s)' : 'enviada(s)'}, ${res.erros} erro(s).`);
@@ -208,7 +209,7 @@ async function runIndicacao({ log = console.log, dry = false } = {}) {
 // "🚫 Não enviar" no card (ex.: já mandaram à mão). remover=true desfaz.
 function excluir({ id, inicio, nome, por = '', remover = false }) {
   const k = `${String(id || '').trim()}|${String(inicio || '').trim()}`;
-  if (!/^\d+\|\d{4}-\d{2}-\d{2}$/.test(k)) throw new Error('contrato inválido');
+  if (!/^[\w-]{1,40}\|\d{4}-\d{2}-\d{2}$/.test(k)) throw new Error('contrato inválido'); // nº do EVO ou id do Fitily (aluna nova não tem nº do EVO)
   const reg = lerReg();
   if (remover) { if (reg.feitos[k] && reg.feitos[k].excluida) delete reg.feitos[k]; }
   else reg.feitos[k] = { em: new Date().toISOString(), excluida: true, nome: String(nome || '').slice(0, 120), por: String(por || '').slice(0, 60) };

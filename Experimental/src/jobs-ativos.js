@@ -21,7 +21,7 @@ function carregar() {
 }
 function salvarMapa(m) {
   try { fs.mkdirSync(path.dirname(ARQUIVO), { recursive: true }); } catch (_) {}
-  fs.writeFileSync(ARQUIVO, JSON.stringify(m, null, 2), 'utf8');
+  require('./gravar-inteiro').gravarInteiro(ARQUIVO, JSON.stringify(m, null, 2));
 }
 
 // Envios que começam DESLIGADOS (mexem em algo que não tem volta, como tirar

@@ -60,7 +60,7 @@ function carregar() {
 function salvarMapa(m) {
   const dir = path.dirname(ARQUIVO);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(ARQUIVO, JSON.stringify(m, null, 2), 'utf8');
+  require('./gravar-inteiro').gravarInteiro(ARQUIVO, JSON.stringify(m, null, 2));
 }
 
 // cron atual de uma chave (override ou padrão informado/embutido).

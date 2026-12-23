@@ -32,7 +32,7 @@ const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 function lerJson(arq, padrao) { try { const o = JSON.parse(fs.readFileSync(arq, 'utf8')); return o && typeof o === 'object' ? o : padrao; } catch (_) { return padrao; } }
 function lerRegistro() { const o = lerJson(REG, {}); return { feitos: o.feitos || {}, ultimo: o.ultimo || null, ultimaAcao: o.ultimaAcao || null }; }
-function gravarRegistro(r) { try { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(REG, JSON.stringify(r, null, 2)); } catch (_) {} }
+function gravarRegistro(r) { try { require('./gravar-inteiro').gravarInteiro(REG, JSON.stringify(r, null, 2)); } catch (_) {} } // troca de uma vez: arquivo pela metade = todas receberiam de novo
 
 // Dias da semana em que o envio roda (do horário do card).
 function diasDoCard() {
@@ -125,6 +125,7 @@ async function runVenceHoje({ dry = false, log = console.log } = {}) {
       log(`   ⚠️  ${x.nome}: não enviei — ${e.message}`);
       if (e && e.code === 'INVALIDO') reg.feitos[`${x.id}|${x.fim}`] = { em: res.em, nome: x.nome, invalido: true }; // número sem WhatsApp: não insiste
     }
+    gravarRegistro(reg); // anota NA HORA (ENV-01): job interrompido não manda de novo
     await sleep(8000 + Math.floor(Math.random() * 2000));
   }
   if (!dry) {

@@ -61,7 +61,7 @@ function salvarCfg(v) {
   return atual;
 }
 function lerRegistro() { const o = lerJson(REG, {}); return { alunas: o.alunas || {}, ultimo: o.ultimo || null, ultimaAcao: o.ultimaAcao || null, ultimoSim: o.ultimoSim || null }; }
-function gravarRegistro(r) { try { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(REG, JSON.stringify(r, null, 2)); } catch (_) {} }
+function gravarRegistro(r) { try { require('./gravar-inteiro').gravarInteiro(REG, JSON.stringify(r, null, 2)); } catch (_) {} } // troca de uma vez: arquivo pela metade = todas receberiam de novo
 
 // Telefone pelo nome do EVO: Contatos (código do EVO) → celular lido pelas ativas
 // → o que veio do painel do EVO. Nome repetido (homônimas) não casa por nome.
