@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { pistas, ehAutomatica, corrigirGravadas, textosConhecidos } = require('../../src/saudacao-automatica');
+const { ehAntiga, pistas, ehAutomatica, corrigirGravadas, textosConhecidos } = require('../../src/saudacao-automatica');
 
 const T0 = Date.parse('2026-12-23T11:00:00Z'), SEG = 1000, MIN = 60 * SEG;
 const PROMO = 'Olá! Você foi convocada para a Copa Slim 2026! Quer saber mais sobre o Plano de 2X com 35% OFF?';
@@ -54,4 +54,15 @@ test('SOF-23 origem no registro da SoFIA: mostra o anúncio quando o WhatsApp in
   assert.match(p, /ctwaContext\.title=Copa Slim/);
   assert.ok(!/Bom dia|99999/.test(p));
   assert.strictEqual(pistas({ body: 'Oi', from: 'x' }), ''); assert.strictEqual(pistas(undefined, null), '');
+});
+
+test('SOF-23 mensagem antiga entregue de novo pelo WhatsApp não entra como resposta de agora; a de minutos atrás ainda vale', () => {
+  assert.strictEqual(ehAntiga(T0 - 150 * 24 * 60 * MIN, T0), true, 'texto do anúncio de meses atrás');
+  assert.strictEqual(ehAntiga(T0 - 61 * MIN, T0), true);
+  assert.strictEqual(ehAntiga(T0 - 10 * MIN, T0), false, 'a recepção respondeu e o celular ficou sem internet');
+  assert.strictEqual(ehAntiga(T0, T0), false); assert.strictEqual(ehAntiga(0, T0), false, 'sem data: trata como de agora');
+  const ts = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'ChatBot', 'sofia-listener.ts'), 'utf8');
+  const f = ts.slice(ts.indexOf('async function tratarRespostaManual('), ts.indexOf('const sair = async'));
+  const i = f.indexOf('saudacaoAuto.ehAntiga(instanteDe(msg))');
+  assert.ok(i > 0 && i < f.indexOf('ehMsgAnuncio(corpo)') && i < f.indexOf('assumirConversa(tel);'), 'conferida antes da etiqueta e da pausa');
 });
