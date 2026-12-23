@@ -35,7 +35,7 @@ Flask de `agendamento_evo/formulario_web/app.py`.
 - **AGE-08** A grade da experimental (Cadastro Express, formulário e SoFIA) mostra os próximos **14 dias** por padrão; cada loja muda (1 a 30) no mesmo quadro da AGE-07 (`data/grade-dias.txt`, depois `FORM_DAYS` do `.env`). Fonte única: `config.grade_dias()`. O EVO da loja também precisa aceitar marcar com essa antecedência. (decisão do dono, 30/11/2026)
 
 ## Formulário (Flask)
-- **AGE-06** Rotas internas exigem token (`FORM_OUTBOX_TOKEN`, `FORM_SLOTS_TOKEN`, `SOFIA_TOKEN`). Públicas: as páginas, `/api/slots`, `/api/book` e, por ora, `/api/diag-evo` (achado R4 em `docs/rastreabilidade.md`).
+- **AGE-06** Rotas internas exigem token (`FORM_OUTBOX_TOKEN`, `FORM_SLOTS_TOKEN`, `SOFIA_TOKEN`). Sem token configurado, a rota fica fechada. Públicas: só as páginas, `/api/slots` e `/api/book`. O diagnóstico `/api/diag-evo` exige o `SOFIA_TOKEN` no cabeçalho (decisão do dono, 23/12/2026).
 
 Teste antes de commit: `cd Experimental/src/agendamento_evo && python3 -m tests.test_offline` (EVO simulado, sem rede).
 

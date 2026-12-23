@@ -1082,6 +1082,57 @@ def test_formulario_pedido_estranho_nao_derruba():
     print("test_formulario_pedido_estranho_nao_derruba OK")
 
 
+def test_age06_rotas_internas_do_formulario_exigem_senha():
+    """AGE-06: toda rota /api que não é pública recusa sem senha, com senha errada e quando a senha
+    não está configurada — sem consultar o EVO. O diagnóstico do EVO entrou aqui em 23/12/2026."""
+    import importlib, secrets, threading
+    try:
+        import flask  # noqa: F401
+    except ImportError:
+        print("test_age06_rotas_internas_do_formulario_exigem_senha PULADO (sem o flask)")
+        return
+    iniciar = threading.Thread.start
+    threading.Thread.start = lambda self: None   # sem o aquecedor da grade: nada de rede no teste
+    try:
+        app = importlib.import_module("formulario_web.app")
+    finally:
+        threading.Thread.start = iniciar
+    senhas, evo, chamadas = ("SOFIA_TOKEN", "OUTBOX_TOKEN", "SLOTS_PUSH_TOKEN"), app.EvoClient, []
+    antes = {k: getattr(app, k) for k in senhas}
+
+    class EvoFalso:
+        def list_schedule(self, *a, **k):
+            chamadas.append(1)
+            return [{"idActivity": 1, "name": "SlimFit"}]
+
+    publicas = {"/api/slots", "/api/book"}
+    rotas = [(r.rule, m) for r in app.app.url_map.iter_rules() if r.rule.startswith("/api/")
+             for m in sorted(r.methods - {"HEAD", "OPTIONS"})]
+    internas = [x for x in rotas if x[0] not in publicas]
+    assert ("/api/diag-evo", "GET") in internas and len(internas) >= 9, rotas
+    sorteada = secrets.token_hex(12)
+    app.EvoClient = EvoFalso
+    try:
+        cli = app.app.test_client()
+        for certa in ("", sorteada):
+            for k in senhas:
+                setattr(app, k, certa)
+            for rota, metodo in internas:
+                for dada in (None, "", "errada", "sen\u00e7a"):
+                    r = cli.open(rota, method=metodo, json={} if metodo == "POST" else None,
+                                 query_string={"token": dada} if dada is not None else None,
+                                 headers={"X-Sofia-Token": dada.encode("utf-8").decode("latin-1")} if dada is not None else None)
+                    assert r.status_code == 401, (rota, metodo, dada, r.status_code)
+        assert not chamadas, "recusada não pode consultar o EVO"
+        r = cli.get("/api/diag-evo", headers={"X-Sofia-Token": sorteada})
+        assert r.status_code == 200 and r.get_json()["turmas"] == 1 and len(chamadas) == 1
+    finally:
+        app.EvoClient = evo
+        for k, v in antes.items():
+            setattr(app, k, v)
+    print("test_age06_rotas_internas_do_formulario_exigem_senha OK")
+
+
 def test_tag05_comprou_contrato_para_depois():
     """TAG-05 (decisão do dono, 22/12/2026): quem COMPROU um contrato que ainda vai começar já
     pagou — entra na lista "compradas" da foto (com nome e celular) e recebe a tag de aluna."""
@@ -1164,5 +1215,6 @@ if __name__ == "__main__":
     test_fit08_migracao_das_experimentais_futuras()
     test_fit08_lead_que_ja_existe_no_fitily_sem_nascimento()
     test_formulario_pedido_estranho_nao_derruba()
+    test_age06_rotas_internas_do_formulario_exigem_senha()
     test_tag05_comprou_contrato_para_depois()
     print("\nTodos os testes offline passaram. ✅")

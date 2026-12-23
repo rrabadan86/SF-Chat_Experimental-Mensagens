@@ -25,17 +25,17 @@ o teste que a garante e a cobertura.
 | Painel | 17 | 10 | 2 | 3 | 2 |
 | Padrão visual | 7 | 2 | 3 | 1 | 1 |
 | SoFIA | 22 | 2 | 19 | 1 | 0 |
-| EVO e aula experimental | 24 | 14 | 3 | 7 | 0 |
+| EVO e aula experimental | 24 | 15 | 3 | 6 | 0 |
 | Indicadores e tags | 13 | 12 | 0 | 1 | 0 |
 | Dados e segredos | 8 | 5 | 2 | 0 | 1 |
 | Demonstração | 4 | 3 | 0 | 0 | 1 |
 | Publicar e atualizar | 13 | 3 | 6 | 1 | 3 |
 | Testes | 10 | 6 | 0 | 0 | 4 |
-| **Total** | 150 | 73 | 46 | 19 | 12 |
+| **Total** | 150 | 74 | 46 | 18 | 12 |
 
-Regras de código (sem as de processo): **119 de 138** com teste (73 inteiras, 46 em parte); **19** sem teste.
+Regras de código (sem as de processo): **120 de 138** com teste (74 inteiras, 46 em parte); **18** sem teste.
 
-Testes: 332 no total, 290 ligados a uma regra. Os outros 42 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (14).
+Testes: 333 no total, 291 ligados a uma regra. Os outros 42 conferem funções que ainda não têm regra com código: `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (3), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (14).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
@@ -150,7 +150,7 @@ Testes: 332 no total, 290 ligados a uma regra. Os outros 42 conferem funções q
 | AGE-03 | Limite de experimentais por turma (só SlimFit) | `agendamento_evo/evo_agendamento/config.py`, `painel-sofia.js` | — | ❌ |
 | AGE-04 | FREE: no máximo 1 dia de antecedência; desmarca 2+ e avisa | `free-antecedencia.js`, `agendamento_evo/evo_agendamento/free_antecedencia.py` | — | ❌ |
 | AGE-05 | Turma cheia devolve alternativas; soluço do EVO não vira "lotada" | `agendamento_evo/evo_agendamento/orchestrator.py` | `test_offline.py` › test_book_raises_when_full_with_alternatives | parcial: "soluço do EVO não vira lotada" sem teste |
-| AGE-06 | Rotas internas do formulário exigem token | `agendamento_evo/formulario_web/app.py` | — | ❌ |
+| AGE-06 | Rotas internas do formulário exigem token | `agendamento_evo/formulario_web/app.py` | `test_offline.py` › test_age06_rotas_internas_do_formulario_exigem_senha | ✅ |
 | AGE-07 | Atividade e serviço da experimental (SlimFit e Circuito) editados no painel; valem antes do `.env` | `painel-whatsapp.js`, `painel-mensagens.js`, `agendamento_evo/evo_agendamento/config.py` | `servicos-evo.test.js` › AGE-07 atividade e serviço<br>`test_offline.py` › test_slimfit_evo_painel_vale_antes_do_env<br>`test_offline.py` › test_push_slots_nao_envia_grade_vazia | ✅ |
 | AGE-08 | Grade da experimental: 14 dias à frente por padrão, editável por loja (1 a 30) | `agendamento_evo/evo_agendamento/config.py`, `agendamento_evo/formulario_web/app.py`, `agendamento_evo/push_slots.py`, `painel-whatsapp.js` | `servicos-evo.test.js` › AGE-08 dias à frente<br>`test_offline.py` › test_grade_dias_painel_env_padrao | ✅ |
 | FIT-01 | Fitily: ligação só de leitura (GET), menos marcar a experimental e gerar o link de assinatura; chave salva pelo admin, nunca mostrada | `fitily-api.js`, `painel-fitily.js`, `painel-mensagens.js` | `fitily.test.js` › FIT-01 a ligação<br>`fitily.test.js` › FIT-01 sem chave | ✅ |
@@ -244,7 +244,7 @@ Erros e lacunas encontrados. Cada um sai daqui quando for resolvido (com PR).
 
 **Riscos no código**
 - **R3** A trava de segredos só reconhece `NOME=valor` e chaves conhecidas; não pega JSON com chave privada fora de `data/` (DAD-01).
-- **R4** Formulário: `/api/diag-evo` é público, devolve o texto do erro e consulta o EVO a cada chamada (com o EVO fora do ar, uma chamada prendeu ~57 s em 23/12/2026), e nenhum código o usa; tokens vão na URL e são comparados com `!=` (AGE-06).
+- **R4** Formulário: parte das senhas internas vai na URL (`?token=`), que pode ficar em log de servidor (AGE-06). O diagnóstico público foi fechado em 23/12/2026.
 - **R5** GET que grava: abrir Metas fecha o mês (IND-06); `GET /logout`.
 - **R6** ~47 respostas do painel mostram `e.message` (pode trazer caminho de arquivo ou saída do git).
 - **R7** Telefone normalizado de 3 jeitos (`contatos.normTel`, `formularios.normTel`, `agendamentos.normalizarTelefone`) + ~20 "últimos 8 dígitos" soltos (ENV-07).

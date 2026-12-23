@@ -11,6 +11,7 @@ Fluxo:
 Segredos (EVO_DNS, EVO_TOKEN, etc.) vêm de variáveis de ambiente (no Render, em
 "Environment"). A chave do EVO NUNCA vai para o navegador.
 """
+import hmac
 import json
 import os
 import re
@@ -33,6 +34,11 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, static_folder=os.path.join(BASE, "static"), static_url_path="/static")
 
 # ---- configuração via ambiente ----
+def _senha_ok(recebida, certa):
+    """AGE-06: senha das rotas internas. Sem senha configurada, a rota fica fechada."""
+    return bool(certa) and hmac.compare_digest(str(recebida or "").encode("utf-8"), certa.encode("utf-8"))
+
+
 def _lista(v):
     return v if isinstance(v, list) else []
 
@@ -658,7 +664,7 @@ def _agrupa_por_dia(slots):
 @app.post("/api/slots/push")
 def api_slots_push():
     """O VPS envia a grade pronta para cá. Protegido por FORM_SLOTS_TOKEN."""
-    if not SLOTS_PUSH_TOKEN or request.args.get("token") != SLOTS_PUSH_TOKEN:
+    if not _senha_ok(request.args.get("token"), SLOTS_PUSH_TOKEN):
         return jsonify({"ok": False, "erro": "não autorizado"}), 401
     body = _corpo()
     slots = body.get("slots")
@@ -677,7 +683,10 @@ def api_slots_push():
 @app.get("/api/diag-evo")
 def api_diag_evo():
     """Cronometra UMA chamada ao EVO (list_schedule) para medir a latência real
-    do servidor até a API do EVO. Só diagnóstico — não altera nada."""
+    do servidor até a API do EVO. Só diagnóstico — não altera nada. Exige a senha da SoFIA
+    (AGE-06; decisão do dono, 23/12/2026): aberta, qualquer pessoa prendia o formulário."""
+    if not _senha_ok(request.headers.get("X-Sofia-Token"), SOFIA_TOKEN):
+        return jsonify({"ok": False, "erro": "não autorizado"}), 401
     from datetime import datetime as _dt
     t0 = time.monotonic()
     try:
@@ -847,14 +856,14 @@ def api_book():
 
 @app.get("/api/ind/pending")
 def api_ind_pending():
-    if not OUTBOX_TOKEN or request.args.get("token") != OUTBOX_TOKEN:
+    if not _senha_ok(request.args.get("token"), OUTBOX_TOKEN):
         return jsonify({"ok": False, "erro": "nao autorizado"}), 401
     return jsonify({"ok": True, "eventos": _ind_read_all()})
 
 
 @app.post("/api/ind/ack")
 def api_ind_ack():
-    if not OUTBOX_TOKEN or request.args.get("token") != OUTBOX_TOKEN:
+    if not _senha_ok(request.args.get("token"), OUTBOX_TOKEN):
         return jsonify({"ok": False, "erro": "nao autorizado"}), 401
     ids = _lista(_corpo().get("ids"))
     _ind_remove(ids)
@@ -864,14 +873,14 @@ def api_ind_ack():
 @app.get("/api/bookings/pending")
 def api_bookings_pending():
     """Log completo dos agendamentos do formulário (o VPS puxa e persiste)."""
-    if not OUTBOX_TOKEN or request.args.get("token") != OUTBOX_TOKEN:
+    if not _senha_ok(request.args.get("token"), OUTBOX_TOKEN):
         return jsonify({"ok": False, "erro": "nao autorizado"}), 401
     return jsonify({"ok": True, "rows": _booking_read_all()})
 
 
 @app.post("/api/bookings/ack")
 def api_bookings_ack():
-    if not OUTBOX_TOKEN or request.args.get("token") != OUTBOX_TOKEN:
+    if not _senha_ok(request.args.get("token"), OUTBOX_TOKEN):
         return jsonify({"ok": False, "erro": "nao autorizado"}), 401
     ids = _lista(_corpo().get("ids"))
     _booking_remove(ids)
@@ -880,7 +889,7 @@ def api_bookings_ack():
 
 @app.get("/api/outbox/pending")
 def api_outbox_pending():
-    if not OUTBOX_TOKEN or request.args.get("token") != OUTBOX_TOKEN:
+    if not _senha_ok(request.args.get("token"), OUTBOX_TOKEN):
         return jsonify({"ok": False, "erro": "não autorizado"}), 401
     pend = [r for r in _outbox_read_all() if r.get("status") == "pending"]
     return jsonify({"ok": True, "rows": pend})
@@ -888,7 +897,7 @@ def api_outbox_pending():
 
 @app.post("/api/outbox/ack")
 def api_outbox_ack():
-    if not OUTBOX_TOKEN or request.args.get("token") != OUTBOX_TOKEN:
+    if not _senha_ok(request.args.get("token"), OUTBOX_TOKEN):
         return jsonify({"ok": False, "erro": "não autorizado"}), 401
     keys = _lista(_corpo().get("keys"))
     _outbox_ack(keys)
@@ -966,7 +975,7 @@ def _achar_turma_do_horario(evo, data, horario):
 # ─────────────────────────────────────────────────────────────────────────
 @app.post("/api/desmarcar-experimental")
 def api_desmarcar_experimental():
-    if not SOFIA_TOKEN or request.headers.get("X-Sofia-Token") != SOFIA_TOKEN:
+    if not _senha_ok(request.headers.get("X-Sofia-Token"), SOFIA_TOKEN):
         return jsonify({"ok": False, "erro": "não autorizado"}), 401
     d = _corpo()
     telefone = only_digits(d.get("telefone"))
@@ -1028,7 +1037,7 @@ def api_desmarcar_experimental():
 # ─────────────────────────────────────────────────────────────────────────
 @app.post("/api/remarcar-experimental")
 def api_remarcar_experimental():
-    if not SOFIA_TOKEN or request.headers.get("X-Sofia-Token") != SOFIA_TOKEN:
+    if not _senha_ok(request.headers.get("X-Sofia-Token"), SOFIA_TOKEN):
         return jsonify({"ok": False, "erro": "não autorizado"}), 401
     d = _corpo()
     telefone = only_digits(d.get("telefone"))
@@ -1298,7 +1307,7 @@ def _book_sofia_fitily(nome, email, telefone, when, nascimento, origem, acao, ci
 @app.post("/api/book-sofia")
 def api_book_sofia():
     # 1) Autenticação simples por token compartilhado (só a Sofia conhece).
-    if not SOFIA_TOKEN or request.headers.get("X-Sofia-Token") != SOFIA_TOKEN:
+    if not _senha_ok(request.headers.get("X-Sofia-Token"), SOFIA_TOKEN):
         return jsonify({"ok": False, "erro": "não autorizado"}), 401
 
     dados = _corpo()
