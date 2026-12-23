@@ -701,6 +701,14 @@ pm2 save</pre></div>
     </details>
 
     <details class="fold">
+      <summary>⛔ O Chrome mostra “Perigoso” (ou uma tela vermelha) no endereço da loja</summary>
+      <div class="in">
+        <p>É a lista de sites suspeitos do Google. Endereço gratuito e novo do DuckDNS com tela de senha às vezes entra nela por engano. O sistema continua funcionando, mas quem abrir o <b>formulário</b> da loja pode ver uma tela vermelha: não divulgue o link até o aviso sair.</p>
+        <p>1. Confira o endereço em <a href="https://transparencyreport.google.com/safe-browsing/search" target="_blank" rel="noopener">transparencyreport.google.com/safe-browsing/search</a>.<br>2. Peça a revisão em <a href="https://safebrowsing.google.com/safebrowsing/report_error/?hl=pt-BR" target="_blank" rel="noopener">safebrowsing.google.com/safebrowsing/report_error</a>: cole o endereço do painel e explique que é o painel interno e o formulário de aula experimental da unidade.<br>3. Não há prazo garantido pelo Google. Se demorar ou voltar, a saída é usar um domínio próprio.</p>
+      </div>
+    </details>
+
+    <details class="fold">
       <summary>📅 O formulário fica em “Preparando os horários…”</summary>
       <div class="in">
         <p><b>Loja no Fitily:</b> confira a chave em <b>WhatsApp → Configuração → 🔄 Sistema de gestão → Testar conexão</b>. Para ver o motivo, abra o endereço do formulário com <code>/api/slots</code> no fim: o texto depois de <code>error</code> diz o que faltou.</p>
@@ -815,6 +823,7 @@ chmod +x ~/duckdns/duck.sh &amp;&amp; ~/duckdns/duck.sh &amp;&amp; cat ~/duckdns
       <summary>Ver todas as novidades</summary>
       <div class="in">
 <ul style="margin:6px 0 0;padding-left:18px">
+          <li>🧭 <b>Loja nova já nasce com o menu à esquerda</b> (vale para as próximas instalações): o instalador não ligava o visual novo e a loja abria com o menu de abas antigo. Em loja que já existe, a linha <code>PAINEL_MENU_LATERAL=1</code> continua sendo colocada à mão no <code>Experimental/.env</code>, com o painel reiniciado. E o manual ganhou o que fazer quando o Chrome mostra <b>“Perigoso”</b> no endereço do painel (seção <a href="#problemas">Problemas</a>).</li>
           <li>📅 <b>Formulário não trava mais em “Preparando os horários…” em loja nova do Fitily</b> (<code>slimfit-atualizar</code>, fora do horário de envio): numa loja que já nasce no Fitily (sem EVO), o formulário da aula experimental ainda tentava abrir o EVO antes de buscar a grade, dava erro e a tela ficava esperando para sempre. Agora ele busca a grade direto no Fitily, mesmo antes de o WhatsApp do robô estar conectado. As lojas do EVO não mudam.</li>
           <li>🤖 <b>Mensagem automática não pausa mais a SoFIA</b> (<code>slimfit-atualizar</code>, fora do horário de envio; reinicia a SoFIA): às vezes sai do número da SoFIA um texto que ninguém digitou — as boas-vindas de um <b>anúncio</b> do Instagram/Facebook ou a saudação do WhatsApp Business. A SoFIA achava que era a recepção respondendo pelo celular, mostrava “Direto pelo WhatsApp” e parava por alguns minutos. Agora ela reconhece (texto pronto que sai no mesmo instante da mensagem dela), segue atendendo, e a conversa mostra “🤖 Mensagem automática”. As que já estavam gravadas como manuais são corrigidas quando a SoFIA reinicia. E mensagem <b>antiga</b> que o WhatsApp entrega de novo (ex.: o texto de um anúncio já desligado) é ignorada pela data.</li>
           <li>🔑 <b>Trocar a senha de alguém derruba quem estava dentro</b> (<code>slimfit-atualizar</code>, fora do horário de envio; reinicia a SoFIA): em Perfis, redefinir a senha ou excluir um usuário não encerrava as sessões abertas dele — quem estivesse com a conta aberta em outro aparelho continuava, e ainda via a tela “crie sua senha”. Agora todas caem na hora. Também: nas <b>planilhas exportadas</b> (respostas de formulário, contatos, auditoria, assinaturas) um nome digitado como fórmula aparece só como texto no Excel; e a <b>cobrança</b> não se perde se a SoFIA reiniciar no meio, nem entra duas vezes se alguém rodar de novo enquanto ela ainda está mandando. No <b>Resumo do dia</b>, a parte que o robô não conseguiu ler no EVO agora diz “não consegui ler — confira lá” (antes dizia “nenhuma”). Em <b>Metas</b>, “15.000” é gravado como quinze mil (antes virava 15 — confira as metas já salvas). O <b>backup diário</b> não avisa mais “FALHOU” só porque um arquivo mudou durante a cópia (nesse caso a cópia da SoFIA nem era feita).</li>
