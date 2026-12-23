@@ -22,6 +22,7 @@ function tempos(conversas, desde, ate) {
     for (const m of msgs) {
       if (!m || !m.em) continue;
       if (m.autor === 'aluna') { if (!aberta && m.tipo !== 'automatica') aberta = Number(m.em); continue; }
+      if (m.tipo === 'saudacao') continue; // SOF-23: automática do WhatsApp não é resposta
       if (!aberta) continue; // mensagem da SoFIA/equipe sem ninguém esperando (campanha, follow-up)
       const espera = (Number(m.em) - aberta) / 1000;
       if (espera >= 0 && aberta >= desde && aberta <= ate) { todas.push(espera); (por[m.autor === 'humano' ? 'humano' : 'sofia']).push(espera); }
@@ -39,7 +40,7 @@ function tempos(conversas, desde, ate) {
 function esperando(conversas, { agora, minMin = 15, sessaoMs = 12 * 3600e3, encerrada } = {}) {
   const t = agora || Date.now(), out = [];
   for (const k in (conversas || {})) {
-    const c = conversas[k] || {}, msgs = Array.isArray(c.msgs) ? c.msgs : [];
+    const c = conversas[k] || {}, msgs = Array.isArray(c.msgs) ? c.msgs.filter(m => m && m.tipo !== 'saudacao') : [];
     if (!msgs.length) continue;
     const ult = msgs[msgs.length - 1];
     if (!ult || ult.autor !== 'aluna' || ult.tipo === 'automatica') continue;

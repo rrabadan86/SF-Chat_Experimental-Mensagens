@@ -440,7 +440,7 @@ function paginaSofiaConversas(aviso, erro, meuUsuario) {
   // Rótulo de quem enviou. Para "humano", mostra o NOME do atendente que escreveu
   // (segurança: saber quem falou). Cai em "Atendente" se a mensagem for antiga/sem
   // autor (ex.: resposta enviada direto do celular do Studio).
-  function autorRot(a, nomeAluna, por, tipo){ if(tipo==='anuncio') return '📣 Boas-vindas do anúncio'; return a==='aluna'?(nomeAluna||'Aluna'):(a==='humano'?(tipo==='wpp'?'📱 Direto pelo WhatsApp':(por?('🧑 '+por):'Atendente')):'SoFIA'); }
+  function autorRot(a, nomeAluna, por, tipo){ if(tipo==='anuncio') return '📣 Boas-vindas do anúncio'; if(tipo==='saudacao') return '🤖 Automática do WhatsApp'; return a==='aluna'?(nomeAluna||'Aluna'):(a==='humano'?(tipo==='wpp'?'📱 Direto pelo WhatsApp':(por?('🧑 '+por):'Atendente')):'SoFIA'); }
   function fmtTel(k){ var d=String(k||'').replace(/\\D/g,''); if(/^55\\d{10,11}$/.test(d)){ var ddd=d.slice(2,4), r=d.slice(4); return '+55 ('+ddd+') '+(r.length===9?r.slice(0,5)+'-'+r.slice(5):r.slice(0,4)+'-'+r.slice(4)); } return k; }
   // Só a hora (o dia já aparece no separador de dia da lista).
   function soHora(ts){ try{ return new Date(ts).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } }
@@ -497,7 +497,9 @@ function paginaSofiaConversas(aviso, erro, meuUsuario) {
       var corpoMsg = cit + (m.texto?'<div style="white-space:pre-wrap">'+linkifica(m.texto)+'</div>':'') + img;
       return {em:(m.em||0), html: sep+'<div style="display:flex;justify-content:'+(mine?'flex-end':'flex-start')+';margin:4px 0"><div style="max-width:82%;background:'+bg+';padding:8px 12px;border-radius:12px;overflow-wrap:anywhere"><div style="font-size:.68rem;font-weight:700;color:#888">'+escH(autorRot(m.autor, nomeAluna, m.por, m.tipo))+' · '+fmtHora(m.em)+selo+'</div>'+corpoMsg+'</div></div>'
         // Resposta automática do WhatsApp da pessoa (ausência/saudação de empresa): explica por que a SoFIA não respondeu.
-        + (ehAuto ? divisorHtml('🤖 Mensagem automática · a SoFIA não respondeu (sem tags)', '#555', '#e8e8e8') : '')};
+        + (ehAuto ? divisorHtml('🤖 Mensagem automática · a SoFIA não respondeu (sem tags)', '#555', '#e8e8e8') : '')
+        // SOF-23: saudação/ausência ligada no WhatsApp Business do número da SoFIA (ninguém digitou).
+        + (m.tipo==='saudacao' ? divisorHtml('🤖 Saudação do WhatsApp Business (ninguém digitou) · a SoFIA não pausou', '#555', '#e8e8e8') : '')};
     });
     // Marcadores de controle humano (assumiu/devolveu) intercalados por horário.
     var MOTIVO_TAG={ia:'🧠 intenção detectada pela SoFIA', palavra:'🔑 palavra-chave', campanha:'💬 respondeu campanha', novo:'🆕 novo contato', mensagem:'💬 mandou mensagem', encerrou:'🔒 encerramento sem agendamento', agendou:'📅 agendou', humano:'🙋 atendimento humano'};
@@ -818,7 +820,9 @@ function paginaSofiaConversas(aviso, erro, meuUsuario) {
   function filtrarTag(t){ tagFiltro=t||''; pagina=0; renderInbox(ultimoData); }
   function filtrarBusca(v){ buscaTexto=String(v||'').trim().toLowerCase(); pagina=0; renderInbox(ultimoData); }
   // Situação da conversa: aguardando = a última mensagem é da aluna (e a conversa não encerrou).
-  function sitDe(c){ c=c||{}; var u=c.msgs&&c.msgs.length?c.msgs[c.msgs.length-1]:null; return { aguardando: !!(u&&u.autor==='aluna') && !encerrada(c), agendaram: !!c.agendou, encerradas: encerrada(c) }; }
+  // última mensagem de verdade: a saudação automática do WhatsApp (SOF-23) não é resposta
+  function ultMsg(c){ var a=(c&&c.msgs)||[]; for(var i=a.length-1;i>=0;i--) if(a[i]&&a[i].tipo!=='saudacao') return a[i]; return null; }
+  function sitDe(c){ c=c||{}; var u=ultMsg(c); return { aguardando: !!(u&&u.autor==='aluna') && !encerrada(c), agendaram: !!c.agendou, encerradas: encerrada(c) }; }
   // clicar de novo no mesmo filtro volta para todas
   function filtrarSit(v){ sitFiltro=(sitFiltro===v)?'':(v||''); pagina=0; ultimoInboxHtml=''; renderInbox(ultimoData); }
   function filtrarQuieto(cb){ quietoFiltro=!!cb.checked; pagina=0; renderInbox(ultimoData); }
@@ -897,7 +901,7 @@ function paginaSofiaConversas(aviso, erro, meuUsuario) {
     var fatia=chaves;
     var grupos=[], gAtual=null;
     fatia.forEach(function(k){
-      var c=ultimoData[k]; var ult=c.msgs&&c.msgs.length?c.msgs[c.msgs.length-1]:null;
+      var c=ultimoData[k]; var ult=ultMsg(c);
       var on=(k===selecionada);
       var pendente = sitDe(c).aguardando; // mesma regra do filtro "Aguardando": última foi da aluna e a conversa não encerrou
       // Uma etiqueta só na lista: a etapa do funil ("FX - N. …", a mais avançada); as outras viram "+N" (nomes no title).
