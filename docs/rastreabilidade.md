@@ -35,7 +35,7 @@ o teste que a garante e a cobertura.
 
 Regras de código (sem as de processo): **122 de 139** com teste (75 inteiras, 47 em parte); **17** sem teste.
 
-Testes: 349 no total, 305 ligados a uma regra. Os outros 44 conferem funções que ainda não têm regra com código: `backup.test.js` (1), `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (4), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (2), `test_offline.py` (14).
+Testes: 350 no total, 305 ligados a uma regra. Os outros 45 conferem funções que ainda não têm regra com código: `backup.test.js` (1), `botoes-handlers.test.js` (1), `cpu-carga.test.js` (3), `metas.test.js` (4), `outros-envios.test.js` (1), `push-eventos.test.js` (5), `push.test.js` (5), `retencao-atendimento.test.js` (4), `senha-evo.test.js` (1), `unidades-rede.test.js` (1), `visao-cliente.test.js` (2), `whatsapp-inicio.test.js` (3), `test_offline.py` (14).
 <!-- resumo:fim -->
 
 ## Envios a clientes (`envio.md`)
