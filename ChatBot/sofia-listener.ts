@@ -27,7 +27,7 @@ import QRCode from "qrcode";
 import qrcodeTerminal from "qrcode-terminal";
 import qrTela from "../Experimental/src/wa-qr-tela.js";
 import cacheNavegador from "../Experimental/src/wa-cache-navegador.js";
-import saudacaoAuto from "../Experimental/src/saudacao-automatica.js"; // SOF-23: saudação automática do WhatsApp Business não é resposta de gente
+import saudacaoAuto from "../Experimental/src/saudacao-automatica.js"; // SOF-23: boas-vindas de anúncio/saudação automática não é resposta de gente
 import gravacao from "../Experimental/src/gravar-inteiro.js"; // DAD-06: arquivo de estado nunca pela metade
 import filaCobranca from "../Experimental/src/fila-cobranca.js"; // COB-01: o que falta enviar não se perde num reinício
 import travaArquivo from "../Experimental/src/trava-arquivo.js"; // SOF-21: arquivos que os painéis das lojas também gravam
@@ -642,9 +642,11 @@ function marcarEntrada(chave: string, texto: string) {
 }
 // SOF-23: quando a última mensagem DELA chegou (relógio do WhatsApp), por jid e por telefone.
 const ultimaEntrada = new Map<string, number>();
+const pistasEntrada = new Map<string, string>(); // de onde ela veio (anúncio), quando o WhatsApp diz
 const instanteDe = (msg: any): number => (Number(msg?.timestamp) || 0) * 1000 || Date.now();
 function anotarEntrada(chave: string, msg: any) {
   ultimaEntrada.delete(chave); ultimaEntrada.set(chave, instanteDe(msg));
+  const p = saudacaoAuto.pistas(msg?._data); if (p) { pistasEntrada.set(chave, p); if (pistasEntrada.size > 300) pistasEntrada.delete(pistasEntrada.keys().next().value as string); }
   if (ultimaEntrada.size > 1000) ultimaEntrada.delete(ultimaEntrada.keys().next().value as string);
 }
 function ecoDeEntrada(chave: string, texto: string): boolean {
@@ -3266,12 +3268,13 @@ async function tratarRespostaManual(msg: any, jid: string) {
       log(`message_create de ${tel} — boas-vindas do anúncio (registrada no painel, não pausa a SoFIA)${regAnuncio.length ? ` + gatilho 'anuncio'` : ""}.`);
       return;
     }
-    // SOF-23: saudação/ausência automática do WhatsApp Business (ninguém digitou): aparece no
+    // SOF-23: boas-vindas de anúncio ou saudação do WhatsApp Business (ninguém digitou): aparece no
     // painel, não pausa a SoFIA e não conta como resposta da equipe.
     const entrouEm = Math.max(ultimaEntrada.get(tel) || 0, ultimaEntrada.get(jidParaTel(jid)) || 0);
     if (saudacaoAuto.ehAutomatica({ texto: corpo, saiuEm: instanteDe(msg), entrouEm, msgs: inbox.get(chaveInboxExistente(tel))?.msgs || [], conhecidas: saudacaoAuto.textosConhecidos(inbox.values()) })) {
       registrarInbox(tel, jid, "", "sofia", corpo, undefined, undefined, "saudacao");
-      log(`message_create de ${tel} — mensagem automática do WhatsApp (saudação/ausência): não pausa a SoFIA.`);
+      const origem = [saudacaoAuto.pistas(msg?._data), pistasEntrada.get(tel) || pistasEntrada.get(jidParaTel(jid)) || ""].filter(Boolean).join(" | dela: ");
+      log(`🤖 mensagem automática (ninguém digitou) para ${tel}: não pausa a SoFIA. Origem: ${origem || "o WhatsApp não disse"}.`);
       return;
     }
     assumirConversa(tel);

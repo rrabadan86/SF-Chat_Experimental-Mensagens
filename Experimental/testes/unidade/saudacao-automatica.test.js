@@ -1,10 +1,10 @@
-// SOF-23: a saudação automática do WhatsApp Business sai do número da SoFIA sem ninguém digitar — não
+// SOF-23: boas-vindas de anúncio ou saudação automática sai do número da SoFIA sem ninguém digitar — não
 // pausa a SoFIA nem aparece como "Direto pelo WhatsApp" (Bueno, 23/12/2026).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { ehAutomatica, corrigirGravadas, textosConhecidos } = require('../../src/saudacao-automatica');
+const { pistas, ehAutomatica, corrigirGravadas, textosConhecidos } = require('../../src/saudacao-automatica');
 
 const T0 = Date.parse('2026-12-23T11:00:00Z'), SEG = 1000, MIN = 60 * SEG;
 const PROMO = 'Olá! Você foi convocada para a Copa Slim 2026! Quer saber mais sobre o Plano de 2X com 35% OFF?';
@@ -46,4 +46,12 @@ test('SOF-23 SOF-01 na SoFIA: a automática é conferida antes de pausar a conve
   assert.ok(i > 0 && j > i && /return;/.test(f.slice(i, j)));
   assert.match(ts, /anotarEntrada\(jidParaTel\(msg\.from\), msg\);/, 'anota a chegada na hora, antes da fila');
   assert.match(ts, /saudacaoAuto\.corrigirGravadas\(inbox\.values\(\)\)/);
+});
+
+test('SOF-23 origem no registro da SoFIA: mostra o anúncio quando o WhatsApp informa, sem texto da conversa nem telefone', () => {
+  const p = pistas({ body: 'Bom dia!', from: '5562999990001@c.us', ctwaContext: { sourceUrl: 'https://fb.me/exemplo', title: 'Copa Slim', thumbnail: null } });
+  assert.match(p, /ctwaContext\.sourceUrl=https:\/\/fb\.me\/exemplo/);
+  assert.match(p, /ctwaContext\.title=Copa Slim/);
+  assert.ok(!/Bom dia|99999/.test(p));
+  assert.strictEqual(pistas({ body: 'Oi', from: 'x' }), ''); assert.strictEqual(pistas(undefined, null), '');
 });

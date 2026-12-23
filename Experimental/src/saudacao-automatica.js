@@ -1,7 +1,8 @@
 'use strict';
-// SOF-23: a saudação/ausência AUTOMÁTICA do WhatsApp Business (ou de um anúncio) sai do número da
-// SoFIA sem ninguém digitar. A SoFIA achava que era a recepção respondendo pelo celular e se pausava
-// (Bueno, 23/12/2026: "Bom dia!" às 08:00 e, no mesmo instante, um texto pronto de uma promoção).
+// SOF-23: mensagem que sai do número da SoFIA sem ninguém digitar — boas-vindas de um anúncio
+// (clique para o WhatsApp) ou saudação/ausência do WhatsApp Business. A SoFIA achava que era a
+// recepção respondendo pelo celular e se pausava (Bueno, 23/12/2026: "Bom dia!" às 08:00 e, no mesmo
+// instante, um texto pronto de uma promoção que não estava cadastrado em lugar nenhum do painel).
 //
 // O WhatsApp não diz que a mensagem é automática. O que a denuncia: texto longo que sai em até 5 s da
 // mensagem dela, sem nenhuma pessoa na conversa na última hora — ninguém digita isso nesse tempo.
@@ -42,4 +43,19 @@ function textosConhecidos(conversas) {
   for (const c of conversas) for (const m of (c && c.msgs) || []) if (m && m.tipo === 'saudacao') { const k = chaveTexto(m.texto); if (k.length >= TEXTO_MIN) s.add(k); }
   return s;
 }
-module.exports = { ehAutomatica, corrigirGravadas, textosConhecidos };
+// Pistas de origem que o WhatsApp às vezes manda junto (anúncio, saudação): só para o registro da
+// SoFIA, sem texto de conversa nem telefone.
+function pistas(...dados) {
+  const out = [];
+  const ver = (o, prefixo, nivel) => {
+    if (!o || typeof o !== 'object' || nivel > 2) return;
+    for (const [k, v] of Object.entries(o)) {
+      const interessa = /ctwa|external_?ad|adreply|greeting|automat|sourceurl|sourceid|sourcetype|sourceapp|entrypoint|conversionsource/i.test(k);
+      if (v && typeof v === 'object') { if (interessa || prefixo) ver(v, prefixo + k + '.', nivel + 1); continue; }
+      if ((interessa || /^(title|mediaurl)$/i.test(k) && prefixo) && v !== '' && v != null && v !== false) out.push(`${prefixo}${k}=${String(v).slice(0, 120)}`);
+    }
+  };
+  for (const d of dados) ver(d, '', 0);
+  return [...new Set(out)].slice(0, 12).join(' · ');
+}
+module.exports = { pistas, ehAutomatica, corrigirGravadas, textosConhecidos };
