@@ -39,7 +39,7 @@ function tokenDa(n, env = process.env) {
 function salvarConta(n, { nome, token } = {}, { arq = ARQ_ENV, gravar = require('./env-arquivo').gravar } = {}) {
   n = +n;
   if (!CONTAS.includes(n)) throw Object.assign(new Error('Conta inválida.'), { campo: 'conta' });
-  const ap = String(nome || '').replace(/[\r\n"'`$\\]/g, '').trim().slice(0, 30) || `DuckDNS ${n}`;
+  const ap = String(nome || '').replace(/[\r\n"'`$\\]/g, '').trim().slice(0, 80) || `DuckDNS ${n}`;
   const tk = String(token || '').trim();
   const jaUsada = RX_TOKEN.test(String(process.env[`DUCKDNS_TOKEN_${n}`] || '').trim()) || String(process.env[`DUCKDNS_NOME_${n}`] || '').trim() !== '';
   if (!jaUsada && !tk && !String(nome || '').trim()) return contas();   // linha em branco: não cria conta vazia
@@ -84,4 +84,16 @@ async function esperarDns(dominio, ip, { tempoMs = 90000, resolver = (d) => dns.
   }
 }
 
-module.exports = { contas, visiveis, tokenDa, CONTAS, salvarConta, subdominioDe, atualizarIp, esperarDns, RX_TOKEN, RX_IPV4, ARQ_ENV };
+/** Exclui a conta n: tira apelido e token do .env (a linha fica livre para outra conta). */
+function excluirConta(n, { arq = ARQ_ENV, remover = require('./env-arquivo').remover } = {}) {
+  n = +n;
+  if (!CONTAS.includes(n)) throw Object.assign(new Error('Conta inválida.'), { campo: 'conta' });
+  for (const k of [`DUCKDNS_TOKEN_${n}`, `DUCKDNS_NOME_${n}`]) {
+    const r = remover(k, arq);
+    if (r && r.ok === false) throw new Error(r.erro || 'Não consegui gravar no .env.');
+    delete process.env[k];
+  }
+  return contas();
+}
+
+module.exports = { contas, visiveis, excluirConta, tokenDa, CONTAS, salvarConta, subdominioDe, atualizarIp, esperarDns, RX_TOKEN, RX_IPV4, ARQ_ENV };

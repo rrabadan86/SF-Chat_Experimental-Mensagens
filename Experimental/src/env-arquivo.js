@@ -85,4 +85,21 @@ function preencherVazios(arq, env = process.env) {
   return feitos;
 }
 
-module.exports = { formatar, ler, gravar, preencherVazios };
+/** Tira a variável do arquivo (todas as linhas dela). Sem a variável: ok, nada muda. */
+function remover(nome, arq) {
+  if (!/^[A-Z][A-Z0-9_]*$/.test(String(nome || ''))) return { ok: false, erro: 'nome inválido' };
+  let antes;
+  try { antes = fs.readFileSync(arq, 'utf8'); } catch (_) { return { ok: true }; }
+  const ehDaVar = (l) => new RegExp('^\\s*(?:export\\s+)?' + nome + '\\s*=').test(l);
+  const linhas = antes.split('\n');
+  if (!linhas.some(ehDaVar)) return { ok: true };
+  try {
+    let modo = 0o600; try { modo = fs.statSync(arq).mode & 0o777; } catch (_) {}
+    const tmp = arq + '.tmp-' + process.pid;
+    fs.writeFileSync(tmp, linhas.filter((l) => !ehDaVar(l)).join('\n'), { encoding: 'utf8', mode: modo });
+    fs.renameSync(tmp, arq);
+  } catch (e) { return { ok: false, erro: 'não consegui gravar o arquivo' }; }
+  return { ok: true };
+}
+
+module.exports = { formatar, ler, gravar, remover, preencherVazios };

@@ -1249,6 +1249,7 @@ const server = http.createServer(protegido((req, res) => {
       else if (/(?:^|&)ok=unidades-usuario/.test(q)) aviso = 'Unidades do usuário salvas.';
       else if (/(?:^|&)ok=rede-chave/.test(q)) aviso = 'Chave da rede salva. A troca sem senha já vale para as unidades com a mesma chave.';
       else if (/(?:^|&)ok=unidades/.test(q)) aviso = 'Lista de unidades salva.';
+      else if (/(?:^|&)ok=duckdns-excluida/.test(q)) aviso = 'Conta do DuckDNS excluída.';
       else if (/(?:^|&)ok=duckdns/.test(q)) aviso = 'Contas do DuckDNS salvas.';
       else if (/(?:^|&)err=/.test(q)) { aviso = (() => { try { return decodeURIComponent((q.match(/err=([^&]*)/) || [])[1] || 'Erro.'); } catch (_) { return 'Erro.'; } })(); erro = true; }
       const spP = new URLSearchParams(q);
@@ -1309,6 +1310,11 @@ const server = http.createServer(protegido((req, res) => {
         const p = new URLSearchParams(corpo);
         try {
           const duck = require('./nova-loja-duckdns');
+          if (p.get('excluir')) {
+            duck.excluirConta(p.get('excluir'));
+            try { auditoria.registrar(sess.usuario, 'perfil.novaloja.duckdns', '', 'conta ' + (+p.get('excluir')) + ' excluída'); } catch (_) {}
+            res.writeHead(303, { Location: '/perfis?view=novaloja&ok=duckdns-excluida' }); return res.end();
+          }
           for (const n of duck.CONTAS) if (p.has('nome' + n) || p.has('token' + n)) duck.salvarConta(n, { nome: p.get('nome' + n) || '', token: p.get('token' + n) || '' });
           try { auditoria.registrar(sess.usuario, 'perfil.novaloja.duckdns', '', duck.CONTAS.filter(n => p.get('token' + n)).map(n => 'token ' + n + ' trocado').join(', ') || 'apelidos'); } catch (_) {}
           res.writeHead(303, { Location: '/perfis?view=novaloja&ok=duckdns' }); res.end();

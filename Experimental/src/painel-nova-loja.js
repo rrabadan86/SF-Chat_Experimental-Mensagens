@@ -32,7 +32,7 @@ function secaoNovaLoja({ demo = false } = {}) {
   const linhaConta = (c) => `<div class="cfg-grid" style="margin-top:10px">
       ${campo(`nome${c.n}`, c.nova ? `Apelido da conta ${c.n} (nova)` : `Apelido da conta ${c.n}`, { valor: c.nome, ph: c.nova ? 'para adicionar outra conta, preencha aqui' : '' })}
       ${campo(`token${c.n}`, `Token da conta ${c.n}`, { tipo: 'password', ph: c.guardado ? '•••••••• (guardado)' : 'cole o token do duckdns.org', dica: 'É o código comprido que aparece no topo do site duckdns.org quando você entra, na linha "token". Fica guardado só neste servidor e nunca volta para a tela. Em branco: mantém o que já está guardado.' })}
-    </div>`;
+    </div>${c.nova ? '' : `<div class="ui-linha" style="margin-top:2px;justify-content:flex-end"><button type="submit" class="reset tb-acao-perigo" name="excluir" value="${c.n}" formnovalidate data-msg="${esc(`Excluir a conta ${c.n} (${c.nome}) do DuckDNS deste painel? O token guardado é apagado. Os endereços que já apontam para as lojas continuam funcionando.`)}" onclick="return confirm(this.dataset.msg)">Excluir conta ${c.n}</button></div>`}`;
   const secDuck = `<details class="card"${contas.some((c) => c.guardado) ? '' : ' open'}>
       <summary class="sec-t" style="cursor:pointer">🌐 Contas do DuckDNS <small style="font-weight:400;color:var(--cinza)">— ${salvas.filter((c) => c.guardado).length} com token guardado</small></summary>
       <form method="POST" action="/perfis/novaloja/duckdns" style="margin-top:6px">
