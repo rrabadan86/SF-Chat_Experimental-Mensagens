@@ -27,6 +27,7 @@ import QRCode from "qrcode";
 import qrcodeTerminal from "qrcode-terminal";
 import qrTela from "../Experimental/src/wa-qr-tela.js";
 import cacheNavegador from "../Experimental/src/wa-cache-navegador.js";
+import saudacaoAuto from "../Experimental/src/saudacao-automatica.js"; // SOF-23: boas-vindas de anúncio/saudação automática não é resposta de gente
 import gravacao from "../Experimental/src/gravar-inteiro.js"; // DAD-06: arquivo de estado nunca pela metade
 import filaCobranca from "../Experimental/src/fila-cobranca.js"; // COB-01: o que falta enviar não se perde num reinício
 import travaArquivo from "../Experimental/src/trava-arquivo.js"; // SOF-21: arquivos que os painéis das lojas também gravam
@@ -639,6 +640,15 @@ function marcarEntrada(chave: string, texto: string) {
     for (const [k, em] of entradasRecentes) if (em < corte) entradasRecentes.delete(k);
   }
 }
+// SOF-23: quando a última mensagem DELA chegou (relógio do WhatsApp), por jid e por telefone.
+const ultimaEntrada = new Map<string, number>();
+const pistasEntrada = new Map<string, string>(); // de onde ela veio (anúncio), quando o WhatsApp diz
+const instanteDe = (msg: any): number => (Number(msg?.timestamp) || 0) * 1000 || Date.now();
+function anotarEntrada(chave: string, msg: any) {
+  ultimaEntrada.delete(chave); ultimaEntrada.set(chave, instanteDe(msg));
+  const p = saudacaoAuto.pistas(msg?._data); if (p) { pistasEntrada.set(chave, p); if (pistasEntrada.size > 300) pistasEntrada.delete(pistasEntrada.keys().next().value as string); }
+  if (ultimaEntrada.size > 1000) ultimaEntrada.delete(ultimaEntrada.keys().next().value as string);
+}
 function ecoDeEntrada(chave: string, texto: string): boolean {
   const t = String(texto || "").trim();
   if (!t) return false;
@@ -944,7 +954,7 @@ function retencaoMs(): number {
   const d = Number.isFinite(_retDias) && _retDias >= 0 ? _retDias : 365;
   return d > 0 ? d * 24 * 3600 * 1000 : Number.POSITIVE_INFINITY;
 }
-type InboxMsg = { autor: "aluna" | "sofia" | "humano"; texto: string; em: number; foto?: string; por?: string; tipo?: "followup" | "wpp" | "anuncio" | "automatica"; citacao?: string; imp?: boolean };
+type InboxMsg = { autor: "aluna" | "sofia" | "humano"; texto: string; em: number; foto?: string; por?: string; tipo?: "followup" | "wpp" | "anuncio" | "automatica" | "saudacao"; citacao?: string; imp?: boolean };
 type InboxConversa = { jid: string; nome: string; ultimaEm: number; msgs: InboxMsg[] };
 const inbox = new Map<string, InboxConversa>();
 let inboxTimer: ReturnType<typeof setTimeout> | null = null;
@@ -963,6 +973,8 @@ function carregarInbox() {
       for (const m of c.msgs) if (m && m.autor === "aluna" && !m.tipo) { try { if (pareceMensagemAutomatica(String(m.texto || ""))) m.tipo = "automatica"; } catch {} }
       inbox.set(k, c);
     }
+    const auto = saudacaoAuto.corrigirGravadas(inbox.values());
+    if (auto) { log(`🤖 ${auto} mensagem(ns) automática(s) do WhatsApp que estavam como "resposta manual" foram corrigidas.`); setTimeout(() => { try { salvarInbox(); } catch {} }, 3000); }
     if (anexos) { log(`🧹 inbox: ${anexos} anexo(s) que vieram como texto codificado trocados por "📎 Anexo".`); setTimeout(() => { try { salvarInbox(); } catch {} }, 3000); }
     if (lixo) log(`🧹 inbox: ${lixo} entrada(s) fora do formato ignorada(s) (memória gravada por engano no arquivo das conversas).`);
   } catch {}
@@ -3105,6 +3117,7 @@ async function processarTextoDaAluna(msg: any, texto: string, textoInbox?: strin
   if (estaBloqueado(chave, telefone, jidParaTel(msg.from))) { log(`mensagem de contato bloqueado (${chave}) — ignorada.`); return; }
   const nomeAluna = (msg._data && msg._data.notifyName) || "";
   const citacao = extrairCitacao(msg); // mensagem citada (responder do WhatsApp) → aparece no painel
+  anotarEntrada(chave, msg);
   marcarEntrada(chave, texto); // registra p/ detectar o eco "fromMe" do patrocinado
   // Mensagem automática de outro negócio (ex.: "agradecemos o seu contato… retornaremos"):
   // aparece no painel com o aviso, mas NÃO aplica tags nem conta no funil (a SoFIA
@@ -3193,6 +3206,7 @@ client.on("message", (msg: any) => {
   try {
     if (!msg.from || msg.from.endsWith("@g.us") || msg.from === "status@broadcast") return; // ignora grupos/status
     const texto = (msg.body || "").trim();
+    try { anotarEntrada(jidParaTel(msg.from), msg); } catch {}
     // Marca a entrada JÁ (sync, pelo jid cru) além da marcação por chave resolvida
     // lá no processarTextoDaAluna — assim o eco do patrocinado é pego mesmo se o
     // message_create "fromMe" chegar antes de a fila processar a mensagem.
@@ -3252,6 +3266,15 @@ async function tratarRespostaManual(msg: any, jid: string) {
       const regAnuncio = lerRegras().anuncio || [];
       for (const r of regAnuncio) if (!jaDisparou(tel, "anuncio", r.tag)) emitirAcao(tel, "", r, "anuncio");
       log(`message_create de ${tel} — boas-vindas do anúncio (registrada no painel, não pausa a SoFIA)${regAnuncio.length ? ` + gatilho 'anuncio'` : ""}.`);
+      return;
+    }
+    // SOF-23: boas-vindas de anúncio ou saudação do WhatsApp Business (ninguém digitou): aparece no
+    // painel, não pausa a SoFIA e não conta como resposta da equipe.
+    const entrouEm = Math.max(ultimaEntrada.get(tel) || 0, ultimaEntrada.get(jidParaTel(jid)) || 0);
+    if (saudacaoAuto.ehAutomatica({ texto: corpo, saiuEm: instanteDe(msg), entrouEm, msgs: inbox.get(chaveInboxExistente(tel))?.msgs || [], conhecidas: saudacaoAuto.textosConhecidos(inbox.values()) })) {
+      registrarInbox(tel, jid, "", "sofia", corpo, undefined, undefined, "saudacao");
+      const origem = [saudacaoAuto.pistas(msg?._data), pistasEntrada.get(tel) || pistasEntrada.get(jidParaTel(jid)) || ""].filter(Boolean).join(" | dela: ");
+      log(`🤖 mensagem automática (ninguém digitou) para ${tel}: não pausa a SoFIA. Origem: ${origem || "o WhatsApp não disse"}.`);
       return;
     }
     assumirConversa(tel);
