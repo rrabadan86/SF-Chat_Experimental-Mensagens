@@ -352,7 +352,7 @@ confirmações, indicadores e agendamentos do formulário.
 | `POST /api/book-sofia` | `prospects` (por telefone) + `book_experimental` | sim | SoFIA, Express, Conversas |
 | `POST /api/desmarcar-experimental` | `prospects`, `schedule`, `detail`, **`change-status` 2** | sim | SoFIA |
 | `POST /api/remarcar-experimental` | idem + **`enroll`** na nova (volta com `change-status` 0 se falhar) | sim | SoFIA |
-| `GET /api/diag-evo` (pública, achado R4) | `schedule` | — | diagnóstico |
+| `GET /api/diag-evo` (exige `SOFIA_TOKEN`) | `schedule` | — | diagnóstico |
 | `/api/slots`, `/api/slots/push`, `/api/outbox/*`, `/api/ind/*`, `/api/bookings/*` | nenhum (só repassam dados já lidos) | — | robô e formulário |
 
 Os `diag_*.py` e `testar_*.py` são diagnósticos manuais: só leem e não entram na migração.
