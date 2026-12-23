@@ -71,11 +71,12 @@ function metasDoMes(mes) {
   const de = antes[antes.length - 1];
   return { valores: { ...meses[de] }, de, herdada: true };
 }
-// Aceita "1.234,50", "1234.5", "" (sem meta). Erro em valor negativo ou não numérico.
+// Aceita "1.234,50", "15.000", "1234.5", "" (sem meta). Erro em valor negativo ou não numérico.
 function numero(v) {
   const t = String(v == null ? '' : v).trim();
   if (!t) return null;
-  const n = Number(/,/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t);
+  // "15.000" é quinze mil (ponto de milhar), não 15
+  const n = Number(/,/.test(t) || /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t);
   if (!isFinite(n) || n < 0) throw new Error(`"${t}" não é um número válido`);
   return n;
 }

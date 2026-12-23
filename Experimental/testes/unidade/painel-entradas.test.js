@@ -64,3 +64,28 @@ test('PAI-07 PAI-09 no painel: nome malicioso não vira código em Contatos, Tag
     rs.forEach((r, i) => { assert.ok(r.st, `${rotas[i]} respondeu`); assert.ok(!/Cannot read/.test(r.corpo), `${rotas[i]}: ${r.corpo.slice(0, 120)}`); });
   } finally { if (painel) painel.kill(); amb.limpar(); }
 });
+
+test('PAI-07 planilhas exportadas: nome digitado no formulário não vira fórmula no Excel; número e telefone ficam; os Contatos voltam iguais', () => {
+  const amb = ambienteIsolado();
+  try {
+    const { celula, lerCelula } = amb.req('planilha');
+    for (const [v, q] of [['=1+1', "'=1+1"], ['@SOMA(A1)', "'@SOMA(A1)"], ['+cmd|x', "'+cmd|x"], ['-gosto de pilates', "'-gosto de pilates"], ['+55 62 99999-0001', '+55 62 99999-0001'], ['-10,50', '-10,50'], ['Ana; "Bia"', '"Ana; ""Bia"""'], [null, '']]) assert.strictEqual(celula(v), q);
+    assert.strictEqual(lerCelula("'=1+1"), '=1+1'); assert.strictEqual(lerCelula("D'Ávila"), "D'Ávila");
+    const FORMULA = '=HYPERLINK("http://exemplo.com";"clique")';
+    const fm = amb.req('formularios');
+    const r = fm.salvar({ titulo: 'Lista', campos: [{ tipo: 'texto', rotulo: 'Obs' }] }, null, 'teste');
+    fm.responder(r.form, { nome: FORMULA, telefone: '62999990001', valores: { [r.form.campos[0].id]: '=2+2' }, origem: 'constructor' });
+    const linha = fm.csv(r.form.id).split('\r\n')[1];
+    assert.match(linha, /;"'=HYPERLINK/); assert.match(linha, /;'=2\+2$/);
+    fm.registrarAcesso(r.form.id, 'a1b2c3d4e5f60718', 'constructor', '', '');
+    assert.strictEqual(Object.aberturas, undefined, 'origem "constructor" não mexe nos nomes internos do JavaScript');
+    assert.strictEqual(fm.acessos(r.form.id).porOrigem[0].aberturas, 1);
+    // contatos: exportar e importar de novo não muda nada
+    const c = amb.req('contatos');
+    c.adicionarTag('62999990001', FORMULA, 'Black Friday');
+    const csv = c.exportarCSV();
+    assert.match(csv, /"'=HYPERLINK/);
+    c.importarCSV(csv.replace(/^\ufeff/, ''));
+    assert.strictEqual(c.carregar()['5562999990001'].nome, FORMULA);
+  } finally { amb.limpar(); }
+});

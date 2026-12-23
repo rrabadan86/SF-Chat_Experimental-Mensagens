@@ -201,7 +201,7 @@ function parseCSV(texto) {
   if (!linhas.length) return { header: [], rows: [] };
   const delim = (linhas[0].split(';').length > linhas[0].split(',').length) ? ';' : ',';
   const header = parseLinha(linhas[0], delim).map(h => h.toLowerCase());
-  const rows = linhas.slice(1).map(l => parseLinha(l, delim));
+  const rows = linhas.slice(1).map(l => parseLinha(l, delim).map(require('./planilha').lerCelula));
   return { header, rows };
 }
 function idxDe(header, chaves) {
@@ -242,10 +242,7 @@ function importarCSV(texto) {
 function exportarCSV() {
   const map = carregar();
   const arr = Object.values(map).sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR'));
-  const cel = v => {
-    const s = String(v == null ? '' : v);
-    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-  };
+  const cel = v => require('./planilha').celula(v, ',');
   const linhas = ['Nome,Telefone,Instruções personalizadas,Tags'];
   for (const c of arr) {
     linhas.push([cel(c.nome), cel(c.tel), cel(c.instrucoes || ''), cel((c.tags || []).join(';'))].join(','));

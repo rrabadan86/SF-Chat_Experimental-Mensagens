@@ -291,6 +291,14 @@ function criarSessao(usuario, metodo, req) {
   podarSessoes(); _salvarSessoesJa(); return sid; // grava JÁ (não perde a sessão se reiniciar logo após o login)
 }
 function revogarSessao(sid) { const s = E._sessoes[sid]; if (s && !s.revogadoEm) { s.revogadoEm = Date.now(); _salvarSessoesJa(); return true; } return false; }
+// Encerra as sessões abertas de um usuário (senha redefinida, usuário excluído, senha própria criada);
+// `menos` = a sessão de quem está fazendo. Sem isto quem invadiu a conta seguia dentro (PAI-05).
+function revogarSessoesDe(usuario, menos = '') {
+  const u = usuarios.normU(usuario); let n = 0;
+  for (const [sid, s] of Object.entries(E._sessoes)) if (sid !== menos && !s.revogadoEm && usuarios.normU(s.usuario) === u) { s.revogadoEm = Date.now(); n++; }
+  if (n) _salvarSessoesJa();
+  return n;
+}
 function setCookieSessao(req, res, valor, maxAgeSec) {
   const partes = [`sf_sess=${encodeURIComponent(valor)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${maxAgeSec}`];
   if (ehHttps(req)) partes.push('Secure');
@@ -721,6 +729,7 @@ const server = http.createServer(protegido((req, res) => {
         const p = new URLSearchParams(corpo);
         try {
           usuarios.trocarPropriaSenha(sess.usuario, p.get('nova') || '', p.get('confirma') || '');
+          revogarSessoesDe(sess.usuario, sess.sid);
           try { auditoria.registrar(sess.usuario, 'perfil.senha.propria', sess.usuario, 'criou a própria senha'); } catch (_) {}
           res.writeHead(303, { Location: primeiraTela({ ...sess, trocarSenha: false }) || '/hoje' }); return res.end();
         } catch (e) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(paginaTrocarSenha(sess.usuario, e.message, e.campo || '')); }
@@ -1369,7 +1378,7 @@ const server = http.createServer(protegido((req, res) => {
     if (req.method === 'POST' && url === '/perfis/senha') {
       return lerCorpo(req, 1e5, corpo => {
         const p = new URLSearchParams(corpo);
-        try { usuarios.definirSenha(p.get('usuario'), p.get('senha') || ''); try { auditoria.registrar(sess.usuario, 'perfil.senha', p.get('usuario') || '', 'redefiniu a senha'); } catch (_) {} res.writeHead(303, { Location: '/perfis?ok=senha' }); res.end(); }
+        try { usuarios.definirSenha(p.get('usuario'), p.get('senha') || ''); revogarSessoesDe(p.get('usuario'), sess.sid); try { auditoria.registrar(sess.usuario, 'perfil.senha', p.get('usuario') || '', 'redefiniu a senha'); } catch (_) {} res.writeHead(303, { Location: '/perfis?ok=senha' }); res.end(); }
         catch (e) { res.writeHead(303, { Location: '/perfis?err=' + encodeURIComponent(e.message) }); res.end(); }
       });
     }
@@ -1377,6 +1386,7 @@ const server = http.createServer(protegido((req, res) => {
       return lerCorpo(req, 1e5, corpo => {
         const p = new URLSearchParams(corpo);
         usuarios.remover(p.get('usuario'));
+        revogarSessoesDe(p.get('usuario'));
         try { auditoria.registrar(sess.usuario, 'perfil.excluir', p.get('usuario') || '', ''); } catch (_) {}
         res.writeHead(303, { Location: '/perfis?ok=excluido' }); res.end();
       });

@@ -124,7 +124,7 @@ const SCRIPT = `<script>(function(){
 if(window.__sfComp)return;window.__sfComp=1;
 function norm(s){return String(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();}
 function escT(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
-function numero(s){var t=String(s).replace(/\\s/g,'');if(!/^-?[\\d.,]+%?$/.test(t))return null;t=t.replace('%','');if(t.indexOf(',')>=0)t=t.replace(/\\./g,'').replace(',','.');var n=parseFloat(t);return isNaN(n)?null:n;}
+function numero(s){var t=String(s).replace(/\\s/g,'');if(!/^-?[\\d.,]+%?$/.test(t))return null;t=t.replace('%','');if(t.indexOf(',')>=0||/^-?\\d{1,3}(\\.\\d{3})+$/.test(t))t=t.replace(/\\./g,'').replace(',','.');var n=parseFloat(t);return isNaN(n)?null:n;}
 function iniciar(tb){
   if(tb.__ok)return;tb.__ok=1;
   var pp=+tb.getAttribute('data-pp')||20,pag=0,q='';

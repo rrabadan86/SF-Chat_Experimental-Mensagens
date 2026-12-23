@@ -297,7 +297,7 @@ async function buscarSlots(u?: Unidade | null): Promise<Record<string, any[]> | 
   const slotsUrl = u ? u.slotsUrl : (process.env.SOFIA_SLOTS_URL || base.replace(/\/api\/book-sofia\/?$/, "/api/slots")); // SOF-21: a grade da loja escolhida
   try {
     const r = await comRetry(async () => {
-      const resp = await fetch(slotsUrl + "?days=30", { headers: { Accept: "application/json" } }); // o formulário corta na janela da loja (AGE-08)
+      const resp = await fetch(slotsUrl + "?days=30", { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) }); // sem limite, um formulário travado prendia todas as conversas · o formulário corta na janela da loja (AGE-08)
       if (resp.status >= 500) throw Object.assign(new Error(`slots ${resp.status}`), { status: resp.status });
       return resp;
     });

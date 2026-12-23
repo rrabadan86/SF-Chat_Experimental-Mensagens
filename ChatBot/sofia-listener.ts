@@ -28,6 +28,7 @@ import qrcodeTerminal from "qrcode-terminal";
 import qrTela from "../Experimental/src/wa-qr-tela.js";
 import cacheNavegador from "../Experimental/src/wa-cache-navegador.js";
 import gravacao from "../Experimental/src/gravar-inteiro.js"; // DAD-06: arquivo de estado nunca pela metade
+import filaCobranca from "../Experimental/src/fila-cobranca.js"; // COB-01: o que falta enviar não se perde num reinício
 import travaArquivo from "../Experimental/src/trava-arquivo.js"; // SOF-21: arquivos que os painéis das lojas também gravam
 import sofiaUnidades from "../Experimental/src/sofia-unidades.js"; // SOF-21: a fila de cobrança de cada loja
 import aquecimento from "../Experimental/src/sofia-aquecimento.js"; // SOF-12: número em aquecimento + calma depois de conectar // SOF-08: QR pela tela nova de entrada do WhatsApp Web
@@ -2174,9 +2175,14 @@ function registrarAtividadeSofia(contexto: string, telefone: string, texto: stri
     }
   } catch {}
 }
+const cobrancaRecuperada = new Set<string>(); // por fila: o que ficou por enviar já voltou?
 const processandoCobranca = new Set<string>(); // por fila (cada loja tem a sua)
 async function processarCobranca(fila: FilaCobranca = filasDeCobranca()[0]) {
   if (processandoCobranca.has(fila.outbox) || !pronta) return;
+  if (!cobrancaRecuperada.has(fila.outbox)) { // 1ª vez desde que ela subiu: o que ficou por enviar volta para a fila
+    cobrancaRecuperada.add(fila.outbox);
+    try { const n = filaCobranca.recuperar(fila.outbox); if (n) log(`cobrança: ${n} item(ns) que faltavam enviar quando ela reiniciou voltaram para a fila.`); } catch (e: any) { log("erro ao recuperar a fila de cobrança: " + (e?.message || e)); }
+  }
   let tamanho = 0;
   try { tamanho = fs.statSync(fila.outbox).size; } catch { return; } // sem fila
   if (!tamanho) return;
@@ -2184,18 +2190,15 @@ async function processarCobranca(fila: FilaCobranca = filasDeCobranca()[0]) {
   if (trava === "acabou-de-conectar") return; // a fila espera
   if (trava === "aquecimento") { descartarCobrancasEmAquecimento(fila); return; }
   processandoCobranca.add(fila.outbox);
-  const tmp = fila.outbox + "." + process.pid + "." + Date.now() + ".proc";
-  let linhas: string[] = [];
-  try {
-    fs.renameSync(fila.outbox, tmp);           // atômico: novas gravações vão p/ arquivo novo
-    linhas = fs.readFileSync(tmp, "utf8").split("\n").map((l) => l.trim()).filter(Boolean);
-    fs.rmSync(tmp, { force: true });
-  } catch (e: any) { log("erro lendo fila de cobrança: " + (e?.message || e)); processandoCobranca.delete(fila.outbox); return; }
-  for (const linha of linhas) {
-    let ent: any; try { ent = JSON.parse(linha); } catch { continue; }
+  let pego: { linhas: string[]; concluir: (linha: string) => void };
+  try { pego = filaCobranca.pegar(fila.outbox); }
+  catch (e: any) { log("erro lendo fila de cobrança: " + (e?.message || e)); processandoCobranca.delete(fila.outbox); return; }
+  const concluir = (linha: string) => { try { pego.concluir(linha); } catch (e: any) { log("aviso: não consegui atualizar a fila de cobrança: " + (e?.message || e)); } };
+  for (const linha of pego.linhas) {
+    let ent: any; try { ent = JSON.parse(linha); } catch { concluir(linha); continue; }
     const texto = String(ent?.texto || "").trim();
     const telefone = String(ent?.telefone || "").replace(/\D/g, "");
-    if (!texto || !telefone) { log("cobrança sem texto/telefone — ignorada."); continue; }
+    if (!texto || !telefone) { log("cobrança sem texto/telefone — ignorada."); concluir(linha); continue; }
     // ENV-02: cobrança que ficou mais de 24 h na fila (SoFIA fora do ar, loja sem ler) não sai —
     // o valor e a situação podem ter mudado; a cobrança do dia seguinte a coloca de novo.
     // O aviso de app reativado (tipo "app") não vence: fica guardado no aquecimento de propósito (SOF-12)
@@ -2204,14 +2207,16 @@ async function processarCobranca(fila: FilaCobranca = filasDeCobranca()[0]) {
     if (emMs && String(ent?.tipo || "") !== "app" && Date.now() - emMs > COBRANCA_VALIDADE_MS) {
       log(`cobrança p/ ${ent?.nome || telefone} descartada: ficou mais de 24 h na fila.`);
       registrarAtividadeCobranca(ent, telefone, texto, false, "ficou mais de 24 h na fila — não enviada", fila.atividade);
-      continue;
+      concluir(linha); continue;
     }
     const tentativas = Number(ent?.tentativas || 0);
     enfileirar(async () => {
+      let saiu = false;
       try {
         const alvo = await resolverIdEnvio(telefone);     // trata 9º dígito / "@lid"
         const chaveInbox = alvo.endsWith("@c.us") ? jidParaTel(alvo) : (telefone.startsWith("55") ? telefone : "55" + telefone);
         await enviar(alvo, texto);
+        saiu = true; concluir(linha); // na hora: reiniciar logo depois não manda de novo
         registrarInbox(chaveInbox, alvo, String(ent?.nome || ""), "sofia", texto); // cai na conversa da aluna
         marcarCobrancaEnviada(ent?.idCliente, String(ent?.nome || ""), String(ent?.tipo || ""), fila.enviados); // só marca "avisada" após confirmar
         registrarAtividadeCobranca(ent, telefone, texto, true, undefined, fila.atividade);
@@ -2219,6 +2224,8 @@ async function processarCobranca(fila: FilaCobranca = filasDeCobranca()[0]) {
         await new Promise((r) => setTimeout(r, 10000 + Math.floor(Math.random() * 3000))); // 10-13s entre cobranças
       } catch (e: any) {
         log("falha ao enviar cobrança p/ " + (ent?.nome || telefone) + ": " + (e?.message || e));
+        if (saiu) return; // a mensagem saiu e o erro foi depois (anotar): tentar de novo mandaria em dobro
+        concluir(linha);
         if (tentativas + 1 < COBRANCA_MAX_TENTATIVAS) {
           try { fs.appendFileSync(fila.outbox, JSON.stringify({ ...ent, tentativas: tentativas + 1 }) + "\n", "utf8"); } catch {}
         } else {
