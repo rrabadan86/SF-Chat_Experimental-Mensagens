@@ -9,8 +9,8 @@
 //
 // Uso:
 //   node src/reenviar-confirmacao.js --listar
-//   node src/reenviar-confirmacao.js --nome="Juliana" --para=62981055502          (prévia)
-//   node src/reenviar-confirmacao.js --nome="Juliana" --para=62981055502 --enviar  (envia)
+//   node src/reenviar-confirmacao.js --nome="Juliana" --para=DDDNUMERO          (prévia)
+//   node src/reenviar-confirmacao.js --nome="Juliana" --para=DDDNUMERO --enviar  (envia)
 //   node src/reenviar-confirmacao.js --chave="<chave>" --para=629... --enviar
 
 try { require('dotenv').config({ path: require('path').resolve(__dirname, '..', '.env') }); } catch (_) {}

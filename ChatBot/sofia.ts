@@ -1409,7 +1409,7 @@ Você é um extrator de dados. Sua única função é ler a conversa entre a alu
 Traga todas as informações exatamente como a aluna informou. NUNCA invente, complete ou deduza dados que não estejam explícitos na conversa. Se uma informação não foi dita, deixe o campo como "".
 
 Extraia os seguintes campos:
-- "nome_completo": o nome completo que a aluna digitou na conversa (ex.: "Bruna Souza de Melo"). Caso a aluna não tenha informado o nome em nenhum momento, use o nome do WhatsApp — e SOMENTE nessa situação.
+- "nome_completo": o nome completo que a aluna digitou na conversa (ex.: "Bruna Alves da Silva"). Caso a aluna não tenha informado o nome em nenhum momento, use o nome do WhatsApp — e SOMENTE nessa situação.
 - "email": o e-mail informado pela aluna, em letras minúsculas e sem espaços.
 - "dia": o dia escolhido para a aula, como a aluna disse:
     - se ela disse um dia da semana, use o nome do dia por extenso (ex.: "segunda-feira");
@@ -2338,7 +2338,7 @@ async function testeAutomatico() {
   const ALUNA = "+5562911111111";
   const fala = async (t: string) => { console.log("\n👤", t); console.log("🤖", await responderComMemoria(ALUNA, t)); };
   await fala("Oi! Quero agendar uma aula experimental");
-  await fala("Meu nome é Bruna Souza de Melo");
+  await fala("Meu nome é Bruna Alves da Silva");
   await fala("meu email é BRUNA.MELO @gmail.com");
   await fala("pode ser quinta-feira às 9h30"); // os 4 campos fecham → deve disparar
 }

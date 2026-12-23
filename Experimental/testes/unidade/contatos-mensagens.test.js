@@ -11,6 +11,10 @@ test('ENV-07 telefone: normaliza e reconhece com e sem o 9', () => {
   const c = amb.req('contatos');
   assert.strictEqual(c.normTel('(62) 98111-0001'), '5562981110001');
   assert.strictEqual(c.normTel('5562981110001'), '5562981110001');
+  assert.strictEqual(c.normTel('(062) 98111-0001'), '5562981110001', 'zero na frente do DDD');
+  assert.strictEqual(c.normTel('0055 62 98111-0001'), '5562981110001', '00 do código internacional');
+  assert.strictEqual(c.normTel('(55) 98111-0001'), '5555981110001', 'DDD 55 (RS) não é o código do Brasil');
+  assert.strictEqual(c.normTel('5555981110001'), '5555981110001');
   assert.strictEqual(c.normTel('123'), '', 'curto demais não é telefone');
   assert.deepStrictEqual(c.variantes9('62981110001').sort(), ['556281110001', '5562981110001'].sort());
   assert.deepStrictEqual(c.variantes9('6281110001').sort(), ['556281110001', '5562981110001'].sort());

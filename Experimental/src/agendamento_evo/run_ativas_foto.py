@@ -69,6 +69,11 @@ def _norm(s):
     return unicodedata.normalize("NFD", str(s or "")).encode("ascii", "ignore").decode().lower()
 
 
+def contratos_de(m):
+    """Os contratos da pessoa, sem itens vazios que o EVO às vezes devolve na lista."""
+    return [x for x in (m.get("memberships") or []) if isinstance(x, dict)]
+
+
 def ignorado(x):
     """Contrato que não conta (ex.: circuito)."""
     n = _norm(x.get("name"))
@@ -83,9 +88,17 @@ def _st(x):
 def comprou_para_depois(m, hoje):
     """TAG-05 (decisão do dono, 22/12/2026): (contrato, início) do contrato que ela COMPROU e
     ainda não começou — já pagou, então já é aluna. None se não houver (ou se foi cancelado)."""
-    fut = [x for x in (m.get("memberships") or [])
-           if not ignorado(x) and _d(x.get("startDate")) and _d(x.get("startDate")) > hoje
-           and not _d(x.get("cancelDate")) and _st(x) not in ("canceled", "cancelled")]
+    def desistiu(x):
+        """Cancelou ANTES de começar. Cancelamento marcado para depois do início ainda é aluna, e a
+        data vazia do EVO ("0001-01-01") não é cancelamento."""
+        c = _d(x.get("cancelDate"))
+        return _st(x).startswith("cancel") or bool(c and c.year >= 2000 and c <= _d(x.get("startDate")))
+
+    # aula experimental e diária também têm data futura, mas não são contrato de aluna
+    fut = [x for x in contratos_de(m)
+           if _d(x.get("startDate")) and _d(x.get("startDate")) > hoje
+           and not ignorado(x) and not desistiu(x)
+           and not re.search(r"experimental|\bdiaria\b|\bday use\b", _norm(x.get("name")))]
     if not fut:
         return None
     fut.sort(key=lambda x: str(x.get("startDate")))
@@ -97,7 +110,7 @@ def contrato_vigente(m, hoje):
     motivo: "conta" | "ignorado" (só circuito) | "fila" (só contrato que ainda não
     começou — renovação na fila não é contrato vigente) | "sem" (nenhum vigente).
     fila = (nome, início) do próximo contrato na fila, se houver."""
-    lst = m.get("memberships") or []
+    lst = contratos_de(m)
     if not lst:  # sem os contratos na lista: confia no status do EVO
         return "conta", "", _st(m) == "suspended", None
 
@@ -183,7 +196,7 @@ def reconstruir(rows, hoje, por_id=None):
     pessoas = []
     for m in rows:
         iv = []
-        for x in (m.get("memberships") or []):
+        for x in contratos_de(m):
             if ignorado(x):
                 continue
             ini, fim = _d(x.get("startDate")), _fim_efetivo(x)
@@ -208,7 +221,7 @@ def reconstruir(rows, hoje, por_id=None):
             #  1 = RESCINDIDO (cancelado antes do fim) / 0]
             cs = sorted(([str(x.get("startDate"))[:10], (_fim_efetivo(x) or hoje).isoformat(), (x.get("name") or "").strip(),
                           (_fim_efetivo(x).isoformat() if _fim_efetivo(x) else ""), 1 if _rescindido(x) else 0]
-                         for x in (m.get("memberships") or []) if not ignorado(x) and _d(x.get("startDate")) and _d(x.get("startDate")) <= hoje))
+                         for x in contratos_de(m) if not ignorado(x) and _d(x.get("startDate")) and _d(x.get("startDate")) <= hoje))
             por_id[str(m.get("idMember"))] = ([[a.isoformat(), b.isoformat()] for a, b in junt if a <= hoje], cs)
     if not pessoas:
         return None

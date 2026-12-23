@@ -4,8 +4,8 @@
 //
 // Uso (no VPS; PARE o scheduler antes, pois compartilham a sessão do WhatsApp):
 //   pm2 stop slimfit-exp
-//   node src/enviar-mensagem.js --arquivo=mensagem.txt --para=62996256138,62999123089 --dry
-//   node src/enviar-mensagem.js --arquivo=mensagem.txt --para=62996256138,62999123089 --enviar
+//   node src/enviar-mensagem.js --arquivo=mensagem.txt --para=DDDNUMERO1,DDDNUMERO2 --dry
+//   node src/enviar-mensagem.js --arquivo=mensagem.txt --para=DDDNUMERO1,DDDNUMERO2 --enviar
 //   pm2 start slimfit-exp
 //
 // --dry     → só mostra para quem enviaria e a prévia do texto (não envia)

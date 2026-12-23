@@ -59,7 +59,12 @@ function limparTelas(v) {
 function carregar() {
   let txt = null;
   try { txt = fs.readFileSync(ARQUIVO, 'utf8'); } catch (_) { return {}; } // ainda não existe
-  try { const o = JSON.parse(txt); return (o && typeof o === 'object') ? o : {}; }
+  try {
+    const o = JSON.parse(txt);
+    if (!o || typeof o !== 'object') return {};
+    for (const k in o) if (!o[k] || typeof o[k] !== 'object') delete o[k]; // entrada vazia derrubava as telas
+    return o;
+  }
   catch (e) {
     // Arquivo existe mas está corrompido: guarda uma cópia ANTES de seguir vazio —
     // senão o próximo salvar() gravaria {} por cima e a base inteira se perderia.

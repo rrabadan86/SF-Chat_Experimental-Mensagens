@@ -33,7 +33,7 @@ const formulariosPaginas = require('./formularios-paginas'); // página pública
 const jobsAtivos = require('./jobs-ativos'); // liga/desliga de cada envio
 const inadConfig = require('./inadimplentes-config'); // "vencido há X+ dias" (configurável)
 // Número para o código de pareamento: só dígitos e, se veio SEM o DDI (10–11
-// dígitos: DDD + número), põe o 55 do Brasil. Sem isso "61992285266" virava
+// dígitos: DDD + número), põe o 55 do Brasil. Sem isso "61999990003" virava
 // um número da AUSTRÁLIA (+61) e o celular recusava o código.
 // Quem VAI receber uma campanha (está na fila de uma campanha que ainda envia):
 // { last8: { id, nome, pos, total, prev } }. Quem já recebeu não está na fila.

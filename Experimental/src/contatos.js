@@ -34,10 +34,11 @@ const ID_PRINCIPAL = Symbol('idEvoDaPrincipal');
 const ARQUIVO_TAGCFG = path.join(DATA_DIR, 'tags-config.json');
 
 function normTel(t) {
-  let d = String(t == null ? '' : t).replace(/\D/g, '');
+  let d = String(t == null ? '' : t).replace(/\D/g, '').replace(/^0+/, ''); // "062 9…" e "00 55 62 9…"
   if (!d) return '';
   if (d.length < 10) return '';            // curto demais para ser telefone
-  if (!d.startsWith('55')) d = '55' + d;   // garante o DDI
+  // garante o DDI. Até 11 dígitos é DDD + número: "55 99999-0001" é o DDD 55 (RS), não o DDI
+  if (d.length <= 11 || !d.startsWith('55')) d = '55' + d;
   return d;
 }
 
@@ -71,6 +72,7 @@ function carregar() {
   try {
     const o = JSON.parse(txt);
     if (!o || typeof o !== 'object') return {};
+    for (const k in o) if (!o[k] || typeof o[k] !== 'object') delete o[k]; // entrada vazia derrubava as telas
     if (OUTRA_LOJA) {
       for (const k in o) {
         const c = o[k]; if (!c || typeof c !== 'object') continue;

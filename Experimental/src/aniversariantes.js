@@ -283,7 +283,7 @@ async function buscarAniversariantesHoje() {
         const cel = await page.evaluate((nm) => {
           const txt = document.body.innerText || '';
           if (!txt.includes(nm)) return null; // painel não é desta pessoa
-          // O número pode começar com "(" (DDD entre parênteses, ex.: "(61) 98114-2628")
+          // O número pode começar com "(" (DDD entre parênteses, ex.: "(61) 99999-0006")
           // ou "+". Antes a captura exigia dígito logo após "Celular", então quem tinha
           // o DDD entre parênteses caía como "sem telefone".
           const m = txt.match(/Celular[\s:]*([\d(+][\d\s()+\-]{7,})/i);

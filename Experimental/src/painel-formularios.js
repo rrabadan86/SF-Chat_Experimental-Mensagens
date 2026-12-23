@@ -3,6 +3,7 @@
  * Separado do painel-mensagens.js (que ficou com o servidor e as rotas), sem
  * mudança de lógica.
  */
+const { jsonScript } = require('./painel-componentes'); // dado dentro de <script>: um "</script>" no nome não vira código
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -421,7 +422,7 @@ function paginaFormularioRespostas(base, f) {
         <div style="margin:8px 0 0"><button type="button" class="ui-btn sec perigo" onclick="fmZerar(this)">Zerar aberturas e pessoas</button></div>
       </div>
       <script>function fmZerar(b){ if(!confirm('Zerar aberturas, pessoas e origens deste formulário? As respostas NÃO são apagadas.')) return; b.disabled=true;
-        fetch('/formularios/zerar-acessos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({form:${JSON.stringify(f.id)}})})
+        fetch('/formularios/zerar-acessos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({form:${jsonScript(f.id)}})})
           .then(function(r){return r.json();}).then(function(j){ if(!j||!j.ok){ alert('❌ '+((j&&j.erro)||'Não consegui zerar.')); b.disabled=false; return; } location.reload(); })
           .catch(function(){ alert('❌ Erro de rede.'); b.disabled=false; }); }</script>`;
     })()}
@@ -432,14 +433,14 @@ function paginaFormularioRespostas(base, f) {
   if(busca) busca.oninput=function(){ var q=busca.value.trim().toLowerCase(); [].forEach.call(document.querySelectorAll('#tb tr'),function(tr){ tr.hidden=!!q && tr.getAttribute('data-b').indexOf(q)<0; }); };
   function fmEtiquetar(camp, grupo, tagPadrao){
     var tag=prompt('Nome da tag para estas pessoas (vai para os Contatos):', tagPadrao); if(!tag) return;
-    fetch('/formularios/etiquetar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({form:${JSON.stringify(f.id)},camp:camp,grupo:grupo,tag:tag})})
+    fetch('/formularios/etiquetar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({form:${jsonScript(f.id)},camp:camp,grupo:grupo,tag:tag})})
       .then(function(r){ return r.json(); })
       .then(function(j){ if(!j||!j.ok){ alert('❌ '+((j&&j.erro)||'Não consegui etiquetar.')); return; } alert('✅ '+j.n+' contato(s) com a tag “'+tag+'”. Para falar com eles: SoFIA → Campanhas → nova campanha para essa tag.'); })
       .catch(function(){ alert('❌ Erro de rede.'); });
   }
   function fmApagar(b){
     if(!confirm('Apagar a resposta de '+b.getAttribute('data-nome')+'? Não dá para desfazer.')) return;
-    fetch('/formularios/resposta/excluir',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({form:${JSON.stringify(f.id)},id:b.getAttribute('data-id')})})
+    fetch('/formularios/resposta/excluir',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({form:${jsonScript(f.id)},id:b.getAttribute('data-id')})})
       .then(function(r){ return r.json(); })
       .then(function(j){ if(!j||!j.ok){ alert('❌ '+((j&&j.erro)||'Não consegui apagar.')); return; } location.reload(); })
       .catch(function(){ alert('❌ Erro de rede.'); });

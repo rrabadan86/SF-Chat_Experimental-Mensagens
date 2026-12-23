@@ -592,8 +592,8 @@ function toChatId(telefone) {
  */
 /**
  * Variações brasileiras do mesmo celular: COM e SEM o 9º dígito.
- * Contas antigas seguem registradas no WhatsApp sem o 9 (ex.: 11 8428-3474),
- * enquanto o cadastro traz com o 9 (11 99428-3474) — e vice-versa. Tentar só
+ * Contas antigas seguem registradas no WhatsApp sem o 9 (ex.: 11 9999-0005),
+ * enquanto o cadastro traz com o 9 (11 99999-0005) — e vice-versa. Tentar só
  * uma forma dá "No LID for user" e a mensagem nunca sai.
  */
 function variantesBR(n) {

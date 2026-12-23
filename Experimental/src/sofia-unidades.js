@@ -37,7 +37,7 @@ function midiaSegura(k, v, dirSofia) {
 // A principal é a PRIMEIRA marcada no arquivo — duas marcadas (edição à mão) não viram duas
 // principais (as duas rodariam o follow-up e as regras da SoFIA inteira).
 function idDaPrincipal(lista) {
-  const p = (lista || []).find((u) => u && u.principal && normNome(u.id));
+  const p = (Array.isArray(lista) ? lista : []).find((u) => u && u.principal && normNome(u.id)); // arquivo editado à mão pode vir sem lista
   return p ? normNome(p.id).replace(/ /g, '') : '';
 }
 // Normalização das etiquetas igual à da SoFIA (chaveTag em sofia.ts): sem acento, sem a
@@ -232,7 +232,7 @@ function salvarEdicao(edicao, opc = {}) {
   const arq = arquivo(opc.dir);
   let atual;
   try { atual = JSON.parse(fs.readFileSync(arq, 'utf8')) || {}; } catch (_) { return { ok: false, erro: 'Esta SoFIA não atende mais de uma loja.' }; }
-  const lista = Array.isArray(atual.unidades) ? atual.unidades : [];
+  const lista = (Array.isArray(atual.unidades) ? atual.unidades : []).filter((u) => u && typeof u === 'object');
   const idP = idDaPrincipal(lista);
   for (const u of lista) {
     const id = normNome(u && u.id).replace(/ /g, '');
