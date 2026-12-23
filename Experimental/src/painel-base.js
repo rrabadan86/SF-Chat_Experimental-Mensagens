@@ -1643,9 +1643,9 @@ function scSoJson(req) { return /^application\/json\b/i.test(String(req.headers[
 function lerCorpo(req, limite, cb) {
   let corpo = '';
   req.on('data', c => { corpo += c; if (corpo.length > limite) req.destroy(); });
-  req.on('end', () => cb(corpo));
+  req.on('end', () => cb(corpo.trim() === 'null' ? '{}' : corpo)); // "null" virava d=null e o pedido ficava sem resposta
 }
-// Canal de cada agendamento por telefone (últimos 8 díg.) — { "81055502": "sofia" }.
+// Canal de cada agendamento por telefone (últimos 8 díg.) — { "99990004": "sofia" }.
 // Usado SÓ pelo Funil, para NÃO contar o cadastro Express na conversão da SoFIA.
 // (O sofia-agendaram.json acima segue com TODOS os telefones — inclusive Express —
 //  porque quem já agendou por qualquer via também não deve receber follow-up.)

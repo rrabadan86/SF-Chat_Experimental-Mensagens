@@ -11,7 +11,7 @@ const ensaio = require('./fitily-ensaio');
 const assinaturas = require('./fitily-assinaturas-evo');
 const E = require('./painel-estado');
 const { esc, infoI, chrome, uiTopo } = require('./painel-base');
-const { uiTabela } = require('./painel-componentes');
+const { uiTabela, jsonScript } = require('./painel-componentes');
 
 const quando = (ms) => ms ? new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 const diaBR = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? `${m[3]}/${m[2]}` : esc(d); };
@@ -291,7 +291,7 @@ function pagina() {
   }
   async function fiSalvarOrigens(ev){
     ev.preventDefault(); var f=document.getElementById('fiOrigForm'); var dados={};
-    ${JSON.stringify(fonte.CANAIS.map(c => c[0]))}.forEach(function(c){ var s=document.getElementById('fo-'+c); dados[c]=s?s.value:''; });
+    ${jsonScript(fonte.CANAIS.map(c => c[0]))}.forEach(function(c){ var s=document.getElementById('fo-'+c); dados[c]=s?s.value:''; });
     try{ var d=await fiPost('/wa/fitily/origens',dados); if(!sfSalvou(d,f)) return; location.reload(); }
     catch(e){ sfErroSalvar('Não consegui salvar: '+(e.message||'erro de rede'),{form:f}); }
   }

@@ -3,6 +3,7 @@
  * sem terminal. O trabalho fica em nova-loja.js (coordena), nova-loja-remoto.js (SSH) e
  * nova-loja-duckdns.js (endereço). Aqui só o HTML e o script da tela.
  */
+const { jsonScript } = require('./painel-componentes'); // dado dentro de <script>: um "</script>" no nome não vira código
 const remoto = require('./nova-loja-remoto');
 const duck = require('./nova-loja-duckdns');
 const { esc, infoI } = require('./painel-base');
@@ -94,7 +95,7 @@ function secaoNovaLoja({ demo = false } = {}) {
     </div>`;
 
   const script = `<script>(function(){
-  var vez=0,timer=null,FASES=${JSON.stringify(FASES)};
+  var vez=0,timer=null,FASES=${jsonScript(FASES)};
   function t(id){return document.getElementById(id);}
   window.nlEnviar=function(ev){ev.preventDefault();var f=t('nlForm');var o={};new FormData(f).forEach(function(v,k){o[k]=v;});
     t('nlBotao').disabled=true;

@@ -100,7 +100,7 @@ function gravar(cfg) {
 
 const last8 = (x) => String(x || '').replace(/\D/g, '').slice(-8);
 const norm = (t) => String(t || '').trim().toLowerCase();
-// O EVO devolve o celular SEM o "55" (ex.: "62981055502"). O CRM (variantes9) só
+// O EVO devolve o celular SEM o "55" (ex.: "62999990004"). O CRM (variantes9) só
 // tolera o 9º dígito quando há o "55" na frente — sem ele, adicionarTag NÃO casa
 // o contato existente e cria uma DUPLICATA. Aqui garantimos a forma canônica com
 // "55" para os contatos NOVOS (os existentes usam a própria chave já guardada).

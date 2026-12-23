@@ -67,7 +67,7 @@ function lerPendentesOutbox() {
   } catch (_) {}
   return set;
 }
-// O EVO costuma guardar o nome TODO EM MAIÚSCULAS ("PATRICIA N M TORRES") → "Patricia".
+// O EVO costuma guardar o nome TODO EM MAIÚSCULAS ("PATRICIA E DA SILVA") → "Patricia".
 const primeiroNome = (nome) => {
   const p = String(nome || '').trim().split(/\s+/)[0] || '';
   return p && p === p.toUpperCase() ? p.charAt(0) + p.slice(1).toLowerCase() : p;

@@ -26,7 +26,7 @@ cada aba monta o HTML no servidor (`painel-<aba>.js`), com o kit de `painel-base
 - **PAI-06** Ação que grava registra quem fez em `auditoria.registrar(usuario, acao, alvo, detalhe)`.
 
 ## Como as telas são feitas
-- **PAI-07** Todo dado que vai para o HTML passa por `esc()`. Nada de montar HTML com texto do usuário sem escapar.
+- **PAI-07** Todo dado que vai para o HTML passa por `esc()`. Nada de montar HTML com texto do usuário sem escapar. Dado dentro de `<script>`: `jsonScript(dado)` (nunca `JSON.stringify` puro — um `</script>` no nome vira código); dado dentro de `confirm()` num atributo: `confirm(${esc(JSON.stringify(texto))})` (apóstrofo no nome fazia o formulário seguir sem perguntar).
 - **PAI-08** Use as peças de `painel-base.js` (`chrome`, `uiTopo`, `uiChips`, `uiDatas`, `infoI`, subnavs) antes de criar outra. Padrão visual e peças: `visual.md`.
 - **PAI-09** Ação por `fetch` responde JSON `{ ok, erro }`; formulário clássico responde 303 de volta à tela com `?ok=` / `?erro=`.
 - **PAI-10** Demonstração: nenhum POST executa (`demoBloqueado`) — regras em `demo.md`.

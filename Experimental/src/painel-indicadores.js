@@ -21,7 +21,7 @@ const E = require('./painel-estado');
 const {
   uiChips, uiTopo, esc, uiBarra, fmtData, chrome, fmtTel, podeFunil, PAGAMENTO_ATIVO, uiDatas, UI_SIT, fuLerJson, FU_AGENDOU_CANAL_FILE, lerCompCfg, FU_AGENDOU_AULA_FILE, uiPessoa, uiTrilho, PM2_EXP, PM2_SOFIA, lerJsonData, infoI,
 } = require('./painel-base');
-const { uiTabela } = require('./painel-componentes');
+const { uiTabela, jsonScript } = require('./painel-componentes');
 const { hojeSP } = require('./relogio');
 
 // ── Página: Indicadores do formulário ───────────────────────────────────────
@@ -121,7 +121,7 @@ function paginaIndicadores(dias, aviso) {
           <div style="font-weight:700">${esc(c.rot)}</div>
           <div class="quando" style="margin:2px 0 0">${esc(c.desc || '')}</div>
         </div>
-        <form method="POST" action="/origens/excluir" style="margin:0;flex:none" onsubmit="return confirm('Excluir o canal “${esc(c.rot)}”? (os acessos já registrados continuam no histórico)')">
+        <form method="POST" action="/origens/excluir" style="margin:0;flex:none" onsubmit="return confirm(${esc(JSON.stringify(`Excluir o canal “${c.rot}”? (os acessos já registrados continuam no histórico)`))})">
           <input type="hidden" name="slug" value="${esc(c.slug)}">
           <button type="submit" class="tagbtn rm" title="Excluir canal" style="width:auto">🗑️</button>
         </form>
@@ -306,7 +306,7 @@ function _gradeSnapshot(off) {
 }
 function paginaGrade(off) {
   off = Math.max(-2, Math.min(2, parseInt(off, 10) || 0));
-  const escH = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const escH = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   // nome normalizado (sem acento, minúsculo) para a busca de aluna
   const nrmFx = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   // R$ com separador de milhar (sem depender de toLocaleString/ICU no servidor)
@@ -413,7 +413,7 @@ function paginaGrade(off) {
         const t = cel[h + '|' + w];
         if (!t) return '<td class="gr-empty"></td>';
         const ti = tierOf(t), c = conteudo(t);
-        return `<td class="gr-cel t-${ti.k}" data-fx="${fxData(t)}" data-prof="${nrmFx(t.professora || '')}"><div class="gr-topo" title="${escH(ti.tip || '')}">${t.capacity != null ? `<b class="gr-n">${t.nFixas}<span>/${t.capacity}</span></b>` : ''}<span class="gr-vg">${ti.txt}</span></div>${c.bar}${c.prof}${c.det}</td>`;
+        return `<td class="gr-cel t-${ti.k}" data-fx="${fxData(t)}" data-prof="${esc(nrmFx(t.professora || ''))}"><div class="gr-topo" title="${escH(ti.tip || '')}">${t.capacity != null ? `<b class="gr-n">${t.nFixas}<span>/${t.capacity}</span></b>` : ''}<span class="gr-vg">${ti.txt}</span></div>${c.bar}${c.prof}${c.det}</td>`;
       }).join('');
       return `<tr><th class="h">${escH(h)}</th>${tds}</tr>`;
     }).join('');
@@ -424,7 +424,7 @@ function paginaGrade(off) {
     const mob = `<div class="gr-mob">` + byDay.map(([data, wd, arr]) => {
       const items = arr.map(t => {
         const ti = tierOf(t), c = conteudo(t);
-        return `<div class="gr-item t-${ti.k}" data-fx="${fxData(t)}" data-prof="${nrmFx(t.professora || '')}"><div class="gr-item-h"><span class="gr-hora">${escH(t.hora)}</span><span class="gr-vg" title="${escH(ti.tip || '')}">${ti.txt}</span></div>${c.prof}${c.bar}${c.det}</div>`;
+        return `<div class="gr-item t-${ti.k}" data-fx="${fxData(t)}" data-prof="${esc(nrmFx(t.professora || ''))}"><div class="gr-item-h"><span class="gr-hora">${escH(t.hora)}</span><span class="gr-vg" title="${escH(ti.tip || '')}">${ti.txt}</span></div>${c.prof}${c.bar}${c.det}</div>`;
       }).join('');
       return `<div class="gr-day" data-dia="${escH(data)}"><div class="gr-day-h">${WD[wd]} · ${fmtDia(data)}</div>${items}</div>`;
     }).join('') + `</div>`;
@@ -447,7 +447,7 @@ function paginaGrade(off) {
         <div class="gr-prof-bar"><span class="prez" style="width:${presPc != null ? Math.min(100, presPc) : 0}%"></span></div>
         <span class="gr-prof-pc prez">${presPc != null ? presPc + '%' : '—'}</span>
       </div>`;
-      return `<div class="gr-prof-row" data-prof="${nrmFx(p.professora || '')}">
+      return `<div class="gr-prof-row" data-prof="${esc(nrmFx(p.professora || ''))}">
         <div class="gr-prof-nm">${escH(p.professora)}<span class="gr-prof-sub">${p.turmas} turma${p.turmas === 1 ? '' : 's'} · ${p.fixas}/${p.vagas} vagas fixas${p.pres_turmas ? ` · ${p.pres_turmas} realizada${p.pres_turmas === 1 ? '' : 's'}` : ''}</span></div>
         <div class="gr-prof-bars">${linhaFix}${linhaPres}</div>
       </div>`;
@@ -751,7 +751,7 @@ function paginaGrade(off) {
       })();
       // Dia da semana (celular e tablet). Com busca ou professora escolhida, vale a semana inteira —
       // senão a turma procurada poderia estar num dia escondido.
-      var grDia=${JSON.stringify(diaIni0)};
+      var grDia=${jsonScript(diaIni0)};
       function grMostraDia(){
         var q=document.getElementById('grBusca'), p=document.getElementById('grProf');
         var semana=!grDia || (q && q.value.trim().length>=2) || (p && p.value);
@@ -1227,8 +1227,8 @@ function paginaSofiaFunil(params) {
       @media(max-width:760px){.fu-2col{grid-template-columns:1fr}.fu-sit{border-left:0;padding-left:0;border-top:1px solid var(--linha-soft);margin-top:14px;padding-top:14px}}
     </style>
     <script>
-    var FU_ROT=${JSON.stringify(FU_ROT)};
-    var FU_SIT=${JSON.stringify({ fechou: UI_SIT.fechou, fez: UI_SIT.fez, faltou: UI_SIT.faltou, aguardando: UI_SIT.aguardando, semreg: UI_SIT.semreg })};
+    var FU_ROT=${jsonScript(FU_ROT)};
+    var FU_SIT=${jsonScript({ fechou: UI_SIT.fechou, fez: UI_SIT.fez, faltou: UI_SIT.faltou, aguardando: UI_SIT.aguardando, semreg: UI_SIT.semreg })};
     var FU_CANAIS=[['sofia','🤖 SoFIA'],['formulario','📲 Formulário'],['express','🏪 Express'],['manual','✍️ Tag posta à mão'],['','Sem canal']];
     var FU_DADOS=${JSON.stringify(FU_DADOS).replace(/</g, '\\u003c')};
     // Passar o mouse numa barra (ou num número do resumo) abre a lista com o nome
@@ -1483,7 +1483,7 @@ function paginaResumoMensal(params, aviso) {
         <div class="rm-img"><iframe src="/ativas/resumo/imagem?mes=${esc(mes)}" title="Imagem do resumo" loading="lazy" scrolling="no"></iframe></div>
         <pre class="rm-txt">${esc(rm.texto(d))}</pre>
       </div>
-      <form method="POST" action="/ativas/resumo/enviar" class="ui-linha" style="margin:14px 0 0" onsubmit="return confirm('Enviar agora o resumo de ${esc(rm.nomeMes(mes))} em: ${esc(cfg.grupos.join(', ') || '(nenhum grupo)')}?')">
+      <form method="POST" action="/ativas/resumo/enviar" class="ui-linha" style="margin:14px 0 0" onsubmit="return confirm(${esc(JSON.stringify(`Enviar agora o resumo de ${rm.nomeMes(mes)} em: ${cfg.grupos.join(', ') || '(nenhum grupo)'}?`))})">
         <input type="hidden" name="mes" value="${esc(mes)}">
         <button class="ui-btn" type="submit"${cfg.grupos.length ? '' : ' disabled title="Escreva o nome do grupo e salve"'}>📤 Enviar agora nos grupos</button>
         <span class="quando" style="margin:0">O robô gera a imagem e envia em cerca de 1 minuto (se os números ainda não foram atualizados hoje, relê o EVO antes: mais 1–3 min). Não muda o envio automático.</span>
@@ -1542,7 +1542,7 @@ function paginaResumoSemanal(params, aviso) {
         <div class="rm-img"><iframe src="/ativas/resumo/imagem-semana?ate=${esc(ate)}" title="Imagem do resumo da semana" loading="lazy" scrolling="no"></iframe></div>
         <pre class="rm-txt">${esc(rs.texto(d))}</pre>
       </div>
-      <form method="POST" action="/ativas/resumo/semana/enviar" class="ui-linha" style="margin:14px 0 0" onsubmit="return confirm('Enviar agora o resumo da semana em: ${esc(cfg.grupos.join(', ') || '(nenhum grupo)')}?')">
+      <form method="POST" action="/ativas/resumo/semana/enviar" class="ui-linha" style="margin:14px 0 0" onsubmit="return confirm(${esc(JSON.stringify(`Enviar agora o resumo da semana em: ${cfg.grupos.join(', ') || '(nenhum grupo)'}?`))})">
         <input type="hidden" name="ate" value="${esc(ate)}">
         <button class="ui-btn" type="submit"${cfg.grupos.length ? '' : ' disabled title="Escreva o nome do grupo e salve"'}>📤 Enviar agora nos grupos</button>
         <span class="quando" style="margin:0">Chega em cerca de 1 minuto. Não muda o envio automático.</span>

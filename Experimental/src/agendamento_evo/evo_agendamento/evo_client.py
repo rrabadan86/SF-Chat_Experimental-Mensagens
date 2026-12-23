@@ -229,7 +229,7 @@ class EvoClient:
                             reuse_por=None):
         """Procura um prospect existente: por e-mail, depois telefone (testando o
         celular COM e SEM o 9), depois CPF. Cadastros antigos podem ter sido salvos
-        sem o 9 do celular (ex.: 6293185183 em vez de 62993185183); procurar as duas
+        sem o 9 do celular (ex.: 6299990001 em vez de 62999990001); procurar as duas
         formas evita criar um duplicado. Retorna idProspect ou None.
 
         reuse_por="phone" limita o reaproveitamento ao TELEFONE (ignora e-mail/CPF) —

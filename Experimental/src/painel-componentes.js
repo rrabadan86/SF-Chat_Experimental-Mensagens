@@ -196,4 +196,4 @@ var agCart=0;try{new MutationObserver(function(){if(agCart)return;agCart=setTime
 window.sfSalvou=function(j,form){if(j&&j.ok)return true;window.sfErroSalvar((j&&(j.erro||j.msg))||'Não foi possível salvar. Tente de novo.',{campo:j&&j.campo,form:form});return false;};
 })();</script>`;
 
-module.exports = { uiTabela, uiErroSalvar, CSS, SCRIPT, esc };
+module.exports = { jsonScript, uiTabela, uiErroSalvar, CSS, SCRIPT, esc };

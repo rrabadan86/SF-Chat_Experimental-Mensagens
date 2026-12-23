@@ -33,6 +33,23 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, static_folder=os.path.join(BASE, "static"), static_url_path="/static")
 
 # ---- configuração via ambiente ----
+def _lista(v):
+    return v if isinstance(v, list) else []
+
+
+def _texto(v):
+    """Campo de texto: número vira texto; lista, objeto ou vazio viram "" (davam erro 500)."""
+    if isinstance(v, bool) or not isinstance(v, (str, int, float)):
+        return ""
+    return str(v)
+
+
+def _corpo():
+    """O JSON recebido, sempre como dicionário (número, texto ou lista viram {}: davam erro 500)."""
+    d = request.get_json(silent=True)
+    return d if isinstance(d, dict) else {}
+
+
 def _form_days():
     """Janela de dias visível (AGE-08): painel → FORM_DAYS do .env → 14. Lida a cada pedido."""
     return config.grade_dias()
@@ -305,7 +322,7 @@ def _cpf_valido(cpf: str) -> bool:
 
 def _valida(dados):
     erros = {}
-    nome = (dados.get("nome") or "").strip()
+    nome = _texto(dados.get("nome")).strip()
     if len(nome.split()) < 2:
         erros["nome"] = "Informe o nome completo."
     cpf = only_digits(dados.get("cpf"))
@@ -325,10 +342,10 @@ def _valida(dados):
         # digitado com 1 dígito a menos virava OUTRO número, válido na aparência
         # e inexistente no WhatsApp (a confirmação nunca chegava). Melhor avisar.
         erros["telefone"] = "Celular deve ter 11 dígitos com DDD (ex.: 62 99999-9999)."
-    email = (dados.get("email") or "").strip().lower()
+    email = _texto(dados.get("email")).strip().lower()
     if not _EMAIL_RE.match(email):
         erros["email"] = "E-mail inválido."
-    nasc = (dados.get("nascimento") or "").strip()   # yyyy-MM-dd (input date)
+    nasc = _texto(dados.get("nascimento")).strip()   # yyyy-MM-dd (input date)
     if not re.match(r"^\d{4}-\d{2}-\d{2}$", nasc):
         erros["nascimento"] = "Data de nascimento inválida."
     if not (dados.get("idConfiguration") and dados.get("activityDate")):
@@ -643,7 +660,7 @@ def api_slots_push():
     """O VPS envia a grade pronta para cá. Protegido por FORM_SLOTS_TOKEN."""
     if not SLOTS_PUSH_TOKEN or request.args.get("token") != SLOTS_PUSH_TOKEN:
         return jsonify({"ok": False, "erro": "não autorizado"}), 401
-    body = request.get_json(silent=True) or {}
+    body = _corpo()
     slots = body.get("slots")
     if not isinstance(slots, list):
         return jsonify({"ok": False, "erro": "campo 'slots' (lista) obrigatório"}), 400
@@ -738,7 +755,7 @@ def api_slots():
 
 @app.post("/api/book")
 def api_book():
-    dados = request.get_json(silent=True) or {}
+    dados = _corpo()
     erros, limpo = _valida(dados)
     if erros:
         return jsonify({"ok": False, "erros": erros}), 400
@@ -796,7 +813,7 @@ def api_book():
             "telefone": br_phone_with_9(limpo["telefone"]),
             "email": limpo["email"], "nascimento": limpo["nascimento"],
             "when": res.when, "activity": res.activity,
-            "origem": (dados.get("origem") or "")[:40],
+            "origem": _texto(dados.get("origem"))[:40],
             "idProspect": res.id_prospect,
             # cadastro_novo=True → o EVO criou um cadastro do zero.
             # cadastro_novo=False → já existia (cadastro antigo); "atualizacao"
@@ -820,7 +837,7 @@ def api_book():
         app.logger.exception("Agendou mas falhou ao enfileirar a confirmação")
 
     try:
-        _ind_append("agendou", (request.get_json(silent=True) or {}).get("origem", ""),
+        _ind_append("agendou", _corpo().get("origem", ""),
                     {"hora": _hora_de(res.when)})
     except Exception:
         pass
@@ -839,7 +856,7 @@ def api_ind_pending():
 def api_ind_ack():
     if not OUTBOX_TOKEN or request.args.get("token") != OUTBOX_TOKEN:
         return jsonify({"ok": False, "erro": "nao autorizado"}), 401
-    ids = (request.get_json(silent=True) or {}).get("ids", [])
+    ids = _lista(_corpo().get("ids"))
     _ind_remove(ids)
     return jsonify({"ok": True, "removidos": len(ids)})
 
@@ -856,7 +873,7 @@ def api_bookings_pending():
 def api_bookings_ack():
     if not OUTBOX_TOKEN or request.args.get("token") != OUTBOX_TOKEN:
         return jsonify({"ok": False, "erro": "nao autorizado"}), 401
-    ids = (request.get_json(silent=True) or {}).get("ids", [])
+    ids = _lista(_corpo().get("ids"))
     _booking_remove(ids)
     return jsonify({"ok": True, "removidos": len(ids)})
 
@@ -873,7 +890,7 @@ def api_outbox_pending():
 def api_outbox_ack():
     if not OUTBOX_TOKEN or request.args.get("token") != OUTBOX_TOKEN:
         return jsonify({"ok": False, "erro": "não autorizado"}), 401
-    keys = (request.get_json(silent=True) or {}).get("keys") or []
+    keys = _lista(_corpo().get("keys"))
     _outbox_ack(keys)
     return jsonify({"ok": True, "acked": len(keys)})
 
@@ -951,10 +968,10 @@ def _achar_turma_do_horario(evo, data, horario):
 def api_desmarcar_experimental():
     if not SOFIA_TOKEN or request.headers.get("X-Sofia-Token") != SOFIA_TOKEN:
         return jsonify({"ok": False, "erro": "não autorizado"}), 401
-    d = request.get_json(silent=True) or {}
+    d = _corpo()
     telefone = only_digits(d.get("telefone"))
-    data = (d.get("data") or "").strip()[:10]      # yyyy-MM-dd
-    horario = (d.get("horario") or "").strip()     # HH:MM (opcional, filtra a turma)
+    data = _texto(d.get("data")).strip()[:10]      # yyyy-MM-dd
+    horario = _texto(d.get("horario")).strip()     # HH:MM (opcional, filtra a turma)
     simular = d.get("simular", True)
     if not isinstance(simular, bool):
         simular = str(simular).lower() not in ("false", "0", "nao", "não")
@@ -1013,12 +1030,12 @@ def api_desmarcar_experimental():
 def api_remarcar_experimental():
     if not SOFIA_TOKEN or request.headers.get("X-Sofia-Token") != SOFIA_TOKEN:
         return jsonify({"ok": False, "erro": "não autorizado"}), 401
-    d = request.get_json(silent=True) or {}
+    d = _corpo()
     telefone = only_digits(d.get("telefone"))
-    data_antiga = (d.get("data_antiga") or d.get("data") or "").strip()[:10]
-    horario_antigo = (d.get("horario_antigo") or d.get("horario") or "").strip()
-    data_nova = (d.get("data_nova") or "").strip()[:10]
-    horario_novo = (d.get("horario_novo") or d.get("horario_nova") or "").strip()
+    data_antiga = _texto(d.get("data_antiga") or d.get("data")).strip()[:10]
+    horario_antigo = _texto(d.get("horario_antigo") or d.get("horario")).strip()
+    data_nova = _texto(d.get("data_nova")).strip()[:10]
+    horario_novo = _texto(d.get("horario_novo") or d.get("horario_nova")).strip()
     simular = d.get("simular", True)
     if not isinstance(simular, bool):
         simular = str(simular).lower() not in ("false", "0", "nao", "não")
@@ -1284,20 +1301,20 @@ def api_book_sofia():
     if not SOFIA_TOKEN or request.headers.get("X-Sofia-Token") != SOFIA_TOKEN:
         return jsonify({"ok": False, "erro": "não autorizado"}), 401
 
-    dados = request.get_json(silent=True) or {}
-    nome = (dados.get("nome") or "").strip()
-    email = (dados.get("email") or "").strip().lower()
+    dados = _corpo()
+    nome = _texto(dados.get("nome")).strip()
+    email = _texto(dados.get("email")).strip().lower()
     telefone = only_digits(dados.get("telefone"))
-    when = (dados.get("when") or "").strip()   # "quinta-feira às 16:30" ou "2026-07-30 16:30"
+    when = _texto(dados.get("when")).strip()   # "quinta-feira às 16:30" ou "2026-07-30 16:30"
     # origem: "express" (Cadastro Express) ganha texto de confirmação próprio no
     # bot do Studio; vazio = fluxo SoFIA/formulário (texto padrão). Vai junto na
     # OUTBOX para o enviador escolher o modelo certo.
-    origem = (dados.get("origem") or "").strip().lower()
+    origem = _texto(dados.get("origem")).strip().lower()
     if origem not in ("express", "painel"):
         origem = ""
     # tipo "circuito": experimental do CIRCUITO SLIM (turmas de circuito + serviço
     # próprio, id por unidade). Só o operador (Express) escolhe isso.
-    circuito = (dados.get("tipo") or "").strip().lower() == "circuito" and origem in ("express", "painel")
+    circuito = _texto(dados.get("tipo")).strip().lower() == "circuito" and origem in ("express", "painel")
 
     # 2) Validação mínima (sem CPF/nascimento — fluxo leve do WhatsApp).
     if len(nome.split()) < 2:
@@ -1308,7 +1325,7 @@ def api_book_sofia():
     if not when:
         return jsonify({"ok": False, "erro": "horário não informado"}), 400
     # Data de nascimento (opcional; o Fitily exige para lead nova — FIT-06).
-    nascimento = (dados.get("nascimento") or "").strip()[:10]
+    nascimento = _texto(dados.get("nascimento")).strip()[:10]
     if nascimento and not re.match(r"^\d{4}-\d{2}-\d{2}$", nascimento):
         return jsonify({"ok": False, "erro": "data de nascimento inválida (use AAAA-MM-DD)"}), 400
 
@@ -1316,7 +1333,7 @@ def api_book_sofia():
     #     filha). Só age quando o NOME difere do cadastro encontrado. A tela decide
     #     via "acao_duplicado": "sobrescrever" (reusa/atualiza o existente) ou
     #     "novo" (cria um cadastro à parte).
-    acao = (dados.get("acao_duplicado") or "").strip().lower()
+    acao = _texto(dados.get("acao_duplicado")).strip().lower()
     OPERADOR = {"express", "painel"}
     if fitily.ativo():
         return _book_sofia_fitily(nome, email, telefone, when, nascimento, origem, acao, circuito)
@@ -1340,7 +1357,7 @@ def api_book_sofia():
         # pelas tags do painel): o cadastro já existe no EVO e só falta vender a aula.
         # Reaproveita SÓ se o primeiro nome do cadastro achado pelo telefone bater com
         # o informado — nome diferente no mesmo telefone é outra pessoa (mãe x filha).
-        if str(dados.get("reusar_cadastro") or "").strip() in ("1", "true", "sim"):
+        if _texto(dados.get("reusar_cadastro")).strip() in ("1", "true", "sim"):
             try:
                 dup = _dup_por_telefone(evo, telefone)
             except Exception:  # leitura falhou → segue criando novo (como antes)

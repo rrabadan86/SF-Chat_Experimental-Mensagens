@@ -371,12 +371,12 @@ def test_confirm_outbox_writes_queue():
     cfg.STUDIO_CONFIRM_CHANNEL = "outbox"
     cfg.STUDIO_OUTBOX_FILE = tmp.name
     try:
-        canal = _confirm_aluna(zee=None, cid="c1", name="Juliana Rabadan",
-                               phone="(62) 8171-8205", when="2026-07-10 16:15")
+        canal = _confirm_aluna(zee=None, cid="c1", name="Juliana Exemplo",
+                               phone="(62) 9999-0001", when="2026-07-10 16:15")
         assert canal == "outbox"
         with open(tmp.name, encoding="utf-8") as f:
             row = _json.loads(f.readline())
-        assert row["phone"] == "62981718205"          # só dígitos
+        assert row["phone"] == "62999990001"          # só dígitos
         assert row["status"] == "pending"
         assert "16:15" in row["message"] and cfg.ZEE_STUDIO_NAME in row["message"]   # nome do Studio vem do .env de cada unidade
     finally:
@@ -391,12 +391,12 @@ def test_booking_data_from_summary_json():
     contact = {"id": "x", "phone": "556284301644", "displayName": "Bruna 🌸",
                "name": None, "metadata": None}
     # resumo do ZEE já no formato JSON (com cerca de código, pra testar a limpeza)
-    summary = ('```json\n{"nome_completo": "Bruna Souza de Melo", '
-               '"email": "brunaletrasufg@gmail.com", "dia": "segunda-feira", '
+    summary = ('```json\n{"nome_completo": "Bruna Alves da Silva", '
+               '"email": "bruna@exemplo.com", "dia": "segunda-feira", '
                '"hora": "16:15", "resumo": "quer aula experimental"}\n```')
     d = booking_data_from_contact(contact, summary)
-    assert d["name"] == "Bruna Souza de Melo"
-    assert d["email"] == "brunaletrasufg@gmail.com"
+    assert d["name"] == "Bruna Alves da Silva"
+    assert d["email"] == "bruna@exemplo.com"
     assert d["phone"] == "556284301644"
     assert d["when"] == "segunda-feira 16:15"
     # e o when é interpretável para uma data real
@@ -1057,6 +1057,31 @@ def test_fit08_lead_que_ja_existe_no_fitily_sem_nascimento():
     print("test_fit08_lead_que_ja_existe_no_fitily_sem_nascimento OK")
 
 
+def test_formulario_pedido_estranho_nao_derruba():
+    """Corpo que não é o esperado (número, lista, campo com o tipo errado) dá recusa clara, nunca erro 500."""
+    import importlib, shutil, tempfile, threading
+    try:
+        import flask  # noqa: F401
+    except ImportError:
+        print("test_formulario_pedido_estranho_nao_derruba PULADO (sem o flask)")
+        return
+    tmp, pasta, iniciar = tempfile.mkdtemp(prefix="sf-form-"), os.getcwd(), threading.Thread.start
+    threading.Thread.start = lambda self: None   # sem o aquecedor da grade: nada de rede no teste
+    try:
+        app = importlib.import_module("formulario_web.app")
+        os.chdir(tmp)                            # os arquivos do formulário são relativos à pasta
+        assert app._texto(None) == "" and app._texto([1]) == "" and app._texto(5) == "5" and app._texto(" a ") == " a "
+        cli = app.app.test_client()
+        for corpo in ("5", "null", "[1]", '"x"', '{"nome":5,"email":[],"telefone":{},"nascimento":true}'):
+            r = cli.post("/api/book", data=corpo, content_type="application/json")
+            assert r.status_code == 400, (corpo, r.status_code)
+    finally:
+        threading.Thread.start = iniciar
+        os.chdir(pasta)
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("test_formulario_pedido_estranho_nao_derruba OK")
+
+
 def test_tag05_comprou_contrato_para_depois():
     """TAG-05 (decisão do dono, 22/12/2026): quem COMPROU um contrato que ainda vai começar já
     pagou — entra na lista "compradas" da foto (com nome e celular) e recebe a tag de aluna."""
@@ -1072,6 +1097,12 @@ def test_tag05_comprou_contrato_para_depois():
     assert foto.comprou_para_depois(cancelada, hoje) is None, "comprou e cancelou: não é aluna"
     circuito = {"idMember": 703, "memberships": [{"name": "CIRCUITO SLIM", "startDate": jan, "endDate": fev}]}
     assert foto.comprou_para_depois(circuito, hoje) is None, "só Circuito não é aluna (TAG-03)"
+    for nome in ("AULA EXPERIMENTAL", "Diária", "DAY USE"):
+        x = {"idMember": 705, "memberships": [{"name": nome, "startDate": jan, "endDate": fev}, None]}
+        assert foto.comprou_para_depois(x, hoje) is None, nome + " não é contrato de aluna"
+    for st, canc, vale in (("Cancelado", None, False), ("active", "0001-01-01T00:00:00", True), ("active", fev, True)):
+        x = {"idMember": 706, "memberships": [{"name": "SLIMFIT 2X", "startDate": jan, "endDate": fev, "membershipStatus": st, "cancelDate": canc}]}
+        assert bool(foto.comprou_para_depois(x, hoje)) is vale, (st, canc)
     antiga = {"idMember": 704, "memberships": [{"name": "SLIMFIT 2X", "startDate": "2025-01-01", "endDate": "2025-06-30"}]}
     assert foto.comprou_para_depois(antiga, hoje) is None, "ex-aluna sem contrato novo"
     # a foto inteira (dados do Fitily no formato do EVO, num arquivo à parte): a que comprou para
@@ -1132,5 +1163,6 @@ if __name__ == "__main__":
     test_fit07_ensaio_foto_do_fitily_so_no_arquivo_a_parte()
     test_fit08_migracao_das_experimentais_futuras()
     test_fit08_lead_que_ja_existe_no_fitily_sem_nascimento()
+    test_formulario_pedido_estranho_nao_derruba()
     test_tag05_comprou_contrato_para_depois()
     print("\nTodos os testes offline passaram. ✅")

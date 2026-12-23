@@ -14,7 +14,7 @@ const E = require('./painel-estado');
 const {
   _pm2Slug, esc, subnavSofia, chrome, podeSofiaSub, uiTopo, hojeSP, uiTrilho, lerCompCfg, blocoHorario, infoI, PM2_SOFIA, uiChips, uiDatas, uiBarra, uiPessoa,
 } = require('./painel-base');
-const { uiTabela } = require('./painel-componentes');
+const { uiTabela, jsonScript } = require('./painel-componentes');
 
 const PM2_PAINEL = require('./pm2-nomes').nome('painel');
 
@@ -407,8 +407,8 @@ function paginaSofiaConversas(aviso, erro, meuUsuario) {
     document.getElementById('ctResModal').style.display='flex';
   }
   function fecharResumo(){ document.getElementById('ctResModal').style.display='none'; }
-  var TAGS_EXISTENTES = ${JSON.stringify(tagsLista)};
-  var MEU_USUARIO = ${JSON.stringify(String(meuUsuario || ''))}; // quem está logado (atribuição + trava de atendimento)
+  var TAGS_EXISTENTES = ${jsonScript(tagsLista)};
+  var MEU_USUARIO = ${jsonScript(String(meuUsuario || ''))}; // quem está logado (atribuição + trava de atendimento)
   var LOCK_MIN = ${Math.max(1, parseInt(lockMinIni, 10) || 60)}; // minutos que uma conversa assumida fica travada p/ outros
   var LOCK_MS = LOCK_MIN*60000;
   var SESSAO_MS = ${Math.round(sessaoHoras * 3600 * 1000)};
@@ -1242,10 +1242,10 @@ function paginaSofiaContatos(aviso, erro, params) {
     </div>
   </div>
 <script>
-  var CONTATOS = ${JSON.stringify(r.itens.map(c => ({ tel: c.tel, telFmt: fmtTelP(c.tel), nome: c.nome || '', tags: c.tags || [], ini: iniciais(c.nome, c.tel), cor: corAv(c.nome || c.tel), bloq: sofia.estaBloqueado(c.tel) })))};
-  var TAGS_CFG = ${JSON.stringify(tags.map(t => { const c = contatos.tagConfig(t.tag); return { tag: t.tag, gatilho: c.gatilho, palavras: c.palavras, instrucao: c.instrucao, camp: c.campanhaId, wpp: c.avisarWpp, remove: c.remove, exige: c.exige, enc: c.encerrar }; }))};
-  var TODAS_TAGS_LISTA = ${JSON.stringify(tags.map(t => t.tag))};
-  var CAMPS_LISTA = ${JSON.stringify((() => { try { return sofia.lerCampanhas().map(c => ({ id: String(c.id), nome: String(c.nome || 'Campanha') })); } catch (_) { return []; } })())};
+  var CONTATOS = ${jsonScript(r.itens.map(c => ({ tel: c.tel, telFmt: fmtTelP(c.tel), nome: c.nome || '', tags: c.tags || [], ini: iniciais(c.nome, c.tel), cor: corAv(c.nome || c.tel), bloq: sofia.estaBloqueado(c.tel) })))};
+  var TAGS_CFG = ${jsonScript(tags.map(t => { const c = contatos.tagConfig(t.tag); return { tag: t.tag, gatilho: c.gatilho, palavras: c.palavras, instrucao: c.instrucao, camp: c.campanhaId, wpp: c.avisarWpp, remove: c.remove, exige: c.exige, enc: c.encerrar }; }))};
+  var TODAS_TAGS_LISTA = ${jsonScript(tags.map(t => t.tag))};
+  var CAMPS_LISTA = ${jsonScript((() => { try { return sofia.lerCampanhas().map(c => ({ id: String(c.id), nome: String(c.nome || 'Campanha') })); } catch (_) { return []; } })())};
   var tgRemove = [], tgExige = [];
   var tgSel=null;
   function abrirTagCfg(i){
@@ -1321,8 +1321,8 @@ function paginaSofiaContatos(aviso, erro, params) {
       .then(function(r){return r.json();}).then(function(j){ if(j.ok){ location.reload(); } else { alert('❌ '+(j.erro||'falha ao criar')); } })
       .catch(function(){ alert('❌ erro de rede'); });
   }
-  var TODAS_TAGS = ${JSON.stringify(tags.map(t => t.tag))};
-  var PAL_TAG = ${JSON.stringify(PAL_TAG)};
+  var TODAS_TAGS = ${jsonScript(tags.map(t => t.tag))};
+  var PAL_TAG = ${jsonScript(PAL_TAG)};
   function _hash(s){var h=0;s=String(s||'');for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h;}
   function corTagJs(t){return PAL_TAG[_hash(t)%PAL_TAG.length];}
   var ctSel=null, ctTags=[];
@@ -1818,9 +1818,9 @@ function paginaSofiaTags(aviso, erro) {
   </div>
 <script>
   function esc(s){return String(s).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];});}
-  var TAGS_CFG = ${JSON.stringify(tags.map(t => { const c = contatos.tagConfig(t.tag); return { tag: t.tag, gatilho: c.gatilho, palavras: c.palavras, instrucao: c.instrucao, camp: c.campanhaId, wpp: c.avisarWpp, remove: c.remove, exige: c.exige, enc: c.encerrar }; }))};
-  var TODAS_TAGS_LISTA = ${JSON.stringify(tags.map(t => t.tag))};
-  var CAMPS_LISTA = ${JSON.stringify((() => { try { return sofia.lerCampanhas().map(c => ({ id: String(c.id), nome: String(c.nome || 'Campanha') })); } catch (_) { return []; } })())};
+  var TAGS_CFG = ${jsonScript(tags.map(t => { const c = contatos.tagConfig(t.tag); return { tag: t.tag, gatilho: c.gatilho, palavras: c.palavras, instrucao: c.instrucao, camp: c.campanhaId, wpp: c.avisarWpp, remove: c.remove, exige: c.exige, enc: c.encerrar }; }))};
+  var TODAS_TAGS_LISTA = ${jsonScript(tags.map(t => t.tag))};
+  var CAMPS_LISTA = ${jsonScript((() => { try { return sofia.lerCampanhas().map(c => ({ id: String(c.id), nome: String(c.nome || 'Campanha') })); } catch (_) { return []; } })())};
   var tgRemove = [], tgExige = [];
   var tgSel=null;
   function abrirTagCfg(i){
@@ -2003,7 +2003,7 @@ function paginaSofiaCampanhas(aviso, erro) {
           </div>
         </details>
         <script>
-          var TAGN = ${JSON.stringify(Object.fromEntries(tags.map(t => [t.tag, t.n])))};
+          var TAGN = ${jsonScript(Object.fromEntries(tags.map(t => [t.tag, t.n])))};
           function selTagEl(){ return document.querySelector('select[name=tag]'); }
           function mm(h){ var p=String(h||'').split(':'); return (parseInt(p[0],10)||0)*60+(parseInt(p[1],10)||0); }
           function fmtD(d){ return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+'/'+d.getFullYear(); }

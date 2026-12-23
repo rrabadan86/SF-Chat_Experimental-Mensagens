@@ -7,6 +7,7 @@
  *
  * O envio e as inscrições ficam em push.js.
  */
+const { jsonScript } = require('./painel-componentes'); // dado dentro de <script>: um "</script>" no nome não vira código
 const fs = require('fs');
 const path = require('path');
 const push = require('./push');
@@ -128,7 +129,7 @@ function paginaNotificacoes(sess) {
   </style>
   <script>
   (function(){
-    var CHAVE=${JSON.stringify(push.chavePublica())}, DEMO=${demo ? 'true' : 'false'};
+    var CHAVE=${jsonScript(push.chavePublica())}, DEMO=${demo ? 'true' : 'false'};
     var estado=document.getElementById('ntEstado'), form=document.getElementById('ntForm'), msg=document.getElementById('ntMsg');
     var bAtivar=document.getElementById('ntAtivar'), bDes=document.getElementById('ntDesativar');
     var instalado=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;

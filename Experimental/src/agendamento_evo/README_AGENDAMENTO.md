@@ -77,7 +77,7 @@ padrão `confirmacoes_outbox.jsonl`) e o **bot do Studio** lê essa fila e envia
 
 Cada linha do outbox:
 ```json
-{"ts":"2026-07-07T18:13:39","contactId":"50adab22-...","name":"Juliana Rabadan","phone":"6281718205","when":"2026-07-10 16:15","message":"Oi, Juliana! ...","status":"pending"}
+{"ts":"2026-07-07T18:13:39","contactId":"50adab22-...","name":"Juliana Exemplo","phone":"6299990001","when":"2026-07-10 16:15","message":"Oi, Juliana! ...","status":"pending"}
 ```
 O bot do Studio deve: ler as linhas `status:"pending"`, enviar a `message` para o `phone`
 (pelo 8550-8065), e marcar como enviado (ex.: reescrever com `status:"sent"` ou mover para outro
@@ -116,7 +116,7 @@ aluna fala durante a conversa. Para o job pegar isso de forma estruturada, confi
 Seu objetivo é extrair da conversa os dados para agendar a aula experimental.
 Traga tudo exatamente como a aluna informou.
 
-- "nome_completo": o nome completo que a aluna digitou (ex.: "Bruna Souza de Melo").
+- "nome_completo": o nome completo que a aluna digitou (ex.: "Bruna Alves da Silva").
   NUNCA use o nome do WhatsApp; use o nome informado por ela.
 - "email": o e-mail informado, em minúsculas, sem espaços.
 - "dia": o dia escolhido, como ela disse:

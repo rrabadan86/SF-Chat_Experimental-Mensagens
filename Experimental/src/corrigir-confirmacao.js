@@ -11,7 +11,7 @@
 //
 // Uso (no VPS, pode rodar com o scheduler ligado):
 //   node src/corrigir-confirmacao.js --listar
-//   node src/corrigir-confirmacao.js --nome="Ariana" --telefone=11942834774
+//   node src/corrigir-confirmacao.js --nome="Ariana" --telefone=DDDNUMERO
 //   node src/corrigir-confirmacao.js --nome="Ariana" --reenviar     (só libera)
 
 try { require('dotenv').config({ path: require('path').resolve(__dirname, '..', '.env') }); }

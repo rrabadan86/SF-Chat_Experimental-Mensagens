@@ -18,6 +18,15 @@ test('SOF-22 marcador de nome: vira o primeiro nome ou sai com a vírgula; texto
   for (const t of ['Sem marcador nenhum.', 'O nome da turma é Funcional [manhã].', 'Me diga o seu nome e e-mail.']) assert.strictEqual(f(t, 'Ana'), t, `não mexe: ${t}`);
 });
 
+test('SOF-22 outros jeitos de escrever o marcador também não passam; pedido de dados e nome de turma ficam', () => {
+  for (const m of ['[seu nome]', '[nome dela]', '[Name]', '[primeiro_nome]', '[NOME_DA_ALUNA]', '«nome»', '[nome/apelido]', '[insira o nome]', '{{nome}}', '[nome da pessoa]', '[nome do cliente]']) {
+    assert.strictEqual(f(`Oi, ${m}! Tudo bem?`, 'Bia Lima'), 'Oi, Bia! Tudo bem?', m);
+    assert.strictEqual(f(`Oi, ${m}! Tudo bem?`, ''), 'Oi! Tudo bem?', m);
+  }
+  for (const t of ['Me mande: [nome completo] e e-mail.', 'Turma [nome da turma]', 'Prof. [nome da professora]', 'Seu nome (nome) aqui']) assert.strictEqual(f(t, 'Bia'), t, t);
+  for (const n of ['$&', "$'", '$1']) assert.strictEqual(f('Oi, [Nome]!', n), `Oi, ${n}!`, 'cifrão no nome não repete a frase');
+});
+
 test('SOF-22 a SoFIA passa toda mensagem da IA pela trava: resposta, follow-up (com o nome dos Contatos) e campanha', () => {
   const ts = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'ChatBot', 'sofia.ts'), 'utf8');
   const li = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'ChatBot', 'sofia-listener.ts'), 'utf8');
