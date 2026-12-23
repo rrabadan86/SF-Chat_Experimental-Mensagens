@@ -3251,6 +3251,11 @@ async function tratarRespostaManual(msg: any, jid: string) {
     // Pequena espera para absorver a ordem de chegada dos eventos (o incoming pode
     // ser processado logo depois). Conferimos por chave resolvida E pelo jid cru.
     const corpo = msg.body || "";
+    // SOF-23: antiga, entregue de novo pelo WhatsApp (a data dela não é de agora) → nada a fazer.
+    if (saudacaoAuto.ehAntiga(instanteDe(msg))) {
+      log(`🕰️ mensagem antiga (ninguém digitou agora) para ${tel}, de ${new Date(instanteDe(msg)).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}: ignorada, não pausa a SoFIA.`);
+      return;
+    }
     await sleep(2500);
     if (ecoDeEntrada(tel, corpo) || ecoDeEntrada(jidParaTel(jid), corpo)) {
       log(`message_create de ${tel} ignorado — eco do patrocinado (mesmo texto recém-recebido), não pausa a SoFIA.`);

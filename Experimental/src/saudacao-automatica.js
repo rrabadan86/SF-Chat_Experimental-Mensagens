@@ -22,6 +22,12 @@ function ehAutomatica({ texto, saiuEm, entrouEm, msgs = [], conhecidas }) {
   return !msgs.some((m) => m && m.autor === 'humano' && saiuEm - (Number(m.em) || 0) < GENTE_MS);
 }
 
+// Mensagem ANTIGA que o WhatsApp entregou de novo (ex.: o texto de um anúncio já desligado, quando ela
+// volta a escrever): não é de agora — não pausa, não etiqueta e não entra na conversa com a hora de hoje.
+// Até 1 h ainda vale: o celular pode ter ficado sem internet depois de a recepção responder.
+const ANTIGA_MS = 60 * 60 * 1000;
+const ehAntiga = (saiuEm, agora = Date.now()) => !!saiuEm && agora - saiuEm > ANTIGA_MS;
+
 // As que já estão gravadas como "resposta manual pelo celular" e eram automáticas. Na conversa gravada o
 // horário tem o atraso do processamento (~3 s): aceita até 8 s, mas só texto bem longo (60+). Quantas mudou.
 function corrigirGravadas(conversas) {
@@ -58,4 +64,4 @@ function pistas(...dados) {
   for (const d of dados) ver(d, '', 0);
   return [...new Set(out)].slice(0, 12).join(' · ');
 }
-module.exports = { pistas, ehAutomatica, corrigirGravadas, textosConhecidos };
+module.exports = { ehAntiga, pistas, ehAutomatica, corrigirGravadas, textosConhecidos };
