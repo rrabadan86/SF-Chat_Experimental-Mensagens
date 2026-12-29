@@ -84,7 +84,16 @@ for (const p of procs) {
   repos.get(raiz).procs.push(nome);
 }
 
-if (!repos.size) { console.log(aviso('Nenhum processo do SlimFit encontrado no PM2 deste servidor.')); process.exit(0); }
+if (!repos.size) {
+  console.log(aviso('Nenhum processo do SlimFit encontrado no PM2 deste servidor.'));
+  if (!procs.some((p) => !(p.pm2_env || {}).pmx_module)) console.log(aviso('   O servidor reiniciou há pouco? Para trazer os programas de volta, rode: pm2 resurrect'));
+  process.exit(0);
+}
+// DEP-10: servidor que reinicia traz os programas de volta sozinho (liga nos que já existiam sem isso).
+function conferirInicio() {
+  if (SIMULAR) return;
+  try { const ia = require('./inicio-automatico'); const t = ia.texto(ia.ligar()); if (t) console.log((/^✅/.test(t) ? ok : aviso)(t)); } catch (_) {}
+}
 console.log(neg(`\n🔄 Atualizando ${repos.size} pasta(s) do SlimFit neste servidor${SIMULAR ? ' (SIMULAÇÃO — nada será alterado)' : ''}\n`));
 if (fora.length) console.log(`   (fora do SlimFit, não mexo: ${fora.join(', ')})\n`);
 
@@ -163,6 +172,7 @@ console.log('');
 if (!reiniciar.length) {
   if (!SIMULAR) for (const [raiz, x] of pendentesDe) pend.gravar(raiz, x.pendentes);
   console.log(ok('Nada para reiniciar — tudo já estava na versão mais nova.') + (FORCAR ? '' : ' (use --forcar para reiniciar mesmo assim)'));
+  conferirInicio();
   process.exit(falhou ? 1 : 0);
 }
 console.log(neg(`♻️  Reiniciando: ${reiniciar.join(', ')}${SIMULAR ? ' (simulado)' : ''}`));
@@ -186,5 +196,6 @@ for (const nome of reiniciar) {
   if (st === 'online') console.log(ok(`   🟢 ${nome}: online`));
   else { falhou = true; console.log(erro(`   🔴 ${nome}: ${st} — veja com: pm2 logs ${nome} --lines 40`)); }
 }
+conferirInicio();
 console.log(falhou ? erro('\n⚠️  Terminou com problemas — veja as linhas em vermelho acima.') : ok('\n✅ Tudo atualizado e no ar. Dê F5 no painel.'));
 process.exit(falhou ? 1 : 0);

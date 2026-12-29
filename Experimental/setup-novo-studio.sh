@@ -649,6 +649,8 @@ if [ "$START" = "1" ]; then
   fi
 
   pm2 save
+  # Sem isto, quando o servidor reinicia nada volta (Asa Norte, 29/12/2026) — DEP-10.
+  node "$REPO_DIR/scripts/inicio-automatico.js" || echo "   ⚠️  início automático não ligado — rode: pm2 startup  e depois: pm2 save"
 
   # ── Atalhos do servidor: slimfit-atualizar e slimfit-sofia (um por servidor) ──
   # Sem eles a loja nova não tinha o comando de atualizar (Sorocaba, 26/11/2026).
@@ -703,7 +705,6 @@ if [ "$START" = "1" ]; then
   echo "        Sem isso, a aluna recebe o endereço e os contatos do Setor Bueno."
   echo "   • Leia os QRs dos 2 WhatsApp:  pm2 logs $P_EXP   e   pm2 logs $P_SOFIA"
   [ -n "$DOMAIN" ] || echo "   • Configure o HTTPS: rode com --domain <subdominio> (gera + liga o Caddy)."
-  echo "   • pm2 startup   (para subir sozinho após reboot do VPS)"
   echo "   • Backup diário dos dados já agendado (03:10) — confira em Saúde → Servidor."
   echo "   • Acompanhe os envios em tempo real no painel: WhatsApp → Log"
   echo "       (cada linha tem '+ ver tudo' para abrir a mensagem inteira que foi enviada)."

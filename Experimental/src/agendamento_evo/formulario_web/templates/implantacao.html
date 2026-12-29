@@ -701,6 +701,13 @@ pm2 save</pre></div>
     </details>
 
     <details class="fold">
+      <summary>🔌 O painel mostra “HTTP ERROR 502”</summary>
+      <div class="in">
+        <p>O servidor está ligado, mas os programas estão parados. Logo depois de um <code>slimfit-atualizar</code> é normal por 1 minuto. Se continuar, rode <code>pm2 list</code>. <b>Lista vazia</b> = o servidor reiniciou: rode <code>pm2 resurrect</code>, confira com <code>pm2 list</code> se todos voltaram e rode <code>slimfit-atualizar</code>, que deixa o início automático ligado. Não rode <code>pm2 save</code> com a lista vazia: apaga a lista que traz os programas de volta. <b>Programa em vermelho</b> (errored) = <code>pm2 logs NOME --lines 40</code>.</p>
+      </div>
+    </details>
+
+    <details class="fold">
       <summary>⛔ O Chrome mostra “Perigoso” (ou uma tela vermelha) no endereço da loja</summary>
       <div class="in">
         <p>É a lista de sites suspeitos do Google. Endereço gratuito e novo do DuckDNS com tela de senha às vezes entra nela por engano. O sistema continua funcionando, mas quem abrir o <b>formulário</b> da loja pode ver uma tela vermelha: não divulgue o link até o aviso sair.</p>
@@ -823,6 +830,7 @@ chmod +x ~/duckdns/duck.sh &amp;&amp; ~/duckdns/duck.sh &amp;&amp; cat ~/duckdns
       <summary>Ver todas as novidades</summary>
       <div class="in">
 <ul style="margin:6px 0 0;padding-left:18px">
+          <li>🔁 <b>Servidor reiniciou? Tudo volta sozinho</b> (<code>slimfit-atualizar</code> em cada servidor): em loja instalada pelo assistente, o início automático não era ligado. Quando o servidor reiniciava, painel, robô, SoFIA e formulário ficavam parados (o navegador mostrava <b>erro 502</b>). Agora a loja nova já nasce com isso ligado, e o <code>slimfit-atualizar</code> confere e liga nas que já existem.</li>
           <li>💰 <b>SoFIA de duas lojas: tabela de preços sem perguntar a unidade</b> (<code>slimfit-atualizar</code>, fora do horário de envio; reinicia a SoFIA): quando as duas lojas têm os mesmos preços, marque <b>SoFIA → Configuração → 🏬 Unidades → “A tabela de preços é a mesma em todas as unidades”</b> e salve. A SoFIA passa a mandar a tabela direto. Para a grade, as vagas e o agendamento ela continua perguntando em qual loja.</li>
           <li>👥 <b>Nome do grupo trocado no painel vale na hora</b> (<code>slimfit-atualizar</code>, fora do horário de envio; reinicia o robô): em <b>WhatsApp → Configuração → Grupos do WhatsApp</b>, a tela dizia “vale na hora”, mas o Resumo do dia, Ausentes, Aniversariantes, Renovações e o Circuito continuavam procurando o nome antigo até o robô reiniciar. Agora o nome novo vale no próximo envio e no “Rodar agora”.</li>
           <li>📲 <b>Robô volta a ficar conectado depois de ler o QR de novo</b> (<code>slimfit-atualizar</code>, fora do horário de envio; reinicia o robô): quando o WhatsApp derrubava o robô (“Desconectado: LOGOUT”) e alguém lia o QR ou o código de novo, o celular aceitava, mas o robô ficava em “Conectando…” até ser reiniciado. Agora ele percebe a nova conexão sozinho.</li>
