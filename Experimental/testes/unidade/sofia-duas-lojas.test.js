@@ -452,7 +452,7 @@ test('NOV-04 a SoFIA da pasta da 2ª loja nunca sobe (duas conexões desfariam o
   assert.match(ts, /if \(u && !u\.principal\) \{ console\.log\([^\n]*return ""; \}/, 'aviso: loja sem recepção não cai na da outra');
   assert.match(ts, /if \(u && !u\.principal\) return ""; \/\/ loja sem recepção cadastrada/, 'link: idem');
   assert.match(ts, /atenda pelo painel\.`, unidadeDoContato\(telefone\)\);/, 'limite diário: idem');
-  assert.match(ts, /if \(!url && !link && un\.u\) return json\(\{ enviada: false/, 'loja sem imagem cadastrada: não diz que mandou');
+  assert.match(ts, /if \(!url && !link && \(un\.u \|\| unica\)\) return json\(\{ enviada: false/, 'loja sem imagem cadastrada: não diz que mandou');
 });
 
 test('SOF-21 uma loja principal só, nomes e etiquetas diferentes, e loja desconhecida não vira a principal', () => {

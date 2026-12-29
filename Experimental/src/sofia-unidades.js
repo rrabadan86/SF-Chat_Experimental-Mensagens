@@ -90,6 +90,12 @@ function lerUnidades(opc = {}) {
   return out;
 }
 
+/** SOF-21: a tabela de preços é a mesma nas lojas (marcado em 🏬 Unidades) → a SoFIA manda a tabela
+ *  sem perguntar a unidade. Só liga com o campo marcado; sem ele, cada loja tem a sua. */
+function precosIguais(opc = {}) {
+  try { return (JSON.parse(fs.readFileSync(opc.arq || arquivo(opc.dir), 'utf8')) || {}).precosIguais === true; } catch (_) { return false; }
+}
+
 /** As pastas das OUTRAS lojas (não a principal), só pelo arquivo de unidades — sem exigir o
  *  .env de agendamento de cada uma. A fila de cobrança de uma loja é lida mesmo quando o
  *  agendamento dela está fora do ar (senão a fila acumulava calada e saía tudo dias depois). */
@@ -271,7 +277,8 @@ function salvarEdicao(edicao, opc = {}) {
   // guarda o "desde" se o arquivo veio sem ele (feito à mão): a data do arquivo antes desta gravação
   let desde = Number(atual.desde) || 0;
   if (!desde) { try { desde = Math.floor(fs.statSync(arq).mtimeMs); } catch (_) { desde = Date.now(); } }
-  fs.writeFileSync(arq + '.tmp', JSON.stringify({ ...atual, desde, unidades: lista }, null, 2));
+  const iguais = opc.precosIguais === undefined ? {} : { precosIguais: !!opc.precosIguais }; // não veio na tela: fica como está
+  fs.writeFileSync(arq + '.tmp', JSON.stringify({ ...atual, ...iguais, desde, unidades: lista }, null, 2));
   fs.renameSync(arq + '.tmp', arq);
   return { ok: true };
 }
@@ -306,4 +313,4 @@ function paraEdicao(opc = {}) {
     .map((u) => ({ id: normNome(u.id).replace(/ /g, ''), nome: String(u.nome), tag: String(u.tag || u.nome), recepcao: soDig(u.recepcao), principal: normNome(u.id).replace(/ /g, '') === idP, pasta: String(u.pasta || ''), midias: (u.midias && typeof u.midias === 'object') ? u.midias : {} }));
 }
 
-module.exports = { chaveTag, idDaPrincipal, midiaSegura, NOME_ARQ, arquivo, lerUnidades, pastasDasOutras, acharUnidade, normNome, semSegredo, modoPainel, daLoja, eventoDaLoja, destinoAviso, lojasDaAlunaNoFitily, salvarEdicao, salvarMidiasDa, paraEdicao };
+module.exports = { chaveTag, idDaPrincipal, midiaSegura, NOME_ARQ, arquivo, lerUnidades, precosIguais, pastasDasOutras, acharUnidade, normNome, semSegredo, modoPainel, daLoja, eventoDaLoja, destinoAviso, lojasDaAlunaNoFitily, salvarEdicao, salvarMidiasDa, paraEdicao };
