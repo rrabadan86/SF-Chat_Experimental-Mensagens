@@ -25,7 +25,8 @@ puppeteer.use(StealthPlugin());
 //    node src/renovacoes-mes-grupo.js --mes=10   → força um mês-alvo (1-12)
 // ═══════════════════════════════════════════════════════════════════════════
 
-const GRUPO = require('./grupos').equipe(); // nome do grupo (painel > .env > padrão)
+// GRP-04: o nome é lido a CADA envio (o painel troca e vale na hora, sem reiniciar o robô).
+const GRUPO = () => require('./grupos').equipe();
 const DRY = process.argv.includes('--dry');
 const argMes = (process.argv.find(a => a.startsWith('--mes=')) || '').split('=')[1];
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -364,7 +365,7 @@ async function runRenovacoesMesGrupo(opts = {}) {
   console.log('\n╔═══════════════════════════════════════════════════╗');
   console.log('║   CONTRATOS A VENCER NO MÊS → Grupo da Equipe     ║');
   console.log('╚═══════════════════════════════════════════════════╝');
-  console.log(`   Mês-alvo: ${MESES[mesIndex]}/${ano}  |  Grupo: ${GRUPO}\n`);
+  console.log(`   Mês-alvo: ${MESES[mesIndex]}/${ano}  |  Grupo: ${GRUPO()}\n`);
 
   const alunas = await buscarContratosDoPeriodo(inicio, fim); // erro → o job falha e nada é enviado
 
@@ -380,11 +381,11 @@ async function runRenovacoesMesGrupo(opts = {}) {
   let ok = false;
   try {
     await wa.initWhatsApp();
-    await wa.sendGrupo(GRUPO, mensagem);
+    await wa.sendGrupo(GRUPO(), mensagem);
     ok = true;
-    console.log(`\n✅ Enviado no grupo "${GRUPO}".`);
+    console.log(`\n✅ Enviado no grupo "${GRUPO()}".`);
   } catch (e) {
-    console.log(`\n⚠️  Falha ao enviar no grupo "${GRUPO}": ${e.message}`);
+    console.log(`\n⚠️  Falha ao enviar no grupo "${GRUPO()}": ${e.message}`);
   }
   return { mes: mesIndex + 1, total: alunas.length, enviado: ok };
 }

@@ -71,7 +71,7 @@ async function runPresentesPendentes() {
   console.log('\n╔═══════════════════════════════════════════════════╗');
   console.log('║   PRESENTES PENDENTES → Grupo da Equipe           ║');
   console.log('╚═══════════════════════════════════════════════════╝');
-  console.log(`   Grupo: ${GRUPO}\n`);
+  console.log(`   Grupo: ${GRUPO()}\n`);
 
   // 1. Lê a planilha (aba padrão do config), colunas A:K
   const linhas = await lerValores('A2:K');
@@ -116,7 +116,7 @@ async function runPresentesPendentes() {
   const { browser, page } = await connectWhatsApp();
   let ok = false;
   try {
-    ok = await enviarTextoNoGrupo(page, GRUPO, mensagem);
+    ok = await enviarTextoNoGrupo(page, GRUPO(), mensagem);
   } finally {
     browser.disconnect();
   }

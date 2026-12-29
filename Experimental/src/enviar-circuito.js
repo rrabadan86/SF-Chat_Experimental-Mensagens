@@ -20,7 +20,8 @@ const config = require('./config');
 const notif = require('./notificar');
 
 // Nome do grupo do Circuito: editável no painel (data/grupos.json) > .env > padrão.
-const GRUPO = require('./grupos').circuito();
+// GRP-04: o nome é lido a CADA envio (o painel troca e vale na hora, sem reiniciar o robô).
+const GRUPO = () => require('./grupos').circuito();
 const CHAVE = (process.env.CIRCUITO_ATIVIDADE || 'circuito').toLowerCase(); // atividade a procurar
 const HORA_PADRAO = process.env.CIRCUITO_HORA || '09:45';                   // reserva se não achar
 const DATA_DIR = path.resolve(__dirname, '..', 'data');
@@ -212,18 +213,18 @@ async function runCircuitoConvocacao({ dry = false } = {}) {
   const wa = require('./wa-client');
   const foto = mensagens.fotoPath('circuito_convocacao'); // flyer opcional (painel)
   if (tel) {
-    const g = await wa.acharGrupo(GRUPO);
-    if (!g) throw wa.erroGrupoNaoAchado(GRUPO);
+    const g = await wa.acharGrupo(GRUPO());
+    if (!g) throw wa.erroGrupoNaoAchado(GRUPO());
     const { antes, depois } = partesConvocacao(horaFmt);
     const antesN = trocarRestoProfessora(antes, professora);
     const depoisN = trocarRestoProfessora(depois, professora);
     if (foto) await wa.sendGrupoMidiaComMencao(g.id, foto, antesN, depoisN, tel);
     else await wa.sendGrupoComMencao(g.id, antesN, depoisN, tel);
-    console.log(`✅ Convocatória enviada no grupo "${GRUPO}" com @menção da professora${foto ? ' + foto' : ''}.`);
+    console.log(`✅ Convocatória enviada no grupo "${GRUPO()}" com @menção da professora${foto ? ' + foto' : ''}.`);
   } else {
-    if (foto) await wa.sendGrupoMidia(GRUPO, foto, msg);
-    else await wa.sendGrupo(GRUPO, msg);
-    console.log(`✅ Convocatória enviada no grupo "${GRUPO}" (sem @ — telefone não configurado)${foto ? ' + foto' : ''}.`);
+    if (foto) await wa.sendGrupoMidia(GRUPO(), foto, msg);
+    else await wa.sendGrupo(GRUPO(), msg);
+    console.log(`✅ Convocatória enviada no grupo "${GRUPO()}" (sem @ — telefone não configurado)${foto ? ' + foto' : ''}.`);
   }
 }
 
@@ -270,18 +271,18 @@ async function runCircuitoLembrete({ dry = false } = {}) {
   const wa = require('./wa-client');
   const foto = mensagens.fotoPath('circuito_lembrete'); // flyer opcional (painel)
   if (temMarcador && tel) {
-    const grp = await wa.acharGrupo(GRUPO);
-    if (!grp) throw wa.erroGrupoNaoAchado(GRUPO);
+    const grp = await wa.acharGrupo(GRUPO());
+    if (!grp) throw wa.erroGrupoNaoAchado(GRUPO());
     const { antes, depois } = partesLembrete(horaFmt);
     const antesN = trocarRestoProfessora(antes, professora);
     const depoisN = trocarRestoProfessora(depois, professora);
     if (foto) await wa.sendGrupoMidiaComMencao(grp.id, foto, antesN, depoisN, tel);
     else await wa.sendGrupoComMencao(grp.id, antesN, depoisN, tel);
-    console.log(`✅ Lembrete enviado no grupo "${GRUPO}" com @menção da professora${foto ? ' + foto' : ''}.`);
+    console.log(`✅ Lembrete enviado no grupo "${GRUPO()}" com @menção da professora${foto ? ' + foto' : ''}.`);
   } else {
-    if (foto) await wa.sendGrupoMidia(GRUPO, foto, msg);
-    else await wa.sendGrupo(GRUPO, msg);
-    console.log(`✅ Lembrete enviado no grupo "${GRUPO}"${temMarcador && professora && !tel ? ' (sem @ — telefone não configurado)' : ''}${foto ? ' + foto' : ''}.`);
+    if (foto) await wa.sendGrupoMidia(GRUPO(), foto, msg);
+    else await wa.sendGrupo(GRUPO(), msg);
+    console.log(`✅ Lembrete enviado no grupo "${GRUPO()}"${temMarcador && professora && !tel ? ' (sem @ — telefone não configurado)' : ''}${foto ? ' + foto' : ''}.`);
   }
 }
 

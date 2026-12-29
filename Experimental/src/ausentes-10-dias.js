@@ -31,7 +31,8 @@ puppeteer.use(StealthPlugin());
 
 // Nome do grupo da equipe: editável no painel (data/grupos.json) > .env > padrão.
 // Job roda como processo separado a cada disparo → lê o valor atual no início.
-const GRUPO = require('./grupos').equipe();
+// GRP-04: o nome é lido a CADA envio (o painel troca e vale na hora, sem reiniciar o robô).
+const GRUPO = () => require('./grupos').equipe();
 // Rota do CRM > Faltantes (legado "evo3", normalmente dentro de um iframe).
 const FALTANTES_HASH = process.env.EVO_FALTANTES_HASH
   || `${config.evo.appBase}/evo3/-CRM-Faltantes-Faltantes`;
@@ -506,7 +507,7 @@ async function runAusentes10Dias() {
   console.log('║   AUSENTES 10 DIAS → Grupo da Equipe              ║');
   console.log('╚═══════════════════════════════════════════════════╝');
   const modo = DIAG ? '🔬 DIAG (dump do painel, não envia)' : (DRY ? '🧪 DRY (não envia)' : '🚀 ENVIO');
-  console.log(`   Grupo: ${GRUPO} | dias: ${DIAS_MIN}+ | ${modo}\n`);
+  console.log(`   Grupo: ${GRUPO()} | dias: ${DIAS_MIN}+ | ${modo}\n`);
 
   if (DIAG) { try { fs.writeFileSync(DIAG_FILE, `Diagnóstico ausentes ${DIAS_MIN}+ dias — ${new Date().toLocaleString('pt-BR')}\n`, 'utf8'); } catch (_) {} }
 
@@ -546,8 +547,8 @@ async function runAusentes10Dias() {
 
   const wa = require('./wa-client');
   await wa.initWhatsApp();
-  await wa.sendGrupo(GRUPO, msg);
-  console.log(`✅ Lista enviada no grupo "${GRUPO}".\n`);
+  await wa.sendGrupo(GRUPO(), msg);
+  console.log(`✅ Lista enviada no grupo "${GRUPO()}".\n`);
   return { total: ausentes.length, trancadas: trancadas.length };
 }
 
