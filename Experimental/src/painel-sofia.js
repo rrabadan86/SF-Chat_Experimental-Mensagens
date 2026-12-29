@@ -100,6 +100,8 @@ function cardUnidadesSofia() {
       <div class="card">
         <p class="quando" style="margin:0 0 12px">A SoFIA pergunta a unidade <b>logo depois de se apresentar</b> (a resposta vira a etiqueta da unidade) e marca no formulário da loja escolhida — a confirmação, o aviso à recepção e o robô seguem por aquela loja. Os painéis das lojas veem as mesmas conversas.</p>
         <form id="unSofForm" method="POST" action="/sofia/unidades" onsubmit="return unSofSalvar(event)">${blocos}
+          <input type="hidden" name="precos_iguais_tela" value="1">
+          <label style="display:flex;gap:8px;align-items:flex-start;margin:0 0 12px;font-weight:400"><input type="checkbox" name="precos_iguais" value="1"${su.precosIguais() ? ' checked' : ''} style="margin-top:3px"><span><b>A tabela de preços é a mesma em todas as unidades</b><br><small style="color:var(--cinza)">A SoFIA manda a tabela da loja principal sem perguntar a unidade. Para a grade, as vagas e o agendamento ela continua perguntando.</small></span></label>
           <div class="acts"><button type="submit" class="save">Salvar unidades</button></div>
         </form>
         <script>function unSofSalvar(ev){ev.preventDefault();var f=document.getElementById('unSofForm');fetch('/sofia/unidades',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(f)).toString()}).then(function(r){return r.json()}).then(function(j){if(!sfSalvou(j,f))return;location.href='/sofia?view=config&okun=1';}).catch(function(){sfErroSalvar('Não consegui salvar agora. Tente de novo.',{form:f});});return false;}</script>

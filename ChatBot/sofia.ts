@@ -35,6 +35,8 @@ function lerUnidades(): Unidade[] {
   if (l.length >= 2 && !_avisouReiniciar) { _avisouReiniciar = true; console.log("⚠️  sofia-unidades.json agora tem 2+ lojas, mas a SoFIA subiu com uma só: reinicie a SoFIA para atender as duas."); }
   return [];
 }
+// SOF-21: tabela de preços igual nas lojas (marcado em 🏬 Unidades): vai sem perguntar a unidade.
+const tabelaUnica = (): boolean => _modoMulti && sofiaUnidades.precosIguais();
 const acharUnidade = (nome: any, lista: Unidade[]): Unidade | null => sofiaUnidades.acharUnidade(nome, lista);
 import iaConta from "../Experimental/src/ia-conta.js"; // SOF-09: IA sem crédito/chave recusada → avisa a equipe, não insiste
 import * as readline from "node:readline/promises";
@@ -232,6 +234,14 @@ function midiasAtuais(u?: Unidade | null) {
   };
 }
 
+// Tabela única: a da loja principal; se ela não tem, a de outra loja que tenha (é a mesma tabela).
+function midiasDaTabelaUnica() {
+  const M = midiasAtuais();
+  if (M.precos_imagem || M.precos_link) return M;
+  const u = lerUnidades().find((x) => !x.principal && (x.midias.precos_imagem || x.midias.precos_link));
+  return u ? midiasAtuais(u) : M;
+}
+
 // ══════════════════════════════════════════════════════════════════════════
 // 2) GRADE DE HORÁRIOS EM QUE HÁ AULA (0=domingo ... 6=sábado)
 // ══════════════════════════════════════════════════════════════════════════
@@ -404,7 +414,7 @@ function unidadeDaConversa(nome?: string, sim = false, porEtiqueta = false, fixa
     const c = lista.filter((x) => tags.includes(chaveTag(x.tag)));
     if (c.length === 1) u = c[0];
   }
-  if (!u) return { u: null, pedir: json({ faltando: "unidade", unidades: lista.map((x) => x.nome), nota: `Pergunte qual unidade ela quer (${lista.map((x) => x.nome).join(" ou ")}) — para a aula, a grade ou os preços — e chame de novo com 'unidade'. Se ela perguntar o endereço, informe o das unidades conforme o prompt.` }) };
+  if (!u) return { u: null, pedir: json({ faltando: "unidade", unidades: lista.map((x) => x.nome), nota: `Pergunte qual unidade ela quer (${lista.map((x) => x.nome).join(" ou ")}) — para a aula${tabelaUnica() ? " ou a grade" : ", a grade ou os preços"} — e chame de novo com 'unidade'. Se ela perguntar o endereço, informe o das unidades conforme o prompt.` }) };
   if (conv && fixar && conv.unidade !== u.id) { conv.unidade = u.id; marcarConversas(); etiquetaDaUnidade(_telefoneDaVez || "", u); }
   // a última loja que ela OLHOU (vagas, grade, preços) — o agendamento sem loja confere com ela
   if (conv && !fixar && !porEtiqueta && conv.unidadeVista !== u.id) { conv.unidadeVista = u.id; marcarConversas(); }
@@ -438,14 +448,15 @@ const enviarMidia = tool(
   "Envia uma imagem para a usuária. 'grade' = grade de horários; 'precos' = tabela de preços 2026.",
   { tipo: z.enum(["grade", "precos"]).describe("Qual imagem enviar"), ...PARAM_UNIDADE },
   async ({ tipo, unidade }: any) => {
-    const un = unidadeDaConversa(unidade, false, false, false);
+    const unica = tipo === "precos" && tabelaUnica(); // mesma tabela nas lojas: não precisa da unidade
+    const un = unica ? { u: null } as ReturnType<typeof unidadeDaConversa> : unidadeDaConversa(unidade, false, false, false);
     if (un.pedir) return un.pedir;
-    const M = midiasAtuais(un.u);
+    const M = unica ? midiasDaTabelaUnica() : midiasAtuais(un.u);
     const url = tipo === "grade" ? M.grade_imagem : M.precos_imagem;
     const link = tipo === "grade" ? M.grade_link : M.precos_link;
     if (url) _midiasDaVez.push({ imagem: url, link }); // o listener envia a foto logo após a bolha que cita o link
     // SOF-21: loja sem a imagem/link cadastrados — não deixa a SoFIA dizer que mandou.
-    if (!url && !link && un.u) return json({ enviada: false, nota: `A ${tipo === "grade" ? "grade" : "tabela de preços"} da unidade ${un.u.nome} ainda não está cadastrada: NÃO diga que enviou. ${tipo === "grade" ? "Use consultar_vaga para dizer os horários com vaga do dia que ela quiser." : "Dê o valor do prompt e diga que a recepção envia a tabela."}` });
+    if (!url && !link && (un.u || unica)) return json({ enviada: false, nota: `A ${tipo === "grade" ? "grade" : "tabela de preços"}${un.u ? ` da unidade ${un.u.nome}` : ""} ainda não está cadastrada: NÃO diga que enviou. ${tipo === "grade" ? "Use consultar_vaga para dizer os horários com vaga do dia que ela quiser." : "Dê o valor do prompt e diga que a recepção envia a tabela."}` });
     console.log(`🖼️  [ENVIAR IMAGEM] ${tipo}: ${url}`);
     return { content: [{ type: "text", text: `Imagem "${tipo}" enviada. Link: ${link}` }] };
   },
@@ -956,7 +967,7 @@ const servidorSim = createSdkMcpServer({
   tools: [
     { ...enviarMidia, handler: async ({ tipo, unidade }: any) => {
       _simFerramentas.push(`enviar_midia:${tipo}`);
-      const M = midiasAtuais(unidadeDaConversa(unidade, true).u); const link = tipo === "grade" ? M.grade_link : M.precos_link;
+      const M = tipo === "precos" && tabelaUnica() ? midiasDaTabelaUnica() : midiasAtuais(unidadeDaConversa(unidade, true).u); const link = tipo === "grade" ? M.grade_link : M.precos_link;
       return { content: [{ type: "text" as const, text: `Imagem "${tipo}" enviada. Link: ${link}` }] };
     } },
     simReal(verificarDisponibilidade), simReal(consultarVaga),
@@ -2146,12 +2157,15 @@ function contextoUnidades(conversa: Conversa | null, telefone = ""): string {
   // ext — não contam. Conversa de antes desta versão (sem a marca) conta como já respondida: a
   // pergunta nunca sai no meio de uma conversa em andamento.
   const primeira = !(conversa?.transcricao || []).some((m) => m && m.autor === "sofia" && !m.ext);
+  // tabela única: a pergunta da unidade não vale para os preços
+  const unica = tabelaUnica();
+  const quando = unica ? "ver a grade ou os horários" : "ver a grade, os horários ou a tabela de preços";
   const perguntarJa = primeira && !esc && !antes.length && !(telefone && temTagAluna(telefone));
   return `
 
 # UNIDADES (esta SoFIA atende mais de uma loja)
 - Você atende as unidades ${nomes}. Cada uma tem a sua grade, as suas vagas e a sua recepção.
-${perguntarJa ? `- Na sua PRIMEIRA resposta, logo depois da apresentação (no fim da mesma mensagem), pergunte em qual unidade ela gostaria de ser atendida. Ex.: "Você gostaria de atendimento na ${lista.map((u) => u.nome).join(" ou na ")}?". Quando ela responder, chame escolher_unidade com a unidade dela. Se ela não responder e pedir outra coisa, atenda e pergunte de novo na hora de agendar ou de ver a grade, os horários ou a tabela de preços.\n` : ""}- Passe 'unidade' em consultar_vaga, verificar_disponibilidade, solicitar_agendamento, enviar_midia, remarcar_experimental e desmarcar_experimental. Sem a unidade escolhida, pergunte antes de chamar a ferramenta (cada loja tem a sua grade, vagas e preços). Ex.: "Claro! Para qual unidade você quer ver a grade: ${lista.map((u) => u.nome).join(" ou ")}?".
+${perguntarJa ? `- Na sua PRIMEIRA resposta, logo depois da apresentação (no fim da mesma mensagem), pergunte em qual unidade ela gostaria de ser atendida. Ex.: "Você gostaria de atendimento na ${lista.map((u) => u.nome).join(" ou na ")}?". Quando ela responder, chame escolher_unidade com a unidade dela. Se ela não responder e pedir outra coisa, atenda e pergunte de novo na hora de agendar ou de ${quando}.\n` : ""}- Passe 'unidade' em consultar_vaga, verificar_disponibilidade, solicitar_agendamento, enviar_midia, remarcar_experimental e desmarcar_experimental. Sem a unidade escolhida, pergunte antes de chamar a ferramenta (cada loja tem a sua grade${unica ? " e as suas vagas" : ", vagas e preços"}). Ex.: "Claro! Para qual unidade você quer ver a grade: ${lista.map((u) => u.nome).join(" ou ")}?".${unica ? `\n- A tabela de preços e os valores são os MESMOS em todas as unidades: siga as regras de preço do prompt e, quando for a hora da tabela, chame enviar_midia("precos") SEM perguntar a unidade — nunca diga que precisa da unidade para falar de preço ou enviar a tabela.` : ""}
 - Se ela perguntar o endereço, informe o das unidades, conforme o prompt.${esc ? `\n- Nesta conversa ela já escolheu a unidade *${esc.nome}* — use essa, a não ser que ela diga que mudou.` : ""}${antes.length === 1 ? `\n- Ela já agendou antes na unidade *${antes[0].nome}*. Na hora de ver a grade ou agendar, confirme: "Vai ser na ${antes[0].nome} de novo?" — e passe a unidade que ela disser.` : ""}`;
 }
 

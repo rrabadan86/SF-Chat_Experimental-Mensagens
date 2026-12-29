@@ -73,7 +73,8 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   assert.ok(!/ao agendar ou quando pedir grade, horários ou preços/.test(ts), 'a descrição do campo unidade segue a decisão de 19/12/2026');
   assert.match(ts, /const lojas = guardadas\.length \? guardadas : await lojasDaAluna\(_telefoneDaVez \|\| ""\);/, 'recepção já avisada: usa as lojas do 1º aviso, sem consultar o Fitily de cada loja de novo');
   assert.match(ts, /conv\.avisouRecepcao = true; if \(lojas\.length\) conv\.lojasRecepcao = lojas\.map\(\(u\) => u\.id\);/);
-  assert.match(ts, /pergunte de novo na hora de agendar ou de ver a grade, os horários ou a tabela de preços/, 'sem resposta: pergunta na hora de agendar ou da grade');
+  assert.match(ts, /pergunte de novo na hora de agendar ou de \$\{quando\}/, 'sem resposta: pergunta na hora de agendar ou da grade');
+  assert.match(ts, /const quando = unica \? "ver a grade ou os horários" : "ver a grade, os horários ou a tabela de preços";/);
   assert.match(ts, /\.\.\.\(UNIDADES_INICIO\.length >= 2 \? \[escolherUnidade\] : \[\]\)/, 'escolher_unidade só com duas lojas');
   assert.match(ts, /"mcp__slimfit__escolher_unidade"/);
   assert.match(ts, /if \(conv && fixar && conv\.unidade !== u\.id\) \{ conv\.unidade = u\.id; marcarConversas\(\); etiquetaDaUnidade\(_telefoneDaVez \|\| "", u\); \}/, 'escolheu a loja: a etiqueta vai para o painel');
@@ -107,6 +108,38 @@ test('SOF-21 SoFIA: as ferramentas ganham "unidade" só com duas lojas e usam a 
   assert.match(ts, /if \(lista\.length < 2 && extra\.unidade\) \{[\s\S]{0,1400}if \(idP && pedida && pedida !== idP\)/, 'uma loja só agora + pedido de outra loja: não marca');
   const li = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia-listener.ts'), 'utf8');
   assert.match(li, /unidade: String\(op\?\.unidade \|\| ""\) \}\)/, 'o pedido do painel diz a loja');
+});
+
+test('SOF-21 tabela de preços igual nas lojas: marcada em Unidades, a SoFIA manda sem perguntar a unidade', () => {
+  const amb = ambienteIsolado();
+  const antes = { u: process.env.SOFIA_UNIDADE, c: process.env.CONTATOS_DIR };
+  try {
+    const m = montar(amb, (pastaB) => [
+      { id: 'an1', nome: 'Asa Norte 1', principal: true, recepcao: '5561999990001' },
+      { id: 'an2', nome: 'Asa Norte 2', pasta: pastaB, recepcao: '5561999990002' },
+    ]);
+    process.env.SOFIA_UNIDADE = 'an1'; delete process.env.CONTATOS_DIR;
+    const su = amb.req('sofia-unidades');
+    const edicao = { an1: { nome: 'Asa Norte 1', recepcao: '61999990001' }, an2: { nome: 'Asa Norte 2', recepcao: '61999990002' } };
+    assert.strictEqual(su.precosIguais(), false, 'sem marcar, cada loja tem a sua tabela (pergunta a unidade)');
+    assert.strictEqual(su.salvarEdicao(edicao, { precosIguais: true }).ok, true);
+    assert.strictEqual(su.precosIguais(), true);
+    assert.strictEqual(su.lerUnidades({ arq: m.arq, env: m.env }).length, 2, 'as unidades continuam lá');
+    su.salvarEdicao(edicao); su.salvarMidiasDa('an2', {});
+    assert.strictEqual(su.precosIguais(), true, 'salvar outra coisa não desmarca');
+    su.salvarEdicao(edicao, { precosIguais: false });
+    assert.strictEqual(su.precosIguais(), false);
+    fs.writeFileSync(m.arq, '{estragado');
+    assert.strictEqual(su.precosIguais(), false, 'arquivo ilegível: não assume');
+  } finally {
+    if (antes.u === undefined) delete process.env.SOFIA_UNIDADE; else process.env.SOFIA_UNIDADE = antes.u;
+    if (antes.c === undefined) delete process.env.CONTATOS_DIR; else process.env.CONTATOS_DIR = antes.c;
+    try { fs.rmSync(amb.raiz, { recursive: true, force: true }); } catch (_) {}
+  }
+  const ts = fs.readFileSync(path.join(RAIZ, 'ChatBot', 'sofia.ts'), 'utf8');
+  assert.match(ts, /const unica = tipo === "precos" && tabelaUnica\(\);/, 'só a tabela de preços — a grade continua pedindo a unidade');
+  assert.match(ts, /const tabelaUnica = \(\): boolean => _modoMulti && sofiaUnidades\.precosIguais\(\);/, 'só na SoFIA de duas lojas e com o campo marcado');
+  assert.match(ts, /chame enviar_midia\("precos"\) SEM perguntar a unidade/);
 });
 
 test('SOF-21 imagens da grade e dos preços: o painel da 2ª loja grava nas dela, nunca nas da principal', () => {

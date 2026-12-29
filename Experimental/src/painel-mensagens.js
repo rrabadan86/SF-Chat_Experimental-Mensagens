@@ -2818,7 +2818,7 @@ const server = http.createServer(protegido((req, res) => {
       for (const [k, v] of p) { const m = /^un_([a-z0-9]+)_([a-z_]+)$/.exec(k); if (m) (ed[m[1]] = ed[m[1]] || {})[m[2]] = v; }
       const su = require('./sofia-unidades');
       const antes = su.paraEdicao();
-      const r = su.salvarEdicao(ed);
+      const r = su.salvarEdicao(ed, p.has('precos_iguais_tela') ? { precosIguais: p.get('precos_iguais') === '1' } : {});
       if (r.ok) {
         // etiqueta da unidade trocada → troca também nos contatos (senão as alunas e leads
         // daquela loja deixariam de ser reconhecidas como dela)
