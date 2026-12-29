@@ -19,7 +19,8 @@ const { buscarAlunasAniversario } = require('./planilha-aniversarios');
 // ═══════════════════════════════════════════════════════════
 
 // Nome do grupo da equipe: editável no painel (data/grupos.json) > .env > padrão.
-const GRUPO = require('./grupos').equipe();
+// GRP-04: o nome é lido a CADA envio (o painel troca e vale na hora, sem reiniciar o robô).
+const GRUPO = () => require('./grupos').equipe();
 const CDP_URL = 'http://127.0.0.1:9226';
 const IS_LINUX = process.platform === 'linux';
 const EDGE_PROFILE = 'Default';
@@ -260,7 +261,7 @@ async function runEquipeAniversariantesMes() {
   console.log('\n╔═══════════════════════════════════════════════════╗');
   console.log('║   ANIVERSARIANTES DO MÊS → Grupo da Equipe        ║');
   console.log('╚═══════════════════════════════════════════════════╝');
-  console.log(`   Mês: ${MESES[mes - 1]}  |  Grupo: ${GRUPO}\n`);
+  console.log(`   Mês: ${MESES[mes - 1]}  |  Grupo: ${GRUPO()}\n`);
 
   // 1. Lê todas as alunas ativas + aniversários e filtra pelo mês
   const todas = await buscarAlunasAniversario();
@@ -281,7 +282,7 @@ async function runEquipeAniversariantesMes() {
   const { browser, page } = await connectWhatsApp();
   let ok = false;
   try {
-    ok = await enviarTextoNoGrupo(page, GRUPO, mensagem);
+    ok = await enviarTextoNoGrupo(page, GRUPO(), mensagem);
   } finally {
     browser.disconnect();
   }

@@ -5,8 +5,9 @@
  * padrão fixo no código. Agora o painel grava em data/grupos.json e os jobs leem
  * daqui. Ordem de prioridade: painel (data/grupos.json) > .env > padrão.
  *
- * Os jobs de grupo (aniversário, ausentes, resumo, circuito) rodam como processos
- * separados a cada disparo, então leem o valor atual no início de cada execução.
+ * Os jobs rodam dentro do robô (um processo só): quem usa o nome lê a CADA envio
+ * (`() => grupos.equipe()`), nunca guarda numa constante ao carregar — senão a troca
+ * feita no painel só valia depois de reiniciar o robô (GRP-04).
  */
 const fs = require('fs');
 const path = require('path');

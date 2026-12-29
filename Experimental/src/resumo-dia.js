@@ -26,7 +26,8 @@ const config = require('./config');
 // ═══════════════════════════════════════════════════════════════════════════
 
 // Nome do grupo da equipe: editável no painel (data/grupos.json) > .env > padrão.
-const GRUPO = require('./grupos').equipe();
+// GRP-04: o nome é lido a CADA envio (o painel troca e vale na hora, sem reiniciar o robô).
+const GRUPO = () => require('./grupos').equipe();
 const DRY = process.argv.includes('--dry');
 const argData = (process.argv.find(a => a.startsWith('--data=')) || '').split('=')[1];
 
@@ -259,7 +260,7 @@ async function runResumoDia() {
   console.log('\n╔═══════════════════════════════════════════════════╗');
   console.log('║   RESUMO DO DIA → Grupo da Equipe                 ║');
   console.log('╚═══════════════════════════════════════════════════╝');
-  console.log(`   Grupo: ${GRUPO} | data: ${dataStr} | ${DRY ? '🧪 DRY (não envia)' : '🚀 ENVIO'}\n`);
+  console.log(`   Grupo: ${GRUPO()} | data: ${dataStr} | ${DRY ? '🧪 DRY (não envia)' : '🚀 ENVIO'}\n`);
 
   // Retry: o login do EVO às vezes dá timeout por instabilidade. Tenta até 3x.
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -291,8 +292,8 @@ async function runResumoDia() {
 
   const wa = require('./wa-client');
   await wa.initWhatsApp();
-  await wa.sendGrupo(GRUPO, msg);
-  console.log(`✅ Resumo do dia enviado no grupo "${GRUPO}".\n`);
+  await wa.sendGrupo(GRUPO(), msg);
+  console.log(`✅ Resumo do dia enviado no grupo "${GRUPO()}".\n`);
   return { enviado: true, total: totalRelevante };
 }
 

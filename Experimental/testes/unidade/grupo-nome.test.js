@@ -40,3 +40,25 @@ test('GRP-03 sem achar, o erro mostra os nomes parecidos e quantos grupos o rob�
   assert.match(e.message, /o robô vê 3 grupos/);
   assert.match(wa.erroGrupoNaoAchado('X', []).message, /vê 0 grupos — confira se o número do robô está no grupo/);
 });
+
+// GRP-04: em 29/12/2026 (Asa Norte 2) o nome do grupo da equipe foi trocado no painel e o
+// "Rodar agora" do Resumo do dia continuou procurando o nome antigo até reiniciar o robô.
+test('GRP-04 nome do grupo trocado no painel vale no próximo envio, sem reiniciar o robô', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const { ambienteIsolado } = require('../ajuda');
+  const amb = ambienteIsolado();
+  try {
+    amb.gravarData('grupos.json', { equipe: 'Grupo antigo', circuito: 'Circuito antigo' });
+    const aniv = amb.req('aniversariantes-mes-grupo');
+    assert.strictEqual(aniv.GRUPO(), 'Grupo antigo');
+    amb.gravarData('grupos.json', { equipe: 'Recepção nova', circuito: 'Circuito novo' });
+    assert.strictEqual(aniv.GRUPO(), 'Recepção nova', 'o nome novo vale sem recarregar o arquivo');
+    // nenhum envio de grupo guarda o nome numa constante quando o robô liga
+    const SRC = path.join(amb.exp, 'src');
+    for (const f of fs.readdirSync(SRC).filter((x) => x.endsWith('.js') && x !== 'grupos.js')) {
+      const t = fs.readFileSync(path.join(SRC, f), 'utf8');
+      assert.doesNotMatch(t, /^const \w+ = require\(['"]\.\/grupos['"]\)\.(equipe|circuito)\(\)/m, `${f}: o nome do grupo é lido só uma vez, quando o robô liga`);
+    }
+  } finally { amb.limpar(); }
+});
